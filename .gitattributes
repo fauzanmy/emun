@@ -1,0 +1,28 @@
+# --- Line Endings ---
+# Set to LF for all files by default to maintain consistency on servers
+* text=auto eol=lf
+
+# --- File Specific Settings ---
+# Ensure configuration and essential scripts are always LF
+*.php     text eol=lf
+*.json    text eol=lf
+*.js      text eol=lf
+*.css     text eol=lf
+*.yml     text eol=lf
+*.md      text eol=lf
+
+# --- Archive/Export Rules ---
+# Files that should not be included in distribution zip/archive
+.gitattributes  export-ignore
+.gitignore      export-ignore
+.env.example    export-ignore
+.phpunit.result.cache export-ignore
+phpunit.xml.dist export-ignore
+README.md       export-ignore
+
+# Directories that should not be included in distribution
+/tests          export-ignore
+/node_modules   export-ignore
+/vendor         export-ignore
+/writable/logs  export-ignore
+/writable/cache export-ignore

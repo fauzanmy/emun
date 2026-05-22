@@ -1,18 +1,25 @@
-*/config/development
-*/logs/log-*.php
-!*/logs/index.html
-*/cache/*
-!system/cache/*
-!*/cache/index.html
-!*/cache/.htaccess
+# Configuration & Credentials
+.env
 
-user_guide_src/build/*
-user_guide_src/cilexer/build/*
-user_guide_src/cilexer/dist/*
-user_guide_src/cilexer/pycilexer.egg-info/*
-
-#codeigniter 3
-application/logs/*
-!application/logs/index.html
-!application/logs/.htaccess
+# Dependencies
 /vendor/
+/node_modules/
+
+# CI4 Writable folder
+/writable/cache/*
+!/writable/cache/index.html
+/writable/logs/*
+!/writable/logs/index.html
+/writable/session/*
+!/writable/session/index.html
+/writable/debugbar/*
+
+# IDE & Sistem
+.DS_Store
+.idea/
+.vscode/
+*.log
+
+# Unit Testing
+phpunit.xml
+.phpunit.result.cache
