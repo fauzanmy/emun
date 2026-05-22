@@ -6,8 +6,8 @@ use CodeIgniter\Config\BaseConfig;
 
 class Email extends BaseConfig
 {
-    public string $fromEmail  = '';
-    public string $fromName   = '';
+    public string $fromEmail  = 'insertapps@gmail.com';
+    public string $fromName   = 'insertapps@gmail.com';
     public string $recipients = '';
 
     /**
