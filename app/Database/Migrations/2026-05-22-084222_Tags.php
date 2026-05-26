@@ -1,7 +1,8 @@
 <?php
+
 /**
  * Create tags table.
- * 
+ *
  * Stores reusable tags for item classification.
  */
 
@@ -15,34 +16,43 @@ class Tags extends Migration
 	{
 		$this->forge->addField([
 			'id' => [
-				'type'           => 'INT',
+				'type'           => 'BIGINT',
+				'unsigned'       => true,
 				'auto_increment' => true,
 			],
+
 			'name' => [
 				'type'       => 'VARCHAR',
 				'constraint' => 100,
 				'null'       => false,
 			],
+
 			'slug' => [
 				'type'       => 'VARCHAR',
 				'constraint' => 120,
 				'null'       => false,
 			],
+
 			'created_at' => [
-				'type' => 'TIMESTAMP',
+				'type' => 'DATETIME',
 				'null' => true,
 			],
 		]);
 
 		$this->forge->addPrimaryKey('id');
+
 		$this->forge->addUniqueKey('name');
 		$this->forge->addUniqueKey('slug');
 
-		$this->forge->createTable('tags');
+		$attributes = [
+			'ENGINE' => 'InnoDB',
+		];
+
+		$this->forge->createTable('tags', false, $attributes);
 	}
 
 	public function down()
 	{
-		$this->forge->dropTable('tags');
+		$this->forge->dropTable('tags', true);
 	}
 }

@@ -1,7 +1,10 @@
 <?php
+
 /**
- * Items Migration
- * 
+ * Create items table.
+ *
+ * Stores repository items.
+ *
  */
 
 namespace App\Database\Migrations;
@@ -15,6 +18,7 @@ class Items extends Migration
 		$this->forge->addField([
 			'id' => [
 				'type'           => 'BIGINT',
+				'unsigned' => true,
 				'auto_increment' => true,
 			],
 			'ulid' => [
@@ -23,12 +27,14 @@ class Items extends Migration
 				'null'       => false,
 			],
 			'collection_id' => [
-				'type' => 'INT',
-				'null' => false,
+				'type'     => 'BIGINT',
+				'unsigned' => true,
+				'null'     => false,
 			],
 			'uploaded_by' => [
-				'type' => 'INT',
-				'null' => false,
+				'type'     => 'BIGINT',
+				'unsigned' => true,
+				'null'     => false,
 			],
 			'title' => [
 				'type'       => 'VARCHAR',
@@ -56,9 +62,8 @@ class Items extends Migration
 				'null'       => true,
 			],
 			'metadata' => [
-				'type'    => 'JSONB',
-				'null'    => false,
-				'default' => '{}',
+				'type'    => 'JSON',
+				'null'    => true,
 			],
 			'metadata_version' => [
 				'type'    => 'SMALLINT',
@@ -66,7 +71,7 @@ class Items extends Migration
 				'default' => 1,
 			],
 			'created_at' => [
-				'type' => 'TIMESTAMP',
+				'type' => 'DATETIME',
 				'null' => true,
 			],
 			'updated_at' => [
@@ -88,13 +93,11 @@ class Items extends Migration
 			$this->forge->addKey('item_date');
 			$this->forge->addKey('creator');
 
-		$this->forge->createTable('items');
-		
-		// JSONB default
-			$this->db->query("
-			ALTER TABLE items
-			ALTER COLUMN metadata SET DEFAULT '{}'::jsonb
-			");
+		$attributes = [
+			'ENGINE' => 'InnoDB',
+		];
+
+		$this->forge->createTable('items', false, $attributes);
 
 		// CHECK constraints
 		$this->db->query("
@@ -109,13 +112,11 @@ class Items extends Migration
 			CHECK (metadata_version > 0)
 		");
 
-		// GIN index untuk metadata JSONB
 		$this->db->query('
 			CREATE INDEX idx_items_metadata
-			ON items USING GIN (metadata)
 		');
 
-		// FK ke collections
+		// FK to collections
 		$this->db->query('
 			ALTER TABLE items
 			ADD CONSTRAINT fk_items_collection
@@ -123,13 +124,8 @@ class Items extends Migration
 			ON DELETE RESTRICT
 		');
 
-		// FK ke users (Shield)
-		$this->db->query('
-			ALTER TABLE items
-			ADD CONSTRAINT fk_items_uploaded_by
-			FOREIGN KEY (uploaded_by) REFERENCES users(id)
-			ON DELETE RESTRICT
-		');
+		// FK to users (Shield) move to AddUserForeignKeys migration
+
 	}
 
 	public function down()

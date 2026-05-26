@@ -1,10 +1,10 @@
 <?php
+
 /**
- * Item Counter Migration
+ * Create item_counters table.
  *
- * This migration creates a table to
- * track the number of views and downloads
- * for individual items.
+ * Stores aggregated statistics for repository items,
+ * including views, downloads, and likes.
  */
 
 namespace App\Database\Migrations;
@@ -17,49 +17,61 @@ class ItemCounters extends Migration
 	{
 		$this->forge->addField([
 			'item_id' => [
-				'type' => 'BIGINT',
-				'null' => false,
+				'type'     => 'BIGINT',
+				'unsigned' => true,
+				'null'     => false,
 			],
+
 			'view_count' => [
-				'type'    => 'BIGINT',
-				'null'    => false,
-				'default' => 0,
+				'type'       => 'BIGINT',
+				'unsigned'   => true,
+				'default'    => 0,
 			],
+
 			'download_count' => [
-				'type'    => 'BIGINT',
-				'null'    => false,
-				'default' => 0,
+				'type'       => 'BIGINT',
+				'unsigned'   => true,
+				'default'    => 0,
 			],
+
 			'like_count' => [
-				'type'    => 'BIGINT',
-				'null'    => false,
-				'default' => 0,
+				'type'       => 'BIGINT',
+				'unsigned'   => true,
+				'default'    => 0,
 			],
+
 			'updated_at' => [
-				'type' => 'TIMESTAMP',
+				'type' => 'DATETIME',
 				'null' => true,
 			],
 		]);
 
+		// One counter row per item
 		$this->forge->addPrimaryKey('item_id');
 
-			$this->forge->addKey('view_count');
-			$this->forge->addKey('download_count');
-			$this->forge->addKey('like_count');
+		$this->forge->addKey('view_count');
+		$this->forge->addKey('download_count');
+		$this->forge->addKey('like_count');
 
-		$this->forge->createTable('item_counters');
+		// Foreign key
+		$this->forge->addForeignKey(
+			'item_id',
+			'items',
+			'id',
+			'CASCADE',
+			'CASCADE',
+			'fk_item_counters_item'
+		);
 
-		// FK ke items
-		$this->db->query('
-			ALTER TABLE item_counters
-			ADD CONSTRAINT fk_item_counters_item
-			FOREIGN KEY (item_id) REFERENCES items(id)
-			ON DELETE CASCADE
-		');
+		$attributes = [
+			'ENGINE' => 'InnoDB',
+		];
+
+		$this->forge->createTable('item_counters', false, $attributes);
 	}
 
 	public function down()
 	{
-		$this->forge->dropTable('item_counters');
+		$this->forge->dropTable('item_counters', true);
 	}
 }

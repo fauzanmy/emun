@@ -1,7 +1,9 @@
 <?php
+
 /**
- * Items Tags Migration
- * 
+ * Create item_tags pivot table.
+ *
+ * Many-to-many relationship between items and tags.
  */
 
 namespace App\Database\Migrations;
@@ -14,39 +16,51 @@ class ItemTags extends Migration
 	{
 		$this->forge->addField([
 			'item_id' => [
-				'type' => 'BIGINT',
-				'null' => false,
+				'type'     => 'BIGINT',
+				'unsigned' => true,
+				'null'     => false,
 			],
+
 			'tag_id' => [
-				'type' => 'INT',
-				'null' => false,
+				'type'     => 'BIGINT',
+				'unsigned' => true,
+				'null'     => false,
 			],
 		]);
 
+		// Composite primary key
 		$this->forge->addPrimaryKey(['item_id', 'tag_id']);
+
 		$this->forge->addKey('tag_id');
 
-		$this->forge->createTable('item_tags');
+		// Foreign keys
+		$this->forge->addForeignKey(
+			'item_id',
+			'items',
+			'id',
+			'CASCADE',
+			'CASCADE',
+			'fk_item_tags_item'
+		);
 
-		// FK ke items
-		$this->db->query('
-			ALTER TABLE item_tags
-			ADD CONSTRAINT fk_item_tags_item
-			FOREIGN KEY (item_id) REFERENCES items(id)
-			ON DELETE CASCADE
-		');
+		$this->forge->addForeignKey(
+			'tag_id',
+			'tags',
+			'id',
+			'CASCADE',
+			'CASCADE',
+			'fk_item_tags_tag'
+		);
 
-		// FK ke tags
-		$this->db->query('
-			ALTER TABLE item_tags
-			ADD CONSTRAINT fk_item_tags_tag
-			FOREIGN KEY (tag_id) REFERENCES tags(id)
-			ON DELETE CASCADE
-		');
+		$attributes = [
+			'ENGINE' => 'InnoDB',
+		];
+
+		$this->forge->createTable('item_tags', false, $attributes);
 	}
 
 	public function down()
 	{
-		$this->forge->dropTable('item_tags');
+		$this->forge->dropTable('item_tags', true);
 	}
 }

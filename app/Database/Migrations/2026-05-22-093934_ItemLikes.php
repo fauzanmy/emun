@@ -1,10 +1,10 @@
 <?php
+
 /**
- * Item like table migration. 
- * 
- * This table will store the likes for
- * items. This table will be used to track the
- * likes for items.
+ * Create item_likes table.
+ *
+ * Stores user likes for repository items.
+ * Each user can like an item only once.
  */
 
 namespace App\Database\Migrations;
@@ -17,43 +17,50 @@ class ItemLikes extends Migration
 	{
 		$this->forge->addField([
 			'item_id' => [
-				'type' => 'BIGINT',
-				'null' => false,
+				'type'     => 'BIGINT',
+				'unsigned' => true,
+				'null'     => false,
 			],
+
+			// FK to users is installed later
 			'user_id' => [
-				'type' => 'INT',
-				'null' => false,
+				'type'     => 'BIGINT',
+				'unsigned' => true,
+				'null'     => false,
 			],
+
 			'created_at' => [
-				'type' => 'TIMESTAMP',
+				'type' => 'DATETIME',
 				'null' => true,
 			],
 		]);
 
+		// One like per user per item
 		$this->forge->addPrimaryKey(['item_id', 'user_id']);
+
 		$this->forge->addKey('user_id');
 
-		$this->forge->createTable('item_likes');
+		// Foreign key
+		$this->forge->addForeignKey(
+			'item_id',
+			'items',
+			'id',
+			'CASCADE',
+			'CASCADE',
+			'fk_item_likes_item'
+		);
 
-		// FK ke items
-		$this->db->query('
-			ALTER TABLE item_likes
-			ADD CONSTRAINT fk_item_likes_item
-			FOREIGN KEY (item_id) REFERENCES items(id)
-			ON DELETE CASCADE
-		');
+		$attributes = [
+			'ENGINE' => 'InnoDB',
+		];
 
-		// FK ke users
-		$this->db->query('
-			ALTER TABLE item_likes
-			ADD CONSTRAINT fk_item_likes_user
-			FOREIGN KEY (user_id) REFERENCES users(id)
-			ON DELETE CASCADE
-		');
+		$this->forge->createTable('item_likes', false, $attributes);
+
+		// FK to users (Shield) moved to AddUserForeignKeys migration
 	}
 
 	public function down()
 	{
-		$this->forge->dropTable('item_likes');
+		$this->forge->dropTable('item_likes', true);
 	}
 }

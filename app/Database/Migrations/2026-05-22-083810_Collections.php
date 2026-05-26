@@ -17,87 +17,104 @@ class Collections extends Migration
 	{
 		$this->forge->addField([
 			'id' => [
-				'type'           => 'INT',
+				'type'           => 'BIGINT',
+				'unsigned'       => true,
 				'auto_increment' => true,
 			],
+
 			'parent_id' => [
-				'type' => 'INT',
-				'null' => true,
+				'type'     => 'BIGINT',
+				'unsigned' => true,
+				'null'     => true,
 			],
+
+			// FK to users is installed later
 			'created_by' => [
-				'type' => 'INT',
-				'null' => false,
+				'type'     => 'BIGINT',
+				'unsigned' => true,
+				'null'     => false,
 			],
+
 			'name' => [
 				'type'       => 'VARCHAR',
 				'constraint' => 200,
 				'null'       => false,
 			],
+
 			'slug' => [
 				'type'       => 'VARCHAR',
 				'constraint' => 200,
 				'null'       => false,
 			],
+
 			'description' => [
 				'type' => 'TEXT',
 				'null' => true,
 			],
+
 			'visibility' => [
 				'type'       => 'VARCHAR',
 				'constraint' => 20,
-				'null'       => false,
 				'default'    => 'private',
 			],
+
 			'sort_order' => [
-				'type'    => 'INT',
-				'null'    => false,
-				'default' => 0,
+				'type'       => 'INT',
+				'unsigned'   => true,
+				'default'    => 0,
 			],
+
 			'created_at' => [
-				'type' => 'TIMESTAMP',
+				'type' => 'DATETIME',
 				'null' => true,
 			],
+
 			'updated_at' => [
-				'type' => 'TIMESTAMP',
+				'type' => 'DATETIME',
 				'null' => true,
 			],
+
 			'deleted_at' => [
-				'type' => 'TIMESTAMP',
+				'type' => 'DATETIME',
 				'null' => true,
 			],
 		]);
 
 		$this->forge->addPrimaryKey('id');
+
 		$this->forge->addUniqueKey('slug');
+
 		$this->forge->addKey('parent_id');
 		$this->forge->addKey('created_by');
 		$this->forge->addKey('visibility');
 
-		$this->forge->createTable('collections');
+		$attributes = [
+			'ENGINE' => 'InnoDB',
+		];
 
+		$this->forge->createTable('collections', false, $attributes);
+
+		// CHECK constraint
 		$this->db->query("
 			ALTER TABLE collections
 			ADD CONSTRAINT chk_collections_visibility
 			CHECK (visibility IN ('private', 'internal', 'public'))
 		");
 
-		$this->db->query('
+		// Self-reference FK
+		$this->db->query("
 			ALTER TABLE collections
 			ADD CONSTRAINT fk_collections_parent
-			FOREIGN KEY (parent_id) REFERENCES collections(id)
+			FOREIGN KEY (parent_id)
+			REFERENCES collections(id)
 			ON DELETE RESTRICT
-		');
+		");
 
-		$this->db->query('
-			ALTER TABLE collections
-			ADD CONSTRAINT fk_collections_created_by
-			FOREIGN KEY (created_by) REFERENCES users(id)
-			ON DELETE RESTRICT
-		');
+		// FK to users (Shield) move to AddUserForeignKeys migration
 	}
 
 	public function down()
 	{
-		$this->db->query('DROP TABLE IF EXISTS collections CASCADE');
+		$this->forge->dropTable('collections', true);
 	}
 }
