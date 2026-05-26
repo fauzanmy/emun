@@ -30,7 +30,7 @@ class Collections extends Migration
 
 			// FK to users is installed later
 			'created_by' => [
-				'type'     => 'BIGINT',
+				'type'     => 'INT',
 				'unsigned' => true,
 				'null'     => false,
 			],

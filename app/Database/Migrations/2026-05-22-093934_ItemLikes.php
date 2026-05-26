@@ -24,7 +24,7 @@ class ItemLikes extends Migration
 
 			// FK to users is installed later
 			'user_id' => [
-				'type'     => 'BIGINT',
+				'type'     => 'INT',
 				'unsigned' => true,
 				'null'     => false,
 			],

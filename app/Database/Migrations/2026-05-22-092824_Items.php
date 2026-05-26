@@ -3,8 +3,7 @@
 /**
  * Create items table.
  *
- * Stores repository items.
- *
+ * Stores repository items and their metadata.
  */
 
 namespace App\Database\Migrations;
@@ -18,80 +17,104 @@ class Items extends Migration
 		$this->forge->addField([
 			'id' => [
 				'type'           => 'BIGINT',
-				'unsigned' => true,
+				'unsigned'       => true,
 				'auto_increment' => true,
 			],
+
 			'ulid' => [
 				'type'       => 'CHAR',
 				'constraint' => 26,
 				'null'       => false,
 			],
+
 			'collection_id' => [
 				'type'     => 'BIGINT',
 				'unsigned' => true,
 				'null'     => false,
 			],
+
+			// FK to users is installed later
 			'uploaded_by' => [
-				'type'     => 'BIGINT',
+				'type'     => 'INT',
 				'unsigned' => true,
 				'null'     => false,
 			],
+
 			'title' => [
 				'type'       => 'VARCHAR',
 				'constraint' => 500,
 				'null'       => false,
 			],
+
 			'item_type' => [
 				'type'       => 'VARCHAR',
 				'constraint' => 50,
 				'null'       => false,
 			],
+
 			'item_date' => [
 				'type' => 'DATE',
 				'null' => true,
 			],
+
 			'status' => [
 				'type'       => 'VARCHAR',
 				'constraint' => 20,
-				'null'       => false,
 				'default'    => 'draft',
 			],
+
 			'creator' => [
 				'type'       => 'VARCHAR',
 				'constraint' => 255,
 				'null'       => true,
 			],
+
 			'metadata' => [
-				'type'    => 'JSON',
-				'null'    => true,
+				'type' => 'JSON',
+				'null' => true,
 			],
+
 			'metadata_version' => [
-				'type'    => 'SMALLINT',
-				'null'    => false,
-				'default' => 1,
+				'type'       => 'SMALLINT',
+				'unsigned'   => true,
+				'default'    => 1,
 			],
+
 			'created_at' => [
 				'type' => 'DATETIME',
 				'null' => true,
 			],
+
 			'updated_at' => [
-				'type' => 'TIMESTAMP',
+				'type' => 'DATETIME',
 				'null' => true,
 			],
+
 			'deleted_at' => [
-				'type' => 'TIMESTAMP',
+				'type' => 'DATETIME',
 				'null' => true,
 			],
 		]);
 
 		$this->forge->addPrimaryKey('id');
+
 		$this->forge->addUniqueKey('ulid');
-		
+
 		$this->forge->addKey('collection_id');
-			$this->forge->addKey('uploaded_by');
-			$this->forge->addKey('item_type');
-			$this->forge->addKey('item_date');
-			$this->forge->addKey('creator');
+		$this->forge->addKey('uploaded_by');
+		$this->forge->addKey('item_type');
+		$this->forge->addKey('item_date');
+		$this->forge->addKey('creator');
+
+		// Foreign key to collections
+		$this->forge->addForeignKey(
+			'collection_id',
+			'collections',
+			'id',
+			'RESTRICT',
+			'CASCADE',
+			'fk_items_collection'
+		);
 
 		$attributes = [
 			'ENGINE' => 'InnoDB',
@@ -99,37 +122,31 @@ class Items extends Migration
 
 		$this->forge->createTable('items', false, $attributes);
 
-		// CHECK constraints
+		// CHECK constraint for item status
 		$this->db->query("
 			ALTER TABLE items
 			ADD CONSTRAINT chk_items_status
-			CHECK (status IN ('draft', 'published', 'archived'))
+			CHECK (
+				status IN (
+					'draft',
+					'published',
+					'archived'
+				)
+			)
 		");
 
+		// CHECK constraint for metadata version
 		$this->db->query("
 			ALTER TABLE items
 			ADD CONSTRAINT chk_items_metadata_version
 			CHECK (metadata_version > 0)
 		");
 
-		$this->db->query('
-			CREATE INDEX idx_items_metadata
-		');
-
-		// FK to collections
-		$this->db->query('
-			ALTER TABLE items
-			ADD CONSTRAINT fk_items_collection
-			FOREIGN KEY (collection_id) REFERENCES collections(id)
-			ON DELETE RESTRICT
-		');
-
-		// FK to users (Shield) move to AddUserForeignKeys migration
-
+		// FK to users (Shield) moved to AddUserForeignKeys migration
 	}
 
 	public function down()
 	{
-		$this->forge->dropTable('items');
+		$this->forge->dropTable('items', true);
 	}
 }
