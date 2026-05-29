@@ -13,6 +13,13 @@ use CodeIgniter\Filters\PageCache;
 use CodeIgniter\Filters\PerformanceMetrics;
 use CodeIgniter\Filters\SecureHeaders;
 
+// Shield Filters
+use CodeIgniter\Shield\Filters\SessionAuth;
+use CodeIgniter\Shield\Filters\TokenAuth;
+use CodeIgniter\Shield\Filters\ChainAuth;
+use CodeIgniter\Shield\Filters\GroupFilter;
+use CodeIgniter\Shield\Filters\PermissionFilter;
+
 class Filters extends BaseFilters
 {
     /**
@@ -34,6 +41,13 @@ class Filters extends BaseFilters
         'forcehttps'    => ForceHTTPS::class,
         'pagecache'     => PageCache::class,
         'performance'   => PerformanceMetrics::class,
+        
+        // Shield filters
+        'auth'          => SessionAuth::class,
+        'auth-token'    => TokenAuth::class,
+        'chainauth'     => ChainAuth::class,
+        'group'         => GroupFilter::class,
+        'permission'    => PermissionFilter::class,
     ];
 
     /**
