@@ -232,6 +232,10 @@
 
         <h2>The small framework with powerful features</h2>
 
+        <a href="<?= route_to('dashboard') ?>">
+    Dashboard
+</a>
+
     </div>
 
 </header>
@@ -286,7 +290,7 @@
         </ul>
     <?php endif ?>
 
-<form action="<?= site_url('settings') ?>" method="post">
+<form action="<?= route_to('dashboard.settings.save') ?>" method="post">
 
     <?= csrf_field() ?>
 
@@ -341,6 +345,11 @@
     </button>
 
 </form>
+
+<a href="<?= route_to('dashboard') ?>">
+    Dashboard
+</a>
+
 </div>
 
 <!-- FOOTER: DEBUG INFO + COPYRIGHTS -->

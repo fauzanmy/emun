@@ -240,8 +240,15 @@
 
 	<p>Halo <?= esc($user->username) ?></p>
 
-        <a href="<?= site_url('settings') ?>">Setting</a>
+        <a href="<?= route_to('dashboard.settings.index') ?>">
+            Settings
+        </a>
 
+        <br>
+
+        <a href="<?= route_to('dashboard.collections.index') ?>">
+            Collections
+        </a>
     </div>
 
 </header>

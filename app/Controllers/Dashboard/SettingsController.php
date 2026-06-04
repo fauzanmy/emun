@@ -46,7 +46,7 @@ class SettingsController extends BaseController
 		]);
 
 		return redirect()
-			->to(site_url('settings'))
+			->to(route_to('dashboard.settings.index'))
 			->with('message', 'Setting Update');
 	}
 }
