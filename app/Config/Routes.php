@@ -10,7 +10,7 @@ use CodeIgniter\Router\RouteCollection;
 // Public Routes
 // --------------------------------------------------------------------
 
-$routes->get('/', 'Home::index');
+$routes->get('/', 'HomeController::index');
 
 // --------------------------------------------------------------------
 // Dashboard Routes (Protected)
