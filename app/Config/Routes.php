@@ -13,7 +13,7 @@ use CodeIgniter\Router\RouteCollection;
 $routes->get('/', 'HomeController::index');
 
 // --------------------------------------------------------------------
-// Dashboard Routes (Protected)
+// Dashboard Routes (All Authenticated Users)
 // --------------------------------------------------------------------
 
 $routes->group('dash', ['filter' => 'auth'], static function ($routes) {
@@ -22,6 +22,22 @@ $routes->group('dash', ['filter' => 'auth'], static function ($routes) {
 	$routes->get('/', 'Dashboard\DashboardController::index', [
 		'as' => 'dashboard',
 	]);
+
+	// Profile
+	$routes->get('profile', 'Dashboard\ProfileController::index', [
+		'as' => 'dashboard.profile.index',
+	]);
+
+	$routes->post('profile', 'Dashboard\ProfileController::update', [
+		'as' => 'dashboard.profile.update',
+	]);
+});
+
+// --------------------------------------------------------------------
+// Admin Routes
+// --------------------------------------------------------------------
+
+$routes->group('dash', ['filter' => 'group:admin'], static function ($routes) {
 
 	// Settings
 	$routes->get('settings', 'Dashboard\SettingsController::index', [
@@ -57,12 +73,12 @@ $routes->group('dash', ['filter' => 'auth'], static function ($routes) {
 		'as' => 'dashboard.collections.delete',
 	]);
 
-	// Future Modules
+	// Future Admin Modules
 	//
-	// Items
-	// Files
 	// Users
+	// Files
 	// Statistics
+	// Logs
 });
 
 // --------------------------------------------------------------------
