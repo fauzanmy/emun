@@ -6,21 +6,71 @@ use CodeIgniter\Router\RouteCollection;
  * @var RouteCollection $routes
  */
 
-// Public route
+// --------------------------------------------------------------------
+// Public Routes
+// --------------------------------------------------------------------
+
 $routes->get('/', 'Home::index');
 
-// Protected routes
-$routes->get('/dash', 'Dashboard\SettingsController::index', [
-    'filter' => 'auth',
-    'as' => 'dashboard',
-]);
+// --------------------------------------------------------------------
+// Dashboard Routes (Protected)
+// --------------------------------------------------------------------
 
-$routes->get('/settings', 'Dashboard\SettingsController::index', ['filter' => 'auth']);
-$routes->post('/settings', 'Dashboard\SettingsController::save', ['filter' => 'auth']);
+$routes->group('dash', ['filter' => 'auth'], static function ($routes) {
 
-// Admin routes
+	// Dashboard Home
+	$routes->get('/', 'Dashboard\DashboardController::index', [
+		'as' => 'dashboard',
+	]);
+
+	// Settings
+	$routes->get('settings', 'Dashboard\SettingsController::index', [
+		'as' => 'dashboard.settings.index',
+	]);
+
+	$routes->post('settings', 'Dashboard\SettingsController::save', [
+		'as' => 'dashboard.settings.save',
+	]);
+
+	// Collections
+	$routes->get('collections', 'Dashboard\CollectionsController::index', [
+		'as' => 'dashboard.collections.index',
+	]);
+
+	$routes->get('collections/create', 'Dashboard\CollectionsController::create', [
+		'as' => 'dashboard.collections.create',
+	]);
+
+	$routes->post('collections', 'Dashboard\CollectionsController::store', [
+		'as' => 'dashboard.collections.store',
+	]);
+
+	$routes->get('collections/(:num)/edit', 'Dashboard\CollectionsController::edit/$1', [
+		'as' => 'dashboard.collections.edit',
+	]);
+
+	$routes->post('collections/(:num)', 'Dashboard\CollectionsController::update/$1', [
+		'as' => 'dashboard.collections.update',
+	]);
+
+	$routes->post('collections/(:num)/delete', 'Dashboard\CollectionsController::delete/$1', [
+		'as' => 'dashboard.collections.delete',
+	]);
+
+	// Future Modules
+	//
+	// Items
+	// Files
+	// Users
+	// Statistics
+});
+
+// --------------------------------------------------------------------
+// Authentication Routes (CodeIgniter Shield)
+// --------------------------------------------------------------------
 
 // Register all authentication routes provided by CodeIgniter Shield.
 // This automatically enables routes such as:
 // /login, /register, /logout, /forgot-password, etc.
+
 service('auth')->routes($routes);
