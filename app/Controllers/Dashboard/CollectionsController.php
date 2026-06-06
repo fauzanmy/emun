@@ -57,7 +57,7 @@ class CollectionsController extends BaseController
 
         return redirect()
             ->route('dashboard.collections.index')
-            ->with('message', 'Collection created.');
+            ->with('success', 'Collection created.');
     }
 
 	// Edit
@@ -101,7 +101,7 @@ class CollectionsController extends BaseController
 
         return redirect()
             ->route('dashboard.collections.index')
-            ->with('message', 'Collection updated.');
+            ->with('success', 'Collection updated.');
     }
 
 	// Delete
@@ -117,6 +117,6 @@ class CollectionsController extends BaseController
 
         return redirect()
             ->route('dashboard.collections.index')
-            ->with('message', 'Collection deleted.');
+            ->with('success', 'Collection deleted.');
     }
 }

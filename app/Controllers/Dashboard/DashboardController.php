@@ -7,8 +7,11 @@ use CodeIgniter\HTTP\ResponseInterface;
 
 class DashboardController extends BaseController
 {
-    public function index()
-    {
-        return view('dashboard/index');
-    }
+	public function index()
+	{
+		return view('dashboard/home/index', [
+			'title'    => 'Dashboard',
+			'subtitle' => 'Repository & Digital Asset Management',
+		]);
+	}
 }
