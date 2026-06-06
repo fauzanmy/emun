@@ -29,6 +29,7 @@ abstract class BaseController extends Controller
 
 	protected $helpers = [
 		'text',
+		'ulid',
 	];
 
 	/**

@@ -48,7 +48,10 @@ $routes->group('dash', ['filter' => 'group:admin'], static function ($routes) {
 		'as' => 'dashboard.settings.save',
 	]);
 
-	// Collections
+	/**
+	 * Collections Routes
+	 */
+
 	// Index
 	$routes->get('collections', 'Dashboard\CollectionsController::index', [
 		'as' => 'dashboard.collections.index',
@@ -77,6 +80,40 @@ $routes->group('dash', ['filter' => 'group:admin'], static function ($routes) {
 	// Delete
 	$routes->post('collections/(:num)/delete', 'Dashboard\CollectionsController::delete/$1', [
 		'as' => 'dashboard.collections.delete',
+	]);
+
+	/**
+	 * Items Routes
+	 */
+
+	// Index
+	$routes->get('items', 'Dashboard\ItemController::index', [
+		'as' => 'dashboard.items.index',
+	]);
+
+	// Create
+	$routes->get('items/create', 'Dashboard\ItemController::create', [
+		'as' => 'dashboard.items.create',
+	]);
+
+	// Store
+	$routes->post('items', 'Dashboard\ItemController::store', [
+		'as' => 'dashboard.items.store',
+	]);
+
+	// Edit
+	$routes->get('items/(:num)/edit', 'Dashboard\ItemController::edit/$1', [
+		'as' => 'dashboard.items.edit',
+	]);
+
+	// Update
+	$routes->put('items/(:num)', 'Dashboard\ItemController::update/$1', [
+		'as' => 'dashboard.items.update',
+	]);
+
+	// Delete
+	$routes->delete('items/(:num)', 'Dashboard\ItemController::delete/$1', [
+		'as' => 'dashboard.items.delete',
 	]);
 
 	// Future Admin Modules

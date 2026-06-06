@@ -1,0 +1,85 @@
+<?php 
+	/** 
+	 * @var array<int, array<string, mixed>> $collections 
+	 * @var array<int, array<string, mixed>> $collections
+	 * @var array<int, array<string, mixed>> $items
+	 */
+?>
+
+<?= $this->extend('dashboard/baseof') ?>
+
+<?= $this->section('content') ?>
+
+<section>
+
+	<h1>Items</h1>
+
+	<p>
+		<a href="<?= route_to('dashboard.items.create') ?>">
+			Create Item
+		</a>
+	</p>
+
+	<?php if ($items === []): ?>
+		<p>No items found.</p>
+	<?php else: ?>
+
+	<table class="modern-table">
+		<thead>
+			<tr>
+				<th>ID</th>
+				<th>Title</th>
+				<th>Collection</th>
+				<th>Type</th>
+				<th>Status</th>
+				<th>Date</th>
+				<th>Action</th>
+			</tr>
+		</thead>
+
+		<tbody>
+
+		<?php foreach ($items as $item): ?>
+
+			<tr>
+				<td><?= esc($item['id']) ?></td>
+
+				<td><?= esc($item['title']) ?></td>
+
+				<td><?= esc($item['collection_name']) ?></td>
+
+				<td><?= esc($item['item_type']) ?></td>
+
+				<td><?= esc($item['status']) ?></td>
+
+				<td><?= esc($item['item_date'] ?? '-') ?></td>
+
+				<td class="action-cell">
+					<a href="<?= route_to('dashboard.items.edit', $item['id']) ?>">
+						Edit
+					</a>
+
+					<form action="<?= route_to('dashboard.items.delete', $item['id']) ?>" method="post">
+						<?= csrf_field() ?>
+						
+						<input type="hidden" name="_method" value="DELETE">
+
+						<button type="submit" onclick="return confirm('Delete this item?')">
+							Delete
+						</button>
+					</form>
+				</td>
+
+			</tr>
+
+		<?php endforeach ?>
+
+		</tbody>
+	</table>
+
+	<?php endif ?>
+
+
+</section>
+
+<?= $this->endSection() ?>
