@@ -26,12 +26,6 @@
 
         <?= csrf_field() ?>
 
-        <input
-            type="hidden"
-            name="_method"
-            value="PUT"
-        >
-
         <p>
             <label>Collection</label><br>
 

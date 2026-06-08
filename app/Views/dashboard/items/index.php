@@ -61,8 +61,6 @@
 
 					<form action="<?= route_to('dashboard.items.delete', $item['id']) ?>" method="post">
 						<?= csrf_field() ?>
-						
-						<input type="hidden" name="_method" value="DELETE">
 
 						<button type="submit" onclick="return confirm('Delete this item?')">
 							Delete
