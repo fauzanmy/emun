@@ -77,12 +77,13 @@
 	</p>
 
 	<p>
-		<label>Item Date</label><br>
+		<label>Item Date</label>
+		<br>
 
 		<input
 			type="date"
 			name="item_date"
-			value="<?= old('item_date') ?>"
+			value="<?= old('item_date') ?? date('Y-m-d') ?>"
 		>
 	</p>
 
