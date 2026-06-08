@@ -1,0 +1,127 @@
+<?php
+
+helper('number');
+
+/**
+ * @var array<string,mixed> $item
+ * @var array<int,array<string,mixed>> $files
+ */
+
+?>
+
+<?= $this->extend('dashboard/baseof') ?>
+
+<?= $this->section('content') ?>
+
+<section>
+
+
+	<h1>Files</h1>
+
+	<p>
+		Item:
+		<strong><?= esc($item['title']) ?></strong>
+	</p>
+
+	<p>
+		<a href="<?= route_to('dashboard.files.create', $item['id']) ?>">
+			Upload File
+		</a>
+	</p>
+
+	<?php if ($files === []) : ?>
+
+		<p>No files found.</p>
+
+	<?php else : ?>
+
+		<table class="modern-table">
+
+			<thead>
+				<tr>
+					<th>ID</th>
+					<th>Name</th>
+					<th>Kind</th>
+					<th>Size</th>
+					<th>Mime</th>
+					<th>Primary</th>
+					<th>Action</th>
+				</tr>
+			</thead>
+
+			<tbody>
+
+				<?php foreach ($files as $file) : ?>
+
+					<tr>
+
+						<td><?= esc($file['id']) ?></td>
+
+						<td>
+							<?= esc($file['original_name']) ?>
+						</td>
+
+						<td>
+							<?= esc($file['kind']) ?>
+						</td>
+
+						<td>
+							<?= number_to_size((int) $file['file_size']) ?>
+						</td>
+
+						<td>
+							<?= esc($file['mime_type']) ?>
+						</td>
+
+						<td>
+							<?= $file['is_primary'] ? 'Yes' : 'No' ?>
+						</td>
+
+						<td>
+
+							<a href="<?= route_to(
+								'dashboard.files.edit',
+								$file['id']
+							) ?>">
+								Edit
+							</a>
+
+							<form
+								action="<?= route_to(
+									'dashboard.files.delete',
+									$file['id']
+								) ?>"
+								method="post"
+								style="display:inline"
+							>
+
+								<?= csrf_field() ?>
+
+								<button
+									type="submit"
+									onclick="return confirm('Delete file?')"
+								>
+									Delete
+								</button>
+
+							</form>
+
+						</td>
+
+					</tr>
+
+				<?php endforeach ?>
+
+			</tbody>
+
+		</table>
+
+	<?php endif ?>
+
+	<p>
+		<a href="<?= route_to('dashboard.items.index') ?>">
+			Back to Items
+		</a>
+	</p>
+</section>
+<?= $this->endSection() ?>

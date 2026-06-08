@@ -39,7 +39,10 @@ $routes->group('dash', ['filter' => 'auth'], static function ($routes) {
 
 $routes->group('dash', ['filter' => 'group:admin'], static function ($routes) {
 
-	// Settings
+	/**
+	 * Settings Routes
+	 */
+
 	$routes->get('settings', 'Dashboard\SettingsController::index', [
 		'as' => 'dashboard.settings.index',
 	]);
@@ -107,19 +110,50 @@ $routes->group('dash', ['filter' => 'group:admin'], static function ($routes) {
 	]);
 
 	// Update
-	$routes->put('items/(:num)', 'Dashboard\ItemController::update/$1', [
+	$routes->post('items/(:num)', 'Dashboard\ItemController::update/$1', [
 		'as' => 'dashboard.items.update',
 	]);
 
 	// Delete
-	$routes->delete('items/(:num)', 'Dashboard\ItemController::delete/$1', [
+	$routes->post('items/(:num)/delete', 'Dashboard\ItemController::delete/$1', [
 		'as' => 'dashboard.items.delete',
 	]);
 
-	// Future Admin Modules
-	//
+	/**
+	 * Files Routes
+	 */
+
+	// Index
+	$routes->get('items/(:num)/files', 'Dashboard\FileController::index/$1',[
+		'as' => 'dashboard.files.index',
+	]);
+
+	// Create
+	$routes->get('items/(:num)/files/create', 'Dashboard\FileController::create/$1', [
+		'as' => 'dashboard.files.create',
+	]);
+
+	// Store
+	$routes->post('items/(:num)/files', 'Dashboard\FileController::store/$1', [
+		'as' => 'dashboard.files.store',
+	]);
+
+	// Edit
+	$routes->get('files/(:num)/edit', 'Dashboard\FileController::edit/$1', [
+		'as' => 'dashboard.files.edit',
+	]);
+
+	// Update
+	$routes->post('files/(:num)', 'Dashboard\FileController::update/$1', [
+		'as' => 'dashboard.files.update',
+	]);
+
+	// Delete
+	$routes->post('files/(:num)/delete', 'Dashboard\FileController::delete/$1',	[
+		'as' => 'dashboard.files.delete',
+	]);
+
 	// Users
-	// Files
 	// Statistics
 	// Logs
 });
