@@ -77,7 +77,7 @@ helper('number');
 							<?= $file['is_primary'] ? 'Yes' : 'No' ?>
 						</td>
 
-						<td>
+						<td class="action-cell">
 
 							<a href="<?= route_to(
 								'dashboard.files.edit',

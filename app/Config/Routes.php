@@ -104,6 +104,11 @@ $routes->group('dash', ['filter' => 'group:admin'], static function ($routes) {
 		'as' => 'dashboard.items.store',
 	]);
 
+	// Show
+	$routes->get('items/(:num)','Dashboard\ItemController::show/$1',[
+        'as' => 'dashboard.items.show',
+    ]);
+
 	// Edit
 	$routes->get('items/(:num)/edit', 'Dashboard\ItemController::edit/$1', [
 		'as' => 'dashboard.items.edit',

@@ -1,0 +1,123 @@
+<?php
+/**
+ * @var array<string,mixed> $item
+ * @var array<int,array<string,mixed>> $files
+ */
+?>
+
+<?= $this->extend('dashboard/baseof') ?>
+
+<?= $this->section('content') ?>
+
+<section>
+
+    <p>
+        <a href="<?= route_to('dashboard.items.index') ?>">
+            ← Back to Items
+        </a>
+    </p>
+
+    <h1>
+        <?= esc($item['title']) ?>
+    </h1>
+
+    <table>
+
+        <tr>
+            <th>ID</th>
+            <td><?= esc($item['id']) ?></td>
+        </tr>
+
+        <tr>
+            <th>ULID</th>
+            <td><?= esc($item['ulid']) ?></td>
+        </tr>
+
+        <tr>
+            <th>Collection</th>
+            <td><?= esc($item['collection_name']) ?></td>
+        </tr>
+
+        <tr>
+            <th>Creator</th>
+            <td><?= esc($item['creator']) ?></td>
+        </tr>
+
+        <tr>
+            <th>Status</th>
+            <td><?= esc($item['status']) ?></td>
+        </tr>
+
+        <tr>
+            <th>Date</th>
+            <td><?= esc($item['item_date']) ?></td>
+        </tr>
+
+    </table>
+
+    <p>
+
+        <a href="<?= route_to('dashboard.items.edit', $item['id']) ?>">
+            Edit Item
+        </a>
+
+        |
+
+        <a href="<?= route_to('dashboard.files.index', $item['id']) ?>">
+            Manage Files
+        </a>
+
+    </p>
+
+    <h2>Files</h2>
+
+    <?php if ($files === []) : ?>
+
+        <p>No files uploaded.</p>
+
+    <?php else : ?>
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>Name</th>
+                    <th>Kind</th>
+                    <th>Size</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+            <?php foreach ($files as $file) : ?>
+
+                <tr>
+
+                    <td>
+                        <?= esc($file['original_name']) ?>
+                    </td>
+
+                    <td>
+                        <?= esc($file['kind']) ?>
+                    </td>
+
+                    <td>
+                        <?= number_format(
+                            (int) $file['file_size']
+                        ) ?>
+                        bytes
+                    </td>
+
+                </tr>
+
+            <?php endforeach ?>
+
+            </tbody>
+
+        </table>
+
+    <?php endif ?>
+
+</section>
+
+<?= $this->endSection() ?>

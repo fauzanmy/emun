@@ -55,6 +55,22 @@
 				<td><?= esc($item['item_date'] ?? '-') ?></td>
 
 				<td class="action-cell">
+
+				
+					<a href="<?= route_to(
+						'dashboard.items.show',
+						$item['id']
+					) ?>">
+						View
+					</a>
+
+					<a href="<?= route_to(
+						'dashboard.files.index',
+						$item['id']
+					) ?>">
+						Files
+					</a>
+
 					<a href="<?= route_to('dashboard.items.edit', $item['id']) ?>">
 						Edit
 					</a>
