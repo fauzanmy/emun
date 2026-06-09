@@ -7,6 +7,8 @@ use App\Models\ItemFileModel;
 use App\Models\ItemModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
+use function PHPUnit\Framework\throwException;
+
 class FileController extends BaseController
 {
 	protected ItemFileModel $fileModel;
@@ -215,6 +217,28 @@ $this->fileModel->insert([
 			->setBody(
 				file_get_contents($fullPath)
 			);
+	}
+
+	/**
+	 * Download file.
+	 */
+	public function download(int $id)
+	{
+		$file = $this->fileModel->find($id);
+
+		if ($file === null) {
+			throw PageNotFoundException::forPageNotFound();
+		}
+
+		$fullPath = WRITEPATH . 'uploads/' . $file['path'];
+
+		if (! is_file($fullPath)) {
+			throw PageNotFoundException::forPageNotFound();
+		}
+
+		return $this->response
+			->download($fullPath, null)
+			->setFileName($file['original_name']);
 	}
 
 	/**

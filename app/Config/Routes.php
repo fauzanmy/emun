@@ -148,6 +148,11 @@ $routes->group('dash', ['filter' => 'group:admin'], static function ($routes) {
         'as' => 'dashboard.files.view',
     ]);
 
+	// Download
+	$routes->get('files/(:num)/download','Dashboard\FileController::download/$1', [
+		'as' => 'dashboard.files.download',
+	]);
+
 	// Edit
 	$routes->get('files/(:num)/edit', 'Dashboard\FileController::edit/$1', [
 		'as' => 'dashboard.files.edit',

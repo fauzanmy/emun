@@ -77,13 +77,14 @@
 
     <?php else : ?>
 
-        <table>
+        <table class="modern-table">
 
             <thead>
                 <tr>
                     <th>Name</th>
                     <th>Kind</th>
                     <th>Size</th>
+                    <th>Action</th>
                 </tr>
             </thead>
 
@@ -114,6 +115,31 @@
                             (int) $file['file_size']
                         ) ?>
                         bytes
+                    </td>
+
+                    <td>
+
+                        <a
+                            href="<?= route_to(
+                                'dashboard.files.view',
+                                $file['id']
+                            ) ?>"
+                            target="_blank"
+                        >
+                            View
+                        </a>
+
+                        |
+
+                        <a
+                            href="<?= route_to(
+                                'dashboard.files.download',
+                                $file['id']
+                            ) ?>"
+                        >
+                            Download
+                        </a>
+
                     </td>
 
                 </tr>

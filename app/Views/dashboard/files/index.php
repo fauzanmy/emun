@@ -89,6 +89,15 @@ helper('number');
 								View
 							</a>
 
+							<a
+								href="<?= route_to(
+									'dashboard.files.download',
+									$file['id']
+								) ?>"
+							>
+								Download
+							</a>
+
 							<a href="<?= route_to(
 								'dashboard.files.edit',
 								$file['id']
