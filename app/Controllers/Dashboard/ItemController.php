@@ -22,12 +22,23 @@ class ItemController extends BaseController
 	protected ItemModel $itemModel;
 	protected CollectionModel $collectionModel;
 
+	protected array $metadataProfiles = [
+		'general'  => 'General',
+		'document' => 'Document',
+		'thesis'   => 'Thesis',
+		'book'     => 'Book',
+		'photo'    => 'Photo',
+		'video'    => 'Video',
+		'dataset'  => 'Dataset',
+	];
+
 	public function __construct()
 	{
 		$this->itemModel = new ItemModel();
 		$this->collectionModel = new CollectionModel();
 	}
 
+	// Index
 	public function index(): string
 	{
 		$items = $this->itemModel
@@ -41,27 +52,29 @@ class ItemController extends BaseController
 		]);
 	}
 
-	// ← was store(): shows the create form
+	// Create
 	public function create(): string
 	{
 		return view('dashboard/items/create', [
-			'collections' => $this->collectionModel->findAll(),
+			'collections'      => $this->collectionModel->findAll(),
+			'metadataProfiles' => $this->metadataProfiles,
 		]);
 	}
 
-	// ← was create(): handles POST insert
+	// Store
 	public function store(): RedirectResponse
 	{
 		
 		$data = [
-			'ulid'          => generate_ulid(),
-			'collection_id' => $this->request->getPost('collection_id'),
-			'uploaded_by'   => auth()->id(),
-			'title'         => $this->request->getPost('title'),
-			'item_type'     => $this->request->getPost('item_type'),
-			'item_date'     => $this->request->getPost('item_date'),
-			'status'        => $this->request->getPost('status'),
-			'creator'       => $this->request->getPost('creator'),
+			'ulid'             => generate_ulid(),
+			'collection_id'    => $this->request->getPost('collection_id'),
+			'uploaded_by'      => auth()->id(),
+			'title'            => $this->request->getPost('title'),
+			'item_type'        => $this->request->getPost('item_type'),
+			'item_date'        => $this->request->getPost('item_date'),
+			'status'           => $this->request->getPost('status'),
+			'creator'          => $this->request->getPost('creator'),
+			'metadata_profile' => $this->request->getPost('metadata_profile') ?: 'general',
 		];
 
 		if (! $this->itemModel->insert($data)) {
@@ -71,12 +84,12 @@ class ItemController extends BaseController
 				->with('errors', $this->itemModel->errors());
 		}
 
-		// ← was missing: no return on success
 		return redirect()
 			->route('dashboard.items.index')
 			->with('success', 'Item created.');
 	}
 
+	// Edit
 	public function edit(int $id): string
 	{
 		$item = $this->itemModel->find($id);
@@ -86,8 +99,9 @@ class ItemController extends BaseController
 		}
 
 		return view('dashboard/items/edit', [
-			'item'        => $item,
-			'collections' => $this->collectionModel->findAll(),
+			'item'             => $item,
+			'collections'      => $this->collectionModel->findAll(),
+			'metadataProfiles' => $this->metadataProfiles,
 		]);
 	}
 
@@ -137,12 +151,13 @@ class ItemController extends BaseController
 		}
 
 		$data = [
-			'collection_id' => $this->request->getPost('collection_id'),
-			'title'         => $this->request->getPost('title'),
-			'item_type'     => $this->request->getPost('item_type'),
-			'item_date'     => $this->request->getPost('item_date'),
-			'status'        => $this->request->getPost('status'),
-			'creator'       => $this->request->getPost('creator'),
+			'collection_id'    => $this->request->getPost('collection_id'),
+			'title'            => $this->request->getPost('title'),
+			'item_type'        => $this->request->getPost('item_type'),
+			'item_date'        => $this->request->getPost('item_date'),
+			'status'           => $this->request->getPost('status'),
+			'creator'          => $this->request->getPost('creator'),
+			'metadata_profile' => $this->request->getPost('metadata_profile') ?: 'general',
 		];
 
 		if (! $this->itemModel->update($id, $data)) {

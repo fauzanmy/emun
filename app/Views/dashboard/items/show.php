@@ -5,12 +5,12 @@
  * @var array<string,int|string>|null $counter
  */
 $counter = array_merge(
-    [
-        'view_count'     => 0,
-        'download_count' => 0,
-        'like_count'     => 0,
-    ],
-    $counter ?? []
+	[
+		'view_count'     => 0,
+		'download_count' => 0,
+		'like_count'     => 0,
+	],
+	$counter ?? []
 );
 ?>
 
@@ -20,161 +20,171 @@ $counter = array_merge(
 
 <section>
 
-    <p>
-        <a href="<?= route_to('dashboard.items.index') ?>">
-            ← Back to Items
-        </a>
-    </p>
+	<p>
+		<a href="<?= route_to('dashboard.items.index') ?>">
+			← Back to Items
+		</a>
+	</p>
 
-    <h1>
-        <?= esc($item['title']) ?>
-    </h1>
+	<h1>
+		<?= esc($item['title']) ?>
+	</h1>
 
-    <table>
+	<table>
 
-        <tr>
-            <th>ID</th>
-            <td><?= esc($item['id']) ?></td>
-        </tr>
+		<tr>
+			<th>ID</th>
+			<td><?= esc($item['id']) ?></td>
+		</tr>
 
-        <tr>
-            <th>ULID</th>
-            <td><?= esc($item['ulid']) ?></td>
-        </tr>
+		<tr>
+			<th>ULID</th>
+			<td><?= esc($item['ulid']) ?></td>
+		</tr>
 
-        <tr>
-            <th>Collection</th>
-            <td><?= esc($item['collection_name']) ?></td>
-        </tr>
+		<tr>
+			<th>Collection</th>
+			<td><?= esc($item['collection_name']) ?></td>
+		</tr>
 
-        <tr>
-            <th>Creator</th>
-            <td><?= esc($item['creator']) ?></td>
-        </tr>
+		<tr>
+			<th>Creator</th>
+			<td><?= esc($item['creator']) ?></td>
+		</tr>
 
-        <tr>
-            <th>Status</th>
-            <td><?= esc($item['status']) ?></td>
-        </tr>
+		<tr>
+			<th>Metadata Profile</th>
+			<td>
+				<?= esc(
+					$item['metadata_profile']
+					?? 'general'
+				) ?>
+			</td>
+		</tr>
 
-        <tr>
-            <th>Date</th>
-            <td><?= esc($item['item_date']) ?></td>
-        </tr>
+		<tr>
+			<th>Status</th>
+			<td><?= esc($item['status']) ?></td>
+		</tr>
 
-        <tr>
-            <th>Views</th>
-            <td><?= esc($counter['view_count']) ?></td>
-        </tr>
+		<tr>
+			<th>Date</th>
+			<td><?= esc($item['item_date']) ?></td>
+		</tr>
 
-        <tr>
-            <th>Downloads</th>
-            <td><?= esc($counter['download_count']) ?></td>
-        </tr>
+		<tr>
+			<th>Views</th>
+			<td><?= esc($counter['view_count']) ?></td>
+		</tr>
 
-        <tr>
-            <th>Likes</th>
-            <td><?= esc($counter['like_count']) ?></td>
-        </tr>
+		<tr>
+			<th>Downloads</th>
+			<td><?= esc($counter['download_count']) ?></td>
+		</tr>
 
-    </table>
+		<tr>
+			<th>Likes</th>
+			<td><?= esc($counter['like_count']) ?></td>
+		</tr>
 
-    <p>
+	</table>
 
-        <a href="<?= route_to('dashboard.items.edit', $item['id']) ?>">
-            Edit Item
-        </a>
+	<p>
 
-        |
+		<a href="<?= route_to('dashboard.items.edit', $item['id']) ?>">
+			Edit Item
+		</a>
 
-        <a href="<?= route_to('dashboard.files.index', $item['id']) ?>">
-            Manage Files
-        </a>
+		|
 
-    </p>
+		<a href="<?= route_to('dashboard.files.index', $item['id']) ?>">
+			Manage Files
+		</a>
 
-    <h2>Files</h2>
+	</p>
 
-    <?php if ($files === []) : ?>
+	<h2>Files</h2>
 
-        <p>No files uploaded.</p>
+	<?php if ($files === []) : ?>
 
-    <?php else : ?>
+		<p>No files uploaded.</p>
 
-        <table class="modern-table">
+	<?php else : ?>
 
-            <thead>
-                <tr>
-                    <th>Name</th>
-                    <th>Kind</th>
-                    <th>Size</th>
-                    <th>Action</th>
-                </tr>
-            </thead>
+		<table class="modern-table">
 
-            <tbody>
+			<thead>
+				<tr>
+					<th>Name</th>
+					<th>Kind</th>
+					<th>Size</th>
+					<th>Action</th>
+				</tr>
+			</thead>
 
-            <?php foreach ($files as $file) : ?>
+			<tbody>
 
-                <tr>
+			<?php foreach ($files as $file) : ?>
 
-                    <td>
-                        <a
-                            href="<?= route_to(
-                                'dashboard.files.view',
-                                $file['id']
-                            ) ?>"
-                            target="_blank"
-                        >
-                            <?= esc($file['original_name']) ?>
-                        </a>
-                    </td>
+				<tr>
 
-                    <td>
-                        <?= esc($file['kind']) ?>
-                    </td>
+					<td>
+						<a
+							href="<?= route_to(
+								'dashboard.files.view',
+								$file['id']
+							) ?>"
+							target="_blank"
+						>
+							<?= esc($file['original_name']) ?>
+						</a>
+					</td>
 
-                    <td>
-                        <?= number_format(
-                            (int) $file['file_size']
-                        ) ?>
-                        bytes
-                    </td>
+					<td>
+						<?= esc($file['kind']) ?>
+					</td>
 
-                    <td>
+					<td>
+						<?= number_format(
+							(int) $file['file_size']
+						) ?>
+						bytes
+					</td>
 
-                        <a
-                            href="<?= route_to(
-                                'dashboard.files.view',
-                                $file['id']
-                            ) ?>"
-                            target="_blank"
-                        >
-                            View
-                        </a>
+					<td>
 
-                        |
+						<a
+							href="<?= route_to(
+								'dashboard.files.view',
+								$file['id']
+							) ?>"
+							target="_blank"
+						>
+							View
+						</a>
 
-                        <a
-                            href="<?= route_to(
-                                'dashboard.files.download',
-                                $file['id']
-                            ) ?>"
-                        >
-                            Download
-                        </a>
+						|
 
-                    </td>
+						<a
+							href="<?= route_to(
+								'dashboard.files.download',
+								$file['id']
+							) ?>"
+						>
+							Download
+						</a>
 
-                </tr>
+					</td>
 
-            <?php endforeach ?>
+				</tr>
 
-            </tbody>
+			<?php endforeach ?>
 
-        </table>
+			</tbody>
 
-    <?php endif ?>
+		</table>
+
+	<?php endif ?>
 
 </section>
 

@@ -1,6 +1,7 @@
 <?php 
 	/**
 	 * @var array<int, array<string, mixed>> $collections
+	 * @var array<string, string> $metadataProfiles
 	 */
 ?>
 
@@ -11,107 +12,135 @@
 <section>
 	<p>
 		<a href="<?= route_to('dashboard.items.index') ?>">
-			← Back to Collections
+			← Back to Items
 		</a>
 	</p>
 
 	<h1>Create Item</h1>
 
-<form
-	action="<?= route_to('dashboard.items.store') ?>"
-	method="post"
->
+	<form
+		action="<?= route_to('dashboard.items.store') ?>"
+		method="post"
+	>
 
-	<?= csrf_field() ?>
+		<?= csrf_field() ?>
 
-	<p>
-		<label>Collection</label><br>
+		<p>
+			<label>Collection</label><br>
 
-		<select name="collection_id" required>
+			<select name="collection_id" required>
 
-			<option value="">
-				Select Collection
-			</option>
-
-			<?php foreach ($collections as $collection): ?>
-
-				<option value="<?= $collection['id'] ?>">
-					<?= esc($collection['name']) ?>
+				<option value="">
+					Select Collection
 				</option>
 
-			<?php endforeach ?>
+				<?php foreach ($collections as $collection): ?>
 
-		</select>
-	</p>
+					<option value="<?= esc($collection['id']) ?>">
+						<?= esc($collection['name']) ?>
+					</option>
 
-	<p>
-		<label>Title</label><br>
+				<?php endforeach ?>
 
-		<input
-			type="text"
-			name="title"
-			value="<?= old('title') ?>"
-			required
-		>
-	</p>
+			</select>
+		</p>
 
-	<p>
-		<label>Creator</label><br>
+		<p>
+			<label>
+				Metadata Profile
+			</label>
+			<br>
 
-		<input
-			type="text"
-			name="creator"
-			value="<?= old('creator') ?>"
-		>
-	</p>
+			<select
+				name="metadata_profile"
+			>
 
-	<p>
-		<label>Item Type</label><br>
+				<?php foreach (
+					$metadataProfiles as $value => $label
+				) : ?>
 
-		<input
-			type="text"
-			name="item_type"
-			value="file"
-			readonly
-		>
-	</p>
+					<option
+						value="<?= esc($value) ?>"
+						<?= old('metadata_profile', 'general') === $value
+							? 'selected'
+							: '' ?>
+					>
+						<?= esc($label) ?>
+					</option>
 
-	<p>
-		<label>Item Date</label>
-		<br>
+				<?php endforeach ?>
 
-		<input
-			type="date"
-			name="item_date"
-			value="<?= old('item_date') ?? date('Y-m-d') ?>"
-		>
-	</p>
+			</select>
+		</p>
 
-	<p>
-		<label>Status</label><br>
+		<p>
+			<label>Title</label><br>
 
-		<select name="status">
+			<input
+				type="text"
+				name="title"
+				value="<?= old('title') ?>"
+				required
+			>
+		</p>
 
-			<option value="draft">
-				Draft
-			</option>
+		<p>
+			<label>Creator</label><br>
 
-			<option value="published">
-				Published
-			</option>
+			<input
+				type="text"
+				name="creator"
+				value="<?= old('creator') ?>"
+			>
+		</p>
 
-			<option value="archived">
-				Archived
-			</option>
+		<p>
+			<label>Item Type</label><br>
 
-		</select>
-	</p>
+			<input
+				type="text"
+				name="item_type"
+				value="file"
+				readonly
+			>
+		</p>
 
-	<button type="submit">
-		Save
-	</button>
+		<p>
+			<label>Item Date</label>
+			<br>
 
-</form>
+			<input
+				type="date"
+				name="item_date"
+				value="<?= old('item_date') ?? date('Y-m-d') ?>"
+			>
+		</p>
+
+		<p>
+			<label>Status</label><br>
+
+			<select name="status">
+
+				<option value="draft">
+					Draft
+				</option>
+
+				<option value="published">
+					Published
+				</option>
+
+				<option value="archived">
+					Archived
+				</option>
+
+			</select>
+		</p>
+
+		<button type="submit">
+			Save
+		</button>
+
+	</form>
 
 </section>
 

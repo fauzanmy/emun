@@ -26,6 +26,7 @@ class ItemModel extends Model
 		'item_date',
 		'status',
 		'creator',
+		'metadata_profile',
 		'metadata',
 		'metadata_version',
 	];

@@ -33,7 +33,6 @@ class Items extends Migration
 				'null'     => false,
 			],
 
-			// FK to users is installed later
 			'uploaded_by' => [
 				'type'     => 'INT',
 				'unsigned' => true,
@@ -67,6 +66,12 @@ class Items extends Migration
 				'type'       => 'VARCHAR',
 				'constraint' => 255,
 				'null'       => true,
+			],
+
+			'metadata_profile' => [
+				'type'       => 'VARCHAR',
+				'constraint' => 50,
+				'default'    => 'general',
 			],
 
 			'metadata' => [
