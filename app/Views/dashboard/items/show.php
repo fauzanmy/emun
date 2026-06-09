@@ -2,7 +2,16 @@
 /**
  * @var array<string,mixed> $item
  * @var array<int,array<string,mixed>> $files
+ * @var array<string,int|string>|null $counter
  */
+$counter = array_merge(
+    [
+        'view_count'     => 0,
+        'download_count' => 0,
+        'like_count'     => 0,
+    ],
+    $counter ?? []
+);
 ?>
 
 <?= $this->extend('dashboard/baseof') ?>
@@ -51,6 +60,21 @@
         <tr>
             <th>Date</th>
             <td><?= esc($item['item_date']) ?></td>
+        </tr>
+
+        <tr>
+            <th>Views</th>
+            <td><?= esc($counter['view_count']) ?></td>
+        </tr>
+
+        <tr>
+            <th>Downloads</th>
+            <td><?= esc($counter['download_count']) ?></td>
+        </tr>
+
+        <tr>
+            <th>Likes</th>
+            <td><?= esc($counter['like_count']) ?></td>
         </tr>
 
     </table>

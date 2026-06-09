@@ -5,9 +5,8 @@ namespace App\Controllers\Dashboard;
 use App\Controllers\BaseController;
 use App\Models\ItemFileModel;
 use App\Models\ItemModel;
+use App\Models\ItemCounterModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
-
-use function PHPUnit\Framework\throwException;
 
 class FileController extends BaseController
 {
@@ -15,10 +14,13 @@ class FileController extends BaseController
 
 	protected ItemModel $itemModel;
 
+	protected ItemCounterModel $counterModel;
+
 	public function __construct()
 	{
 		$this->fileModel = new ItemFileModel();
 		$this->itemModel = new ItemModel();
+		$this->counterModel = new ItemCounterModel();
 	}
 
 	/**
@@ -94,40 +96,40 @@ class FileController extends BaseController
 				->with('errors', $this->validator->getErrors());
 		}
 
-$uploadedFile = $this->request->getFile('file');
+		$uploadedFile = $this->request->getFile('file');
 
-$originalName = $uploadedFile->getClientName();
+		$originalName = $uploadedFile->getClientName();
 
-$mimeType = $uploadedFile->getClientMimeType();
+		$mimeType = $uploadedFile->getClientMimeType();
 
-$extension = $uploadedFile->getClientExtension();
+		$extension = $uploadedFile->getClientExtension();
 
-$fileSize = $uploadedFile->getSize();
+		$fileSize = $uploadedFile->getSize();
 
-$storedName = $uploadedFile->getRandomName();
+		$storedName = $uploadedFile->getRandomName();
 
-$directory = 'repository/' . date('Y/m');
+		$directory = 'repository/' . date('Y/m');
 
-$uploadedFile->move(
-	WRITEPATH . 'uploads/' . $directory,
-	$storedName
-);
+		$uploadedFile->move(
+			WRITEPATH . 'uploads/' . $directory,
+			$storedName
+		);
 
-$fullPath = WRITEPATH . 'uploads/' . $directory . '/' . $storedName;
+		$fullPath = WRITEPATH . 'uploads/' . $directory . '/' . $storedName;
 
-$this->fileModel->insert([
-	'item_id'       => $itemId,
-	'kind'          => $this->request->getPost('kind'),
-	'original_name' => $originalName,
-	'stored_name'   => $storedName,
-	'is_primary'    => (bool) $this->request->getPost('is_primary'),
-	'disk'          => 'local',
-	'path'          => $directory . '/' . $storedName,
-	'mime_type'     => $mimeType,
-	'extension'     => $extension,
-	'file_size'     => $fileSize,
-	'checksum'      => hash_file('sha256', $fullPath),
-]);
+		$this->fileModel->insert([
+			'item_id'       => $itemId,
+			'kind'          => $this->request->getPost('kind'),
+			'original_name' => $originalName,
+			'stored_name'   => $storedName,
+			'is_primary'    => (bool) $this->request->getPost('is_primary'),
+			'disk'          => 'local',
+			'path'          => $directory . '/' . $storedName,
+			'mime_type'     => $mimeType,
+			'extension'     => $extension,
+			'file_size'     => $fileSize,
+			'checksum'      => hash_file('sha256', $fullPath),
+		]);
 
 		return redirect()
 			->route('dashboard.files.index', [$itemId])
@@ -203,6 +205,10 @@ $this->fileModel->insert([
 			throw PageNotFoundException::forPageNotFound();
 		}
 
+		$this->counterModel->incrementView(
+			(int) $file['item_id']
+		);
+
 		return $this->response
 			->setHeader(
 				'Content-Type',
@@ -235,6 +241,10 @@ $this->fileModel->insert([
 		if (! is_file($fullPath)) {
 			throw PageNotFoundException::forPageNotFound();
 		}
+
+		$this->counterModel->incrementDownload(
+			(int) $file['item_id']
+		);
 
 		return $this->response
 			->download($fullPath, null)

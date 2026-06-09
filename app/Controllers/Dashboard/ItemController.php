@@ -9,6 +9,7 @@ use CodeIgniter\HTTP\RedirectResponse;
 
 use App\Models\ItemModel;
 use App\Models\ItemFileModel;
+use App\Models\ItemCounterModel;
 
 use App\Models\CollectionModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
@@ -91,32 +92,40 @@ class ItemController extends BaseController
 	}
 
 	// Show
-public function show(int $id): string
-{
-	$item = $this->itemModel
-		->select('items.*, collections.name AS collection_name')
-		->join(
-			'collections',
-			'collections.id = items.collection_id'
-		)
-		->find($id);
+	public function show(int $id): string
+	{
+		$item = $this->itemModel
+			->select('items.*, collections.name AS collection_name')
+			->join(
+				'collections',
+				'collections.id = items.collection_id'
+			)
+			->find($id);
 
-	if ($item === null) {
-		throw PageNotFoundException::forPageNotFound();
+		if ($item === null) {
+			throw PageNotFoundException::forPageNotFound();
+		}
+
+		$fileModel = new ItemFileModel();
+
+		$files = $fileModel
+			->where('item_id', $id)
+			->orderBy('id', 'DESC')
+			->findAll();
+
+		$counterModel = new ItemCounterModel();
+		$counter = $counterModel->find($id) ?? [
+			'view_count'     => 0,
+			'download_count' => 0,
+			'like_count'     => 0,
+		];
+
+		return view('dashboard/items/show', [
+			'item'    => $item,
+			'files'   => $files,
+			'counter' => $counter,
+		]);
 	}
-
-	$fileModel = new ItemFileModel();
-
-	$files = $fileModel
-		->where('item_id', $id)
-		->orderBy('id', 'DESC')
-		->findAll();
-
-	return view('dashboard/items/show', [
-		'item'  => $item,
-		'files' => $files,
-	]);
-}
 
 	// Update
 	public function update(int $id): RedirectResponse
