@@ -9,88 +9,88 @@ use CodeIgniter\Exceptions\PageNotFoundException;
 
 class FileController extends BaseController
 {
-    protected ItemFileModel $fileModel;
+	protected ItemFileModel $fileModel;
 
-    protected ItemModel $itemModel;
+	protected ItemModel $itemModel;
 
-    public function __construct()
-    {
-        $this->fileModel = new ItemFileModel();
-        $this->itemModel = new ItemModel();
-    }
+	public function __construct()
+	{
+		$this->fileModel = new ItemFileModel();
+		$this->itemModel = new ItemModel();
+	}
 
-    /**
-     * Validation rules.
-     *
-     * @var array<string, mixed>
-     */
-    protected array $rules = [
-        'kind' => [
-            'rules' => 'required|in_list[original,preview,thumbnail,attachment]',
-        ],
+	/**
+	 * Validation rules.
+	 *
+	 * @var array<string, mixed>
+	 */
+	protected array $rules = [
+		'kind' => [
+			'rules' => 'required|in_list[original,preview,thumbnail,attachment]',
+		],
 
-        'file' => [
-            'rules' => 'uploaded[file]|max_size[file,102400]',
-        ],
-    ];
+		'file' => [
+			'rules' => 'uploaded[file]|max_size[file,102400]',
+		],
+	];
 
-    /**
-     * Display files for an item.
-     */
-    public function index(int $itemId)
-    {
-        $item = $this->itemModel->find($itemId);
+	/**
+	 * Display files for an item.
+	 */
+	public function index(int $itemId)
+	{
+		$item = $this->itemModel->find($itemId);
 
-        if ($item === null) {
-            throw PageNotFoundException::forPageNotFound();
-        }
+		if ($item === null) {
+			throw PageNotFoundException::forPageNotFound();
+		}
 
-        $files = $this->fileModel
-            ->where('item_id', $itemId)
-            ->orderBy('id', 'DESC')
-            ->findAll();
+		$files = $this->fileModel
+			->where('item_id', $itemId)
+			->orderBy('id', 'DESC')
+			->findAll();
 
-        return view('dashboard/files/index', [
-            'title' => 'Files',
-            'item'  => $item,
-            'files' => $files,
-        ]);
-    }
+		return view('dashboard/files/index', [
+			'title' => 'Files',
+			'item'  => $item,
+			'files' => $files,
+		]);
+	}
 
-    /**
-     * Show upload form.
-     */
-    public function create(int $itemId)
-    {
-        $item = $this->itemModel->find($itemId);
+	/**
+	 * Show upload form.
+	 */
+	public function create(int $itemId)
+	{
+		$item = $this->itemModel->find($itemId);
 
-        if ($item === null) {
-            throw PageNotFoundException::forPageNotFound();
-        }
+		if ($item === null) {
+			throw PageNotFoundException::forPageNotFound();
+		}
 
-        return view('dashboard/files/create', [
-            'title' => 'Upload File',
-            'item'  => $item,
-        ]);
-    }
+		return view('dashboard/files/create', [
+			'title' => 'Upload File',
+			'item'  => $item,
+		]);
+	}
 
-    /**
-     * Store uploaded file.
-     */
-    public function store(int $itemId)
-    {
-        $item = $this->itemModel->find($itemId);
+	/**
+	 * Store uploaded file.
+	 */
+	public function store(int $itemId)
+	{
+		$item = $this->itemModel->find($itemId);
 
-        if ($item === null) {
-            throw PageNotFoundException::forPageNotFound();
-        }
+		if ($item === null) {
+			throw PageNotFoundException::forPageNotFound();
+		}
 
-        if (! $this->validate($this->rules)) {
-            return redirect()
-                ->back()
-                ->withInput()
-                ->with('errors', $this->validator->getErrors());
-        }
+		if (! $this->validate($this->rules)) {
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', $this->validator->getErrors());
+		}
 
 $uploadedFile = $this->request->getFile('file');
 
@@ -107,103 +107,137 @@ $storedName = $uploadedFile->getRandomName();
 $directory = 'repository/' . date('Y/m');
 
 $uploadedFile->move(
-    WRITEPATH . 'uploads/' . $directory,
-    $storedName
+	WRITEPATH . 'uploads/' . $directory,
+	$storedName
 );
 
 $fullPath = WRITEPATH . 'uploads/' . $directory . '/' . $storedName;
 
 $this->fileModel->insert([
-    'item_id'       => $itemId,
-    'kind'          => $this->request->getPost('kind'),
-    'original_name' => $originalName,
-    'stored_name'   => $storedName,
-    'is_primary'    => (bool) $this->request->getPost('is_primary'),
-    'disk'          => 'local',
-    'path'          => $directory . '/' . $storedName,
-    'mime_type'     => $mimeType,
-    'extension'     => $extension,
-    'file_size'     => $fileSize,
-    'checksum'      => hash_file('sha256', $fullPath),
+	'item_id'       => $itemId,
+	'kind'          => $this->request->getPost('kind'),
+	'original_name' => $originalName,
+	'stored_name'   => $storedName,
+	'is_primary'    => (bool) $this->request->getPost('is_primary'),
+	'disk'          => 'local',
+	'path'          => $directory . '/' . $storedName,
+	'mime_type'     => $mimeType,
+	'extension'     => $extension,
+	'file_size'     => $fileSize,
+	'checksum'      => hash_file('sha256', $fullPath),
 ]);
 
-        return redirect()
-            ->route('dashboard.files.index', [$itemId])
-            ->with('success', 'File uploaded successfully.');
-    }
+		return redirect()
+			->route('dashboard.files.index', [$itemId])
+			->with('success', 'File uploaded successfully.');
+	}
 
-    /**
-     * Show edit form.
-     */
-    public function edit(int $id)
-    {
-        $file = $this->fileModel->find($id);
+	/**
+	 * Show edit form.
+	 */
+	public function edit(int $id)
+	{
+		$file = $this->fileModel->find($id);
 
-        if ($file === null) {
-            throw PageNotFoundException::forPageNotFound();
-        }
+		if ($file === null) {
+			throw PageNotFoundException::forPageNotFound();
+		}
 
-        return view('dashboard/files/edit', [
-            'title' => 'Edit File',
-            'file'  => $file,
-        ]);
-    }
+		return view('dashboard/files/edit', [
+			'title' => 'Edit File',
+			'file'  => $file,
+		]);
+	}
 
-    /**
-     * Update file metadata.
-     */
-    public function update(int $id)
-    {
-        $file = $this->fileModel->find($id);
+	/**
+	 * Update file metadata.
+	 */
+	public function update(int $id)
+	{
+		$file = $this->fileModel->find($id);
 
-        if ($file === null) {
-            throw PageNotFoundException::forPageNotFound();
-        }
+		if ($file === null) {
+			throw PageNotFoundException::forPageNotFound();
+		}
 
-        $validationRules = [
-            'kind' => [
-                'rules' => 'required|in_list[original,preview,thumbnail,attachment]',
-            ],
-        ];
+		$validationRules = [
+			'kind' => [
+				'rules' => 'required|in_list[original,preview,thumbnail,attachment]',
+			],
+		];
 
-        if (! $this->validate($validationRules)) {
-            return redirect()
-                ->back()
-                ->withInput()
-                ->with('errors', $this->validator->getErrors());
-        }
+		if (! $this->validate($validationRules)) {
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', $this->validator->getErrors());
+		}
 
-        $this->fileModel->update($id, [
-            'kind'       => $this->request->getPost('kind'),
-            'is_primary' => (bool) $this->request->getPost('is_primary'),
-        ]);
+		$this->fileModel->update($id, [
+			'kind'       => $this->request->getPost('kind'),
+			'is_primary' => (bool) $this->request->getPost('is_primary'),
+		]);
 
-        return redirect()
-            ->route('dashboard.files.index', [$file['item_id']])
-            ->with('success', 'File updated successfully.');
-    }
+		return redirect()
+			->route('dashboard.files.index', [$file['item_id']])
+			->with('success', 'File updated successfully.');
+	}
 
-    /**
-     * Delete file.
-     */
-    public function delete(int $id)
-    {
-        $file = $this->fileModel->find($id);
+	/**
+	 * View file.
+	 */
+	
+	public function view(int $id)
+	{
+		$file = $this->fileModel->find($id);
 
-        if ($file === null) {
-            throw PageNotFoundException::forPageNotFound();
-        }
+		if ($file === null) {
+			throw PageNotFoundException::forPageNotFound();
+		}
 
-        $fullPath = WRITEPATH . 'uploads/' . $file['path'];
+		$fullPath = WRITEPATH . 'uploads/' . $file['path'];
 
-        if (is_file($fullPath)) {
-            unlink($fullPath);
-        }
+		if (! is_file($fullPath)) {
+			throw PageNotFoundException::forPageNotFound();
+		}
 
-        $this->fileModel->delete($id);
+		return $this->response
+			->setHeader(
+				'Content-Type',
+				$file['mime_type']
+			)
+			->setHeader(
+				'Content-Disposition',
+				'inline; filename="' .
+				$file['original_name'] .
+				'"'
+			)
+			->setBody(
+				file_get_contents($fullPath)
+			);
+	}
 
-        return redirect()
-            ->route('dashboard.files.index', [$file['item_id']])
-            ->with('success', 'File deleted successfully.');
-    }
+	/**
+	 * Delete file.
+	 */
+	public function delete(int $id)
+	{
+		$file = $this->fileModel->find($id);
+
+		if ($file === null) {
+			throw PageNotFoundException::forPageNotFound();
+		}
+
+		$fullPath = WRITEPATH . 'uploads/' . $file['path'];
+
+		if (is_file($fullPath)) {
+			unlink($fullPath);
+		}
+
+		$this->fileModel->delete($id);
+
+		return redirect()
+			->route('dashboard.files.index', [$file['item_id']])
+			->with('success', 'File deleted successfully.');
+	}
 }

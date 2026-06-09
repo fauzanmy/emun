@@ -94,7 +94,15 @@
                 <tr>
 
                     <td>
-                        <?= esc($file['original_name']) ?>
+                        <a
+                            href="<?= route_to(
+                                'dashboard.files.view',
+                                $file['id']
+                            ) ?>"
+                            target="_blank"
+                        >
+                            <?= esc($file['original_name']) ?>
+                        </a>
                     </td>
 
                     <td>

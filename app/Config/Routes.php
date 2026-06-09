@@ -124,10 +124,6 @@ $routes->group('dash', ['filter' => 'group:admin'], static function ($routes) {
 		'as' => 'dashboard.items.delete',
 	]);
 
-	/**
-	 * Files Routes
-	 */
-
 	// Index
 	$routes->get('items/(:num)/files', 'Dashboard\FileController::index/$1',[
 		'as' => 'dashboard.files.index',
@@ -142,6 +138,15 @@ $routes->group('dash', ['filter' => 'group:admin'], static function ($routes) {
 	$routes->post('items/(:num)/files', 'Dashboard\FileController::store/$1', [
 		'as' => 'dashboard.files.store',
 	]);
+
+	/**
+	 * Files Routes
+	 */
+
+	// Show
+	$routes->get('files/(:num)/view','Dashboard\FileController::view/$1', [
+        'as' => 'dashboard.files.view',
+    ]);
 
 	// Edit
 	$routes->get('files/(:num)/edit', 'Dashboard\FileController::edit/$1', [

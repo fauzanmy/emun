@@ -79,6 +79,16 @@ helper('number');
 
 						<td class="action-cell">
 
+							<a
+								href="<?= route_to(
+									'dashboard.files.view',
+									$file['id']
+								) ?>"
+								target="_blank"
+							>
+								View
+							</a>
+
 							<a href="<?= route_to(
 								'dashboard.files.edit',
 								$file['id']
