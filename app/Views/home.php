@@ -216,13 +216,13 @@
             <li class="menu-toggle">
                 <button id="menuToggle">&#9776;</button>
             </li>
-            <li class="menu-item hidden"><a href="#">Home</a></li>
-            <li class="menu-item hidden"><a href="https://codeigniter.com/user_guide/" target="_blank">Docs</a>
-            </li>
-            <li class="menu-item hidden"><a href="https://forum.codeigniter.com/" target="_blank">Community</a></li>
-            <li class="menu-item hidden"><a
-                    href="https://codeigniter.com/contribute" target="_blank">Contribute</a>
-            </li>
+            <li class="menu-item hidden"><a href="<?= site_url('/') ?>">Home</a></li>
+            <?php if (auth()->loggedIn()) : ?>
+                <li class="menu-item hidden"><a href="<?= route_to('dashboard') ?>">Dashboard</a></li>
+                <li class="menu-item hidden"><a href="<?= site_url('logout') ?>">Logout</a></li>
+            <?php else : ?>
+                <li class="menu-item hidden"><a href="<?= site_url('login') ?>">Login</a></li>
+            <?php endif; ?>
         </ul>
     </div>
 
