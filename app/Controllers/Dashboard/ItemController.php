@@ -150,8 +150,6 @@ public function show(int $id): string
 
 	public function delete(int $id): RedirectResponse
 	{
-		$this->itemModel->delete($id);
-
 		if (! $this->itemModel->delete($id)) {
 			return redirect()
 				->route('dashboard.items.index')
