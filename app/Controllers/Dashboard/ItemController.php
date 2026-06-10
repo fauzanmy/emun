@@ -491,4 +491,25 @@ class ItemController extends BaseController
 			);
 	}
 
+	// Force Delete
+	public function forceDelete(int $id): RedirectResponse
+	{
+		$model = new ItemModel();
+
+		$item = $model->withDeleted()->find($id);
+
+		if ($item === null) {
+			throw PageNotFoundException::forPageNotFound();
+		}
+
+		$model->withDeleted()->delete($id, true);
+
+		return redirect()
+			->route('dashboard.items.index')
+			->with(
+				'success',
+				'Item permanently deleted'
+			);
+	}
+
 }

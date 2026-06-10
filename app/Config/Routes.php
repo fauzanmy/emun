@@ -149,6 +149,11 @@ $routes->group('dash', ['filter' => 'group:admin'], static function ($routes) {
 		'as' => 'dashboard.files.store',
 	]);
 
+	// Force delete
+	$routes->post('items/(:num)/force-delete', 'Dashboard\ItemController::forceDelete/$1', [
+		'as' => 'dashboard.items.force-delete',
+	]);
+
 	/**
 	 * Files Routes
 	 */

@@ -266,76 +266,96 @@
 
 					<td><?= esc($item['item_date'] ?? '-') ?></td>
 
-<td class="action-cell">
+				<td class="action-cell">
 
-	<?php if ($isTrashView) : ?>
+					<?php if ($isTrashView) : ?>
 
-		<form
-			action="<?= route_to(
-				'dashboard.items.restore',
-				$item['id']
-			) ?>"
-			method="post"
-			style="display:inline"
-		>
+						<form
+							action="<?= route_to(
+								'dashboard.items.restore',
+								$item['id']
+							) ?>"
+							method="post"
+							style="display:inline"
+						>
 
-			<?= csrf_field() ?>
+							<?= csrf_field() ?>
 
-			<button
-				type="submit"
-				onclick="return confirm('Restore this item?')"
-			>
-				Restore
-			</button>
+							<button
+								type="submit"
+								onclick="return confirm('Restore this item?')"
+							>
+								Restore
+							</button>
 
-		</form>
+						</form>
 
-	<?php else : ?>
+						    <form
+								action="<?= route_to(
+									'dashboard.items.force-delete',
+									$item['id']
+								) ?>"
+								method="post"
+								style="display:inline"
+							>
 
-		<a href="<?= route_to(
-			'dashboard.items.show',
-			$item['id']
-		) ?>">
-			View
-		</a>
+								<?= csrf_field() ?>
 
-		<a href="<?= route_to(
-			'dashboard.files.index',
-			$item['id']
-		) ?>">
-			Files
-		</a>
+								<button
+									type="submit"
+									onclick="return confirm('Permanently delete this item? This cannot be undone.')"
+								>
+									Delete Permanently
+								</button>
 
-		<a href="<?= route_to(
-			'dashboard.items.edit',
-			$item['id']
-		) ?>">
-			Edit
-		</a>
+							</form>
 
-		<form
-			action="<?= route_to(
-				'dashboard.items.delete',
-				$item['id']
-			) ?>"
-			method="post"
-			style="display:inline"
-		>
+					<?php else : ?>
 
-			<?= csrf_field() ?>
+						<a href="<?= route_to(
+							'dashboard.items.show',
+							$item['id']
+						) ?>">
+							View
+						</a>
 
-			<button
-				type="submit"
-				onclick="return confirm('Delete this item?')"
-			>
-				Delete
-			</button>
+						<a href="<?= route_to(
+							'dashboard.files.index',
+							$item['id']
+						) ?>">
+							Files
+						</a>
 
-		</form>
+						<a href="<?= route_to(
+							'dashboard.items.edit',
+							$item['id']
+						) ?>">
+							Edit
+						</a>
 
-	<?php endif ?>
+						<form
+							action="<?= route_to(
+								'dashboard.items.delete',
+								$item['id']
+							) ?>"
+							method="post"
+							style="display:inline"
+						>
 
-</td>
+							<?= csrf_field() ?>
+
+							<button
+								type="submit"
+								onclick="return confirm('Delete this item?')"
+							>
+								Delete
+							</button>
+
+						</form>
+
+					<?php endif ?>
+
+				</td>
 
 				</tr>
 
