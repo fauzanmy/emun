@@ -3,6 +3,8 @@
 	 * @var array<int, array<string, mixed>> $collections 
 	 * @var array<int, array<string, mixed>> $collections
 	 * @var array<int, array<string, mixed>> $items
+	 * @var \CodeIgniter\Pager\Pager $pager
+	 * @var string|null $keyword
 	 */
 ?>
 
@@ -19,6 +21,31 @@
 			Create Item
 		</a>
 	</p>
+
+
+	<form method="get" class="search-form">
+
+		<input
+			type="search"
+			name="q"
+			value="<?= esc($keyword ?? '') ?>"
+			placeholder="Search title or creator..."
+		>
+
+		<button type="submit">
+			Search
+		</button>
+
+		<?php if (! empty($keyword)) : ?>
+			<a href="<?= route_to('dashboard.items.index') ?>" class="btn-reset">
+				Reset
+			</a>
+		<?php endif ?>
+
+	</form>
+
+	<hr>
+
 
 	<?php if ($items === []): ?>
 		<p>No items found.</p>
@@ -89,7 +116,11 @@
 		<?php endforeach ?>
 
 		</tbody>
+
 	</table>
+
+	<?= $pager->links() ?>
+	
 
 	<?php endif ?>
 

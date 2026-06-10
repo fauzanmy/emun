@@ -386,3 +386,67 @@ Tabel
 	max-width: 1100px;
 	padding: 1rem 1.75rem 0 1.75rem;
 }
+
+
+/* Container Form Pencarian */
+.search-form {
+    display: flex;
+    align-items: center;
+    gap: 10px; /* Jarak antar elemen ke samping */
+    margin: 20px 0;
+    font-family: sans-serif;
+    max-width: 600px; /* Lebar maksimal search bar */
+}
+
+/* Input Search */
+.search-form input[type="search"] {
+    flex: 1; /* Membuat input mengisi ruang kosong yang tersedia */
+    padding: 10px 15px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    font-size: 14px;
+    box-sizing: border-box;
+    transition: border-color 0.3s;
+}
+
+.search-form input[type="search"]:focus {
+    border-color: #007bff; /* Biru yang sama dengan tema utama */
+    outline: none;
+}
+
+/* Tombol Search */
+.search-form button[type="submit"] {
+    background-color: #007bff;
+    color: white;
+    padding: 10px 20px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: bold;
+    white-space: nowrap; /* Mencegah teks "Search" terlipat ke bawah */
+    transition: background-color 0.2s;
+}
+
+.search-form button[type="submit"]:hover {
+    background-color: #0056b3;
+}
+
+/* Link/Tombol Reset */
+.search-form .btn-reset {
+    color: #6c757d; /* Warna abu-abu netral */
+    text-decoration: none;
+    font-size: 14px;
+    font-weight: bold;
+    padding: 10px 15px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    white-space: nowrap;
+    transition: all 0.2s;
+}
+
+.search-form .btn-reset:hover {
+    background-color: #f8f9fa;
+    color: #333;
+    border-color: #bbb;
+}

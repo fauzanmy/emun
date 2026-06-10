@@ -32,12 +32,14 @@ class ItemController extends BaseController
 		'dataset'  => 'Dataset',
 	];
 
+	// Constructor
 	public function __construct()
 	{
 		$this->itemModel = new ItemModel();
 		$this->collectionModel = new CollectionModel();
 	}
 
+	// Resolve item Type
 	private function resolveItemType(?string $type, string $fallback = 'general'): string
 	{
 		if ($type !== null && array_key_exists($type, $this->availableItemTypes)) {
@@ -84,14 +86,39 @@ class ItemController extends BaseController
 	// Index
 	public function index(): string
 	{
-		$items = $this->itemModel
-			->select('items.*, collections.name AS collection_name')
-			->join('collections', 'collections.id = items.collection_id')
-			->paginate(20);
+		// $items = $this->itemModel
+		// 	->select('items.*, collections.name AS collection_name')
+		// 	->join('collections', 'collections.id = items.collection_id')
+		// 	->paginate(20);
+
+		$keyword = trim(
+			(string) $this->request->getGet('q')
+		);
+
+		$builder = $this->itemModel
+			->select(
+				'items.*, collections.name AS collection_name'
+			)
+			->join(
+				'collections',
+				'collections.id = items.collection_id'
+			);
+
+		if ($keyword !== '') {
+
+			$builder
+				->groupStart()
+					->like('items.title', $keyword)
+					->orLike('items.creator', $keyword)
+				->groupEnd();
+		}
+
+		$items = $builder->paginate(20);
 
 		return view('dashboard/items/index', [
 			'items' => $items,
 			'pager' => $this->itemModel->pager,
+			'keyword' => $keyword,
 		]);
 	}
 
