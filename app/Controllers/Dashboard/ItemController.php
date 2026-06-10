@@ -83,143 +83,294 @@ class ItemController extends BaseController
 		return $metadata;
 	}
 
-	// Index
-	public function index(): string
-	{
+// Index
+public function index(): string
+{
+	$keyword = trim(
+		(string) $this->request->getGet('q')
+	);
 
-		$keyword = trim(
-			(string) $this->request->getGet('q')
+	$collectionId = (int) $this->request->getGet('collection');
+
+	$status = trim(
+		(string) $this->request->getGet('status')
+	);
+
+	$sort = trim(
+		(string) $this->request->getGet('sort')
+	);
+
+	$view = trim(
+		(string) $this->request->getGet('view')
+	);
+
+	$isTrashView = $view === 'trash';
+
+	
+
+	$db = db_connect();
+
+	$builder = $db->table('items')
+		->select(
+			'items.*, collections.name AS collection_name'
+		)
+		->join(
+			'collections',
+			'collections.id = items.collection_id'
 		);
 
-		$collectionId = (int) $this->request->getGet('collection');
+	/*
+	|--------------------------------------------------------------------------
+	| Trash / Active Filter
+	|--------------------------------------------------------------------------
+	*/
 
-		$status = trim(
-			(string) $this->request->getGet('status')
+	if ($isTrashView) {
+
+		$builder->where(
+			'items.deleted_at IS NOT NULL',
+			null,
+			false
 		);
 
-		$sort = trim(
-			(string) $this->request->getGet('sort')
+	} else {
+
+		$builder->where(
+			'items.deleted_at IS NULL',
+			null,
+			false
 		);
+	}
 
-		$builder = $this->itemModel
-			->select(
-				'items.*, collections.name AS collection_name'
-			)
-			->join(
-				'collections',
-				'collections.id = items.collection_id'
+	/*
+	|--------------------------------------------------------------------------
+	| Collection Filter
+	|--------------------------------------------------------------------------
+	*/
+
+	if ($collectionId > 0) {
+
+		$builder->where(
+			'items.collection_id',
+			$collectionId
+		);
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| Status Filter
+	|--------------------------------------------------------------------------
+	*/
+
+	if (
+		in_array(
+			$status,
+			[
+				'draft',
+				'published',
+				'archived',
+			],
+			true
+		)
+	) {
+
+		$builder->where(
+			'items.status',
+			$status
+		);
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| Search
+	|--------------------------------------------------------------------------
+	*/
+
+	if ($keyword !== '') {
+
+		$builder
+			->groupStart()
+				->like(
+					'items.title',
+					$keyword
+				)
+				->orLike(
+					'items.creator',
+					$keyword
+				)
+				->orLike(
+					'collections.name',
+					$keyword
+				)
+				->orLike(
+					'items.metadata',
+					$keyword
+				)
+			->groupEnd();
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| Sorting
+	|--------------------------------------------------------------------------
+	*/
+
+	switch ($sort) {
+
+		case 'oldest':
+
+			$builder->orderBy(
+				'items.created_at',
+				'ASC'
 			);
 
-		if ($collectionId > 0) {
-			$builder->where(
-				'items.collection_id',
-				$collectionId
+			break;
+
+		case 'title_asc':
+
+			$builder->orderBy(
+				'items.title',
+				'ASC'
 			);
-		}
 
-		if (
-			in_array(
-				$status,
-				['draft', 'published', 'archived'],
-				true
-			)
-		) {
-			$builder->where(
-				'items.status',
-				$status
+			break;
+
+		case 'title_desc':
+
+			$builder->orderBy(
+				'items.title',
+				'DESC'
 			);
-		}
 
-		switch ($sort) {
+			break;
 
-			case 'oldest':
+		case 'date_desc':
+
+			$builder->orderBy(
+				'items.item_date',
+				'DESC'
+			);
+
+			break;
+
+		case 'date_asc':
+
+			$builder->orderBy(
+				'items.item_date',
+				'ASC'
+			);
+
+			break;
+
+		default:
+
+			if ($isTrashView) {
+
+				$builder->orderBy(
+					'items.deleted_at',
+					'DESC'
+				);
+
+			} else {
 
 				$builder->orderBy(
 					'items.created_at',
-					'ASC'
-				);
-
-				break;
-
-			case 'title_asc':
-
-				$builder->orderBy(
-					'items.title',
-					'ASC'
-				);
-
-				break;
-
-			case 'title_desc':
-
-				$builder->orderBy(
-					'items.title',
 					'DESC'
 				);
+			}
 
-				break;
+			break;
+	}
 
-			case 'date_desc':
+	/*
+	|--------------------------------------------------------------------------
+	| Counters
+	|--------------------------------------------------------------------------
+	*/
 
-				$builder->orderBy(
-					'items.item_date',
-					'DESC'
-				);
+	$allCount = $db
+		->table('items')
+		->where(
+			'deleted_at IS NULL',
+			null,
+			false
+		)
+		->countAllResults();
 
-				break;
+	$trashCount = $db
+		->table('items')
+		->where(
+			'deleted_at IS NOT NULL',
+			null,
+			false
+		)
+		->countAllResults();
 
-			case 'date_asc':
+	/*
+	|--------------------------------------------------------------------------
+	| Manual Pagination
+	|--------------------------------------------------------------------------
+	*/
 
-				$builder->orderBy(
-					'items.item_date',
-					'ASC'
-				);
+	$perPage = 20;
 
-				break;
+	$page = (int) (
+		$this->request->getGet('page')
+		?? 1
+	);
 
-			default:
+	$page = max(
+		1,
+		$page
+	);
 
-				$builder->orderBy(
-					'items.created_at',
-					'DESC'
-				);
+	$total = $builder->countAllResults(false);
 
-				break;
-		}
+	$offset = ($page - 1) * $perPage;
 
+	$items = $builder
+		->limit(
+			$perPage,
+			$offset
+		)
+		->get()
+		->getResultArray();
 
-		if ($keyword !== '') {
+	$pager = service('pager');
 
-			$builder
-				->groupStart()
-					->like('items.title', $keyword)
-					->orLike('items.creator', $keyword)
-					->orLike('collections.name', $keyword)
-					->orLike('items.metadata', $keyword)
-				->groupEnd();
-		}
+	$query = array_filter([
+		'view'       => $view ?: null,
+		'collection' => $collectionId ?: null,
+		'status'     => $status ?: null,
+		'sort'       => $sort ?: null,
+		'q'          => $keyword ?: null,
+	]);
 
-		// $this->itemModel->pager->setPath(
-		// 	current_url() . '?' . http_build_query(
-		// 		array_filter([
-		// 			'q'			 => $keyword,
-		// 			'collection' => $collectionId ?: null,
-		// 		])
-		// 	)
-		// );
+	$pager->makeLinks(
+		$page,
+		$perPage,
+		$total
+	);
 
-		$items = $builder->paginate(20);
+	return view('dashboard/items/index', [
+			'items'        => $items,
+			'pager'        => $pager,
 
-		return view('dashboard/items/index', [
-				'items'         => $items,
-				'pager'         => $this->itemModel->pager,
-				'keyword'       => $keyword,
-				'collectionId'  => $collectionId,
-				'status'        => $status,
-				'sort'   		=> $sort,
-				'collections'   => $this->collectionModel->findAll(),
-			]);
-		}
+			'keyword'      => $keyword,
+			'collectionId' => $collectionId,
+			'status'       => $status,
+			'sort'         => $sort,
+
+			'view'         => $view,
+			'isTrashView'  => $isTrashView,
+
+			'allCount'     => $allCount,
+			'trashCount'   => $trashCount,
+
+			'collections'  => $this->collectionModel->findAll(),
+		]
+	);
+}
 
 	// Create
 	public function create(): string

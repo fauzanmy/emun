@@ -7,6 +7,10 @@
  * @var int $collectionId
  * @var string $status
  * @var string $sort
+ * @var string $view
+ * @var bool $isTrashView
+ * @var int $allCount
+ * @var int $trashCount
  */
 ?>
 
@@ -18,11 +22,49 @@
 
 	<h1>Items</h1>
 
+<p>
+
+	<?php if (! $isTrashView) : ?>
+
+		<strong>
+			All (<?= $allCount ?>)
+		</strong>
+
+	<?php else : ?>
+
+		<a href="<?= route_to('dashboard.items.index') ?>">
+			All (<?= $allCount ?>)
+		</a>
+
+	<?php endif ?>
+
+	|
+
+	<?php if ($isTrashView) : ?>
+
+		<strong>
+			Trash (<?= $trashCount ?>)
+		</strong>
+
+	<?php else : ?>
+
+		<a href="<?= route_to('dashboard.items.index') ?>?view=trash">
+			Trash (<?= $trashCount ?>)
+		</a>
+
+	<?php endif ?>
+
+</p>
+
+<?php if (! $isTrashView) : ?>
+
 	<p>
 		<a href="<?= route_to('dashboard.items.create') ?>">
 			Create Item
 		</a>
 	</p>
+
+<?php endif ?>
 
 	<form method="get" class="search-form">
 
