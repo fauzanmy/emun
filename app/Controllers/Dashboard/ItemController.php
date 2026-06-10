@@ -115,6 +115,8 @@ class ItemController extends BaseController
 				->groupStart()
 					->like('items.title', $keyword)
 					->orLike('items.creator', $keyword)
+					->orLike('collections.name', $keyword)
+					->orLike('items.metadata', $keyword)
 				->groupEnd();
 		}
 
