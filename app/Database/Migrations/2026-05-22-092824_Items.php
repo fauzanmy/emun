@@ -68,12 +68,6 @@ class Items extends Migration
 				'null'       => true,
 			],
 
-			'metadata_profile' => [
-				'type'       => 'VARCHAR',
-				'constraint' => 50,
-				'default'    => 'general',
-			],
-
 			'metadata' => [
 				'type' => 'JSON',
 				'null' => true,

@@ -14,7 +14,7 @@ use App\Models\ItemCounterModel;
 use App\Models\CollectionModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
-use Config\MetadataProfiles;
+use Config\ItemTypes;
 
 class ItemController extends BaseController
 {
@@ -22,7 +22,7 @@ class ItemController extends BaseController
 	protected ItemModel $itemModel;
 	protected CollectionModel $collectionModel;
 
-	protected array $metadataProfiles = [
+	protected array $availableItemTypes = [
 		'general'  => 'General',
 		'document' => 'Document',
 		'thesis'   => 'Thesis',
@@ -38,13 +38,13 @@ class ItemController extends BaseController
 		$this->collectionModel = new CollectionModel();
 	}
 
-	private function resolveMetadataProfile(?string $profile, string $fallback = 'general'): string
+	private function resolveItemType(?string $type, string $fallback = 'general'): string
 	{
-		if ($profile !== null && array_key_exists($profile, $this->metadataProfiles)) {
-			return $profile;
+		if ($type !== null && array_key_exists($type, $this->availableItemTypes)) {
+			return $type;
 		}
 
-		if (array_key_exists($fallback, $this->metadataProfiles)) {
+		if (array_key_exists($fallback, $this->availableItemTypes)) {
 			return $fallback;
 		}
 
@@ -52,20 +52,20 @@ class ItemController extends BaseController
 	}
 
 	/**
-	 * Keep only metadata fields allowed by the selected profile.
+	 * Keep only metadata fields allowed by the selected item type.
 	 *
 	 * @return array<string, mixed>
 	 */
-	private function collectMetadata(string $profile): array
+	private function collectMetadata(string $itemType): array
 	{
-		$config = config(MetadataProfiles::class);
+		$config = config(ItemTypes::class);
 		$submittedMetadata = $this->request->getPost('metadata') ?? [];
 
 		if (! is_array($submittedMetadata)) {
 			return [];
 		}
 
-		$fields = $config->profiles[$profile] ?? [];
+		$fields = $config->schemas[$itemType] ?? [];
 		$metadata = [];
 
 		foreach ($fields as $field) {
@@ -98,38 +98,40 @@ class ItemController extends BaseController
 	// Create
 	public function create(): string
 	{
-		$config = config(MetadataProfiles::class);
+		$config = config(ItemTypes::class);
 
-		$selectedProfile = $this->resolveMetadataProfile(
-			$this->request->getGet('profile')
+		$selectedType = $this->resolveItemType(
+			$this->request->getGet('type')
 		);
 
 		return view('dashboard/items/create', [
 			'collections'      => $this->collectionModel->findAll(),
-			'metadataProfiles' => $this->metadataProfiles,
-			'profileFields'    => $config->profiles,
-			'selectedProfile'  => $selectedProfile,
+			'itemTypes'   	   => $this->availableItemTypes,
+			'metadataFields'   => $config->schemas,
+			'selectedType' 	   => $selectedType,
 		]);
 	}
 
 	// Store
 	public function store(): RedirectResponse
 	{
-		$selectedProfile = $this->resolveMetadataProfile(
-			$this->request->getPost('metadata_profile')
+		$selectedType = $this->resolveItemType(
+			$this->request->getPost('item_type')
 		);
-		$metadata = $this->collectMetadata($selectedProfile);
+
+		$metadata = $this->collectMetadata(
+			$selectedType
+		);
 
 		$data = [
 			'ulid'            	=> generate_ulid(),
 			'collection_id'   	=> $this->request->getPost('collection_id'),
 			'uploaded_by'     	=> auth()->id(),
 			'title'           	=> $this->request->getPost('title'),
-			'item_type'       	=> $this->request->getPost('item_type'),
+			'item_type'       	=> $selectedType,
 			'item_date'       	=> $this->request->getPost('item_date'),
 			'status'          	=> $this->request->getPost('status'),
 			'creator'         	=> $this->request->getPost('creator'),
-			'metadata_profile'	=> $selectedProfile,
 			'metadata'			=> json_encode($metadata, JSON_UNESCAPED_UNICODE),
 		];
 
@@ -150,26 +152,25 @@ class ItemController extends BaseController
 	{
 		$item = $this->itemModel->find($id);
 
-		$config = config(MetadataProfiles::class);
+		$config = config(ItemTypes::class);
 
 		if (! $item) {
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$selectedProfile = $this->request->getGet(
-    		'profile'
-		);
-		$selectedProfile = $this->resolveMetadataProfile(
-			$selectedProfile,
-			$item['metadata_profile'] ?? 'general'
+		$selectedType = $this->request->getGet('type');
+
+		$selectedType = $this->resolveItemType(
+			$selectedType,
+			$item['item_type'] ?? 'general'
 		);
 
 		return view('dashboard/items/edit', [
-			'item'             => $item,
-			'collections'      => $this->collectionModel->findAll(),
-			'metadataProfiles' => $this->metadataProfiles,
-			'profileFields'    => $config->profiles,
-			'selectedProfile'  => $selectedProfile,
+			'item'				=> $item,
+			'collections'		=> $this->collectionModel->findAll(),
+			'itemTypes'			=> $this->availableItemTypes,
+			'metadataFields'	=> $config->schemas,
+			'selectedType'		=> $selectedType,
 		]);
 	}
 
@@ -218,21 +219,23 @@ class ItemController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$selectedProfile = $this->resolveMetadataProfile(
-			$this->request->getPost('metadata_profile'),
-			$item['metadata_profile'] ?? 'general'
+		$selectedType = $this->resolveItemType(
+			$this->request->getPost('item_type'),
+			$item['item_type'] ?? 'general'
 		);
-		$metadata = $this->collectMetadata($selectedProfile);
+
+		$metadata = $this->collectMetadata(
+			$selectedType
+		);
 
 		$data = [
-			'collection_id'    => $this->request->getPost('collection_id'),
-			'title'            => $this->request->getPost('title'),
-			'item_type'        => $this->request->getPost('item_type'),
-			'item_date'        => $this->request->getPost('item_date'),
-			'status'           => $this->request->getPost('status'),
-			'creator'          => $this->request->getPost('creator'),
-			'metadata_profile' => $selectedProfile,
-			'metadata'			=> json_encode($metadata, JSON_UNESCAPED_UNICODE),
+			'collection_id'	=> $this->request->getPost('collection_id'),
+			'title'        	=> $this->request->getPost('title'),
+			'item_type'    	=> $selectedType,
+			'item_date'    	=> $this->request->getPost('item_date'),
+			'status'       	=> $this->request->getPost('status'),
+			'creator'      	=> $this->request->getPost('creator'),
+			'metadata'		=> json_encode($metadata, JSON_UNESCAPED_UNICODE),
 		];
 
 		if (! $this->itemModel->update($id, $data)) {

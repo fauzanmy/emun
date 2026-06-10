@@ -4,13 +4,15 @@ namespace Config;
 
 use CodeIgniter\Config\BaseConfig;
 
-class MetadataProfiles extends BaseConfig
+class ItemTypes extends BaseConfig
 {
 	/**
+	 * Metadata schema by item type.
+	 *
 	 * @var array<string, array<int, string>>
 	 */
 	
-	public array $profiles = [
+	public array $schemas = [
 
 		'general' => [
 			'publisher',

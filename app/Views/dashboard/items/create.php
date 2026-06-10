@@ -1,15 +1,20 @@
 <?php
 /**
  * @var array<int, array<string, mixed>> $collections
- * @var array<string, string> $metadataProfiles
- * @var array<string, array<int, string>> $profileFields
- * @var string $selectedProfile
+ * @var array<string, string> $itemTypes
+ * @var array<string, array<int, string>> $metadataFields
+ * @var string $selectedType
  */
-$selectedProfile = old('metadata_profile', $selectedProfile ?? 'general');
 
-if (! array_key_exists($selectedProfile, $metadataProfiles)) {
-	$selectedProfile = 'general';
-}
+	$selectedType = old(
+		'item_type',
+		$selectedType ?? 'general'
+	);
+
+	if (! array_key_exists($selectedType, $itemTypes)) {
+		$selectedType = 'general';
+	}
+
 ?>
 
 <?= $this->extend('dashboard/baseof') ?>
@@ -74,16 +79,16 @@ if (! array_key_exists($selectedProfile, $metadataProfiles)) {
 		</p>
 
 		<p>
-			<label>Metadata Profile</label><br>
+			<label>Item Type</label><br>
 
 			<select
-				name="metadata_profile"
-				data-metadata-profile
+				name="item_type"
+				data-item-type
 			>
-				<?php foreach ($metadataProfiles as $value => $label) : ?>
+				<?php foreach ($itemTypes as $value => $label) : ?>
 					<option
 						value="<?= esc($value) ?>"
-						<?= $selectedProfile === $value
+						<?= $selectedType === $value
 							? 'selected'
 							: '' ?>
 					>
@@ -95,10 +100,10 @@ if (! array_key_exists($selectedProfile, $metadataProfiles)) {
 
 		<h3>Metadata</h3>
 
-		<?php foreach ($profileFields as $profile => $fields) : ?>
+		<?php foreach ($metadataFields as $itemType => $fields) : ?>
 			<div
-				data-metadata-group="<?= esc($profile) ?>"
-				<?= $selectedProfile === $profile ? '' : 'hidden' ?>
+				data-metadata-group="<?= esc($itemType) ?>"
+				<?= $selectedType === $itemType ? '' : 'hidden' ?>
 			>
 				<?php foreach ($fields as $field) : ?>
 					<p>
@@ -111,23 +116,12 @@ if (! array_key_exists($selectedProfile, $metadataProfiles)) {
 							type="text"
 							name="metadata[<?= esc($field) ?>]"
 							value="<?= old('metadata.' . $field) ?>"
-							<?= $selectedProfile === $profile ? '' : 'disabled' ?>
+							<?= $selectedType === $itemType ? '' : 'disabled' ?>
 						>
 					</p>
 				<?php endforeach ?>
 			</div>
 		<?php endforeach ?>
-
-		<p>
-			<label>Item Type</label><br>
-
-			<input
-				type="text"
-				name="item_type"
-				value="file"
-				readonly
-			>
-		</p>
 
 		<p>
 			<label>Item Date</label><br>
@@ -164,10 +158,10 @@ if (! array_key_exists($selectedProfile, $metadataProfiles)) {
 
 <script>
 (function () {
-	const profileSelect = document.querySelector('[data-metadata-profile]');
+	const typeSelect = document.querySelector('[data-item-type]');
 	const groups = document.querySelectorAll('[data-metadata-group]');
 
-	if (!profileSelect || groups.length === 0) {
+	if (!typeSelect || groups.length === 0) {
 		return;
 	}
 
@@ -182,7 +176,7 @@ if (! array_key_exists($selectedProfile, $metadataProfiles)) {
 		});
 
 		groups.forEach(function (group) {
-			const isActive = group.dataset.metadataGroup === profileSelect.value;
+			const isActive = group.dataset.metadataGroup === typeSelect.value;
 
 			group.hidden = !isActive;
 
@@ -196,7 +190,7 @@ if (! array_key_exists($selectedProfile, $metadataProfiles)) {
 		});
 	}
 
-	profileSelect.addEventListener('change', syncMetadataFields);
+	typeSelect.addEventListener('change', syncMetadataFields);
 	syncMetadataFields();
 }());
 </script>
