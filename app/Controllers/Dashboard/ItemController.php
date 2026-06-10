@@ -83,294 +83,136 @@ class ItemController extends BaseController
 		return $metadata;
 	}
 
-// Index
-public function index(): string
-{
-	$keyword = trim(
-		(string) $this->request->getGet('q')
-	);
 
-	$collectionId = (int) $this->request->getGet('collection');
+	// Index
+	public function index(): string
+	{
+		$keyword      = trim((string) $this->request->getGet('q'));
+		$collectionId = (int) $this->request->getGet('collection');
+		$status       = trim((string) $this->request->getGet('status'));
+		$sort         = trim((string) $this->request->getGet('sort'));
+		$view         = trim((string) $this->request->getGet('view'));
+		$isTrashView  = $view === 'trash';
 
-	$status = trim(
-		(string) $this->request->getGet('status')
-	);
+		/*
+		|--------------------------------------------------------------------------
+		| Main Query — instance sendiri, tidak di-share
+		|--------------------------------------------------------------------------
+		*/
 
-	$sort = trim(
-		(string) $this->request->getGet('sort')
-	);
+		$model = new ItemModel();
 
-	$view = trim(
-		(string) $this->request->getGet('view')
-	);
+		if ($isTrashView) {
+			$model->onlyDeleted();
+		}
 
-	$isTrashView = $view === 'trash';
+		$builder = $model
+			->select('items.*, collections.name AS collection_name')
+			->join('collections', 'collections.id = items.collection_id');
 
-	
+		/*
+		|--------------------------------------------------------------------------
+		| Collection Filter
+		|--------------------------------------------------------------------------
+		*/
 
-	$db = db_connect();
+		if ($collectionId > 0) {
+			$builder->where('items.collection_id', $collectionId);
+		}
 
-	$builder = $db->table('items')
-		->select(
-			'items.*, collections.name AS collection_name'
-		)
-		->join(
-			'collections',
-			'collections.id = items.collection_id'
-		);
+		/*
+		|--------------------------------------------------------------------------
+		| Status Filter
+		|--------------------------------------------------------------------------
+		*/
 
-	/*
-	|--------------------------------------------------------------------------
-	| Trash / Active Filter
-	|--------------------------------------------------------------------------
-	*/
+		if (in_array($status, ['draft', 'published', 'archived'], true)) {
+			$builder->where('items.status', $status);
+		}
 
-	if ($isTrashView) {
+		/*
+		|--------------------------------------------------------------------------
+		| Search
+		|--------------------------------------------------------------------------
+		*/
 
-		$builder->where(
-			'items.deleted_at IS NOT NULL',
-			null,
-			false
-		);
+		if ($keyword !== '') {
+			$builder
+				->groupStart()
+					->like('items.title', $keyword)
+					->orLike('items.creator', $keyword)
+					->orLike('collections.name', $keyword)
+					->orLike('items.metadata', $keyword)
+				->groupEnd();
+		}
 
-	} else {
+		/*
+		|--------------------------------------------------------------------------
+		| Sorting
+		|--------------------------------------------------------------------------
+		*/
 
-		$builder->where(
-			'items.deleted_at IS NULL',
-			null,
-			false
-		);
-	}
+		switch ($sort) {
+			case 'oldest':
+				$builder->orderBy('items.created_at', 'ASC');
+				break;
 
-	/*
-	|--------------------------------------------------------------------------
-	| Collection Filter
-	|--------------------------------------------------------------------------
-	*/
+			case 'title_asc':
+				$builder->orderBy('items.title', 'ASC');
+				break;
 
-	if ($collectionId > 0) {
+			case 'title_desc':
+				$builder->orderBy('items.title', 'DESC');
+				break;
 
-		$builder->where(
-			'items.collection_id',
-			$collectionId
-		);
-	}
+			case 'date_desc':
+				$builder->orderBy('items.item_date', 'DESC');
+				break;
 
-	/*
-	|--------------------------------------------------------------------------
-	| Status Filter
-	|--------------------------------------------------------------------------
-	*/
+			case 'date_asc':
+				$builder->orderBy('items.item_date', 'ASC');
+				break;
 
-	if (
-		in_array(
-			$status,
-			[
-				'draft',
-				'published',
-				'archived',
-			],
-			true
-		)
-	) {
-
-		$builder->where(
-			'items.status',
-			$status
-		);
-	}
-
-	/*
-	|--------------------------------------------------------------------------
-	| Search
-	|--------------------------------------------------------------------------
-	*/
-
-	if ($keyword !== '') {
-
-		$builder
-			->groupStart()
-				->like(
-					'items.title',
-					$keyword
-				)
-				->orLike(
-					'items.creator',
-					$keyword
-				)
-				->orLike(
-					'collections.name',
-					$keyword
-				)
-				->orLike(
-					'items.metadata',
-					$keyword
-				)
-			->groupEnd();
-	}
-
-	/*
-	|--------------------------------------------------------------------------
-	| Sorting
-	|--------------------------------------------------------------------------
-	*/
-
-	switch ($sort) {
-
-		case 'oldest':
-
-			$builder->orderBy(
-				'items.created_at',
-				'ASC'
-			);
-
-			break;
-
-		case 'title_asc':
-
-			$builder->orderBy(
-				'items.title',
-				'ASC'
-			);
-
-			break;
-
-		case 'title_desc':
-
-			$builder->orderBy(
-				'items.title',
-				'DESC'
-			);
-
-			break;
-
-		case 'date_desc':
-
-			$builder->orderBy(
-				'items.item_date',
-				'DESC'
-			);
-
-			break;
-
-		case 'date_asc':
-
-			$builder->orderBy(
-				'items.item_date',
-				'ASC'
-			);
-
-			break;
-
-		default:
-
-			if ($isTrashView) {
-
+			default:
 				$builder->orderBy(
-					'items.deleted_at',
+					$isTrashView ? 'items.deleted_at' : 'items.created_at',
 					'DESC'
 				);
+				break;
+		}
 
-			} else {
+		/*
+		|--------------------------------------------------------------------------
+		| Counters — new ItemModel() baru, TIDAK shared, TIDAK kena reset
+		|--------------------------------------------------------------------------
+		*/
 
-				$builder->orderBy(
-					'items.created_at',
-					'DESC'
-				);
-			}
+		$allCount   = (new ItemModel())->countAllResults();
+		$trashCount = (new ItemModel())->onlyDeleted()->countAllResults();
 
-			break;
-	}
+		/*
+		|--------------------------------------------------------------------------
+		| Paginate — $builder === $model, builder state masih utuh
+		|--------------------------------------------------------------------------
+		*/
 
-	/*
-	|--------------------------------------------------------------------------
-	| Counters
-	|--------------------------------------------------------------------------
-	*/
+		$items = $builder->paginate(20);
+		$pager = $model->pager;
 
-	$allCount = $db
-		->table('items')
-		->where(
-			'deleted_at IS NULL',
-			null,
-			false
-		)
-		->countAllResults();
-
-	$trashCount = $db
-		->table('items')
-		->where(
-			'deleted_at IS NOT NULL',
-			null,
-			false
-		)
-		->countAllResults();
-
-	/*
-	|--------------------------------------------------------------------------
-	| Manual Pagination
-	|--------------------------------------------------------------------------
-	*/
-
-	$perPage = 20;
-
-	$page = (int) (
-		$this->request->getGet('page')
-		?? 1
-	);
-
-	$page = max(
-		1,
-		$page
-	);
-
-	$total = $builder->countAllResults(false);
-
-	$offset = ($page - 1) * $perPage;
-
-	$items = $builder
-		->limit(
-			$perPage,
-			$offset
-		)
-		->get()
-		->getResultArray();
-
-	$pager = service('pager');
-
-	$query = array_filter([
-		'view'       => $view ?: null,
-		'collection' => $collectionId ?: null,
-		'status'     => $status ?: null,
-		'sort'       => $sort ?: null,
-		'q'          => $keyword ?: null,
-	]);
-
-	$pager->makeLinks(
-		$page,
-		$perPage,
-		$total
-	);
-
-	return view('dashboard/items/index', [
+		return view('dashboard/items/index', [
 			'items'        => $items,
 			'pager'        => $pager,
-
 			'keyword'      => $keyword,
 			'collectionId' => $collectionId,
 			'status'       => $status,
 			'sort'         => $sort,
-
 			'view'         => $view,
 			'isTrashView'  => $isTrashView,
-
 			'allCount'     => $allCount,
 			'trashCount'   => $trashCount,
-
 			'collections'  => $this->collectionModel->findAll(),
-		]
-	);
-}
+		]);
+	}
 
 	// Create
 	public function create(): string
