@@ -89,6 +89,60 @@ $counter = array_merge(
 
 	</table>
 
+
+	<?php
+
+$metadata = [];
+
+if (! empty($item['metadata'])) {
+    $metadata = json_decode(
+        $item['metadata'],
+        true
+    ) ?? [];
+}
+
+?>
+
+<h2>Metadata</h2>
+
+<?php if ($metadata === []) : ?>
+
+    <p>No metadata.</p>
+
+<?php else : ?>
+
+    <table>
+
+        <?php foreach (
+            $metadata as $key => $value
+        ) : ?>
+
+            <tr>
+
+                <th>
+                    <?= esc(
+                        ucwords(
+                            str_replace(
+                                '_',
+                                ' ',
+                                $key
+                            )
+                        )
+                    ) ?>
+                </th>
+
+                <td>
+                    <?= esc($value) ?>
+                </td>
+
+            </tr>
+
+        <?php endforeach ?>
+
+    </table>
+
+<?php endif ?>
+
 	<p>
 
 		<a href="<?= route_to('dashboard.items.edit', $item['id']) ?>">

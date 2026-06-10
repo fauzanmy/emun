@@ -14,7 +14,7 @@ use App\Models\ItemCounterModel;
 use App\Models\CollectionModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
-// Removed unused: use CodeIgniter\HTTP\ResponseInterface;
+use Config\MetadataProfiles;
 
 class ItemController extends BaseController
 {
@@ -38,6 +38,49 @@ class ItemController extends BaseController
 		$this->collectionModel = new CollectionModel();
 	}
 
+	private function resolveMetadataProfile(?string $profile, string $fallback = 'general'): string
+	{
+		if ($profile !== null && array_key_exists($profile, $this->metadataProfiles)) {
+			return $profile;
+		}
+
+		if (array_key_exists($fallback, $this->metadataProfiles)) {
+			return $fallback;
+		}
+
+		return 'general';
+	}
+
+	/**
+	 * Keep only metadata fields allowed by the selected profile.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function collectMetadata(string $profile): array
+	{
+		$config = config(MetadataProfiles::class);
+		$submittedMetadata = $this->request->getPost('metadata') ?? [];
+
+		if (! is_array($submittedMetadata)) {
+			return [];
+		}
+
+		$fields = $config->profiles[$profile] ?? [];
+		$metadata = [];
+
+		foreach ($fields as $field) {
+			$value = $submittedMetadata[$field] ?? null;
+
+			if ($value === null || $value === '') {
+				continue;
+			}
+
+			$metadata[$field] = $value;
+		}
+
+		return $metadata;
+	}
+
 	// Index
 	public function index(): string
 	{
@@ -55,26 +98,39 @@ class ItemController extends BaseController
 	// Create
 	public function create(): string
 	{
+		$config = config(MetadataProfiles::class);
+
+		$selectedProfile = $this->resolveMetadataProfile(
+			$this->request->getGet('profile')
+		);
+
 		return view('dashboard/items/create', [
 			'collections'      => $this->collectionModel->findAll(),
 			'metadataProfiles' => $this->metadataProfiles,
+			'profileFields'    => $config->profiles,
+			'selectedProfile'  => $selectedProfile,
 		]);
 	}
 
 	// Store
 	public function store(): RedirectResponse
 	{
-		
+		$selectedProfile = $this->resolveMetadataProfile(
+			$this->request->getPost('metadata_profile')
+		);
+		$metadata = $this->collectMetadata($selectedProfile);
+
 		$data = [
-			'ulid'             => generate_ulid(),
-			'collection_id'    => $this->request->getPost('collection_id'),
-			'uploaded_by'      => auth()->id(),
-			'title'            => $this->request->getPost('title'),
-			'item_type'        => $this->request->getPost('item_type'),
-			'item_date'        => $this->request->getPost('item_date'),
-			'status'           => $this->request->getPost('status'),
-			'creator'          => $this->request->getPost('creator'),
-			'metadata_profile' => $this->request->getPost('metadata_profile') ?: 'general',
+			'ulid'            	=> generate_ulid(),
+			'collection_id'   	=> $this->request->getPost('collection_id'),
+			'uploaded_by'     	=> auth()->id(),
+			'title'           	=> $this->request->getPost('title'),
+			'item_type'       	=> $this->request->getPost('item_type'),
+			'item_date'       	=> $this->request->getPost('item_date'),
+			'status'          	=> $this->request->getPost('status'),
+			'creator'         	=> $this->request->getPost('creator'),
+			'metadata_profile'	=> $selectedProfile,
+			'metadata'			=> json_encode($metadata, JSON_UNESCAPED_UNICODE),
 		];
 
 		if (! $this->itemModel->insert($data)) {
@@ -94,14 +150,26 @@ class ItemController extends BaseController
 	{
 		$item = $this->itemModel->find($id);
 
+		$config = config(MetadataProfiles::class);
+
 		if (! $item) {
 			throw PageNotFoundException::forPageNotFound();
 		}
+
+		$selectedProfile = $this->request->getGet(
+    		'profile'
+		);
+		$selectedProfile = $this->resolveMetadataProfile(
+			$selectedProfile,
+			$item['metadata_profile'] ?? 'general'
+		);
 
 		return view('dashboard/items/edit', [
 			'item'             => $item,
 			'collections'      => $this->collectionModel->findAll(),
 			'metadataProfiles' => $this->metadataProfiles,
+			'profileFields'    => $config->profiles,
+			'selectedProfile'  => $selectedProfile,
 		]);
 	}
 
@@ -150,6 +218,12 @@ class ItemController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
+		$selectedProfile = $this->resolveMetadataProfile(
+			$this->request->getPost('metadata_profile'),
+			$item['metadata_profile'] ?? 'general'
+		);
+		$metadata = $this->collectMetadata($selectedProfile);
+
 		$data = [
 			'collection_id'    => $this->request->getPost('collection_id'),
 			'title'            => $this->request->getPost('title'),
@@ -157,7 +231,8 @@ class ItemController extends BaseController
 			'item_date'        => $this->request->getPost('item_date'),
 			'status'           => $this->request->getPost('status'),
 			'creator'          => $this->request->getPost('creator'),
-			'metadata_profile' => $this->request->getPost('metadata_profile') ?: 'general',
+			'metadata_profile' => $selectedProfile,
+			'metadata'			=> json_encode($metadata, JSON_UNESCAPED_UNICODE),
 		];
 
 		if (! $this->itemModel->update($id, $data)) {
