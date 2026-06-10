@@ -266,50 +266,76 @@
 
 					<td><?= esc($item['item_date'] ?? '-') ?></td>
 
-					<td class="action-cell">
+<td class="action-cell">
 
-						<a href="<?= route_to(
-							'dashboard.items.show',
-							$item['id']
-						) ?>">
-							View
-						</a>
+	<?php if ($isTrashView) : ?>
 
-						<a href="<?= route_to(
-							'dashboard.files.index',
-							$item['id']
-						) ?>">
-							Files
-						</a>
+		<form
+			action="<?= route_to(
+				'dashboard.items.restore',
+				$item['id']
+			) ?>"
+			method="post"
+			style="display:inline"
+		>
 
-						<a href="<?= route_to(
-							'dashboard.items.edit',
-							$item['id']
-						) ?>">
-							Edit
-						</a>
+			<?= csrf_field() ?>
 
-						<form
-							action="<?= route_to(
-								'dashboard.items.delete',
-								$item['id']
-							) ?>"
-							method="post"
-							style="display:inline"
-						>
+			<button
+				type="submit"
+				onclick="return confirm('Restore this item?')"
+			>
+				Restore
+			</button>
 
-							<?= csrf_field() ?>
+		</form>
 
-							<button
-								type="submit"
-								onclick="return confirm('Delete this item?')"
-							>
-								Delete
-							</button>
+	<?php else : ?>
 
-						</form>
+		<a href="<?= route_to(
+			'dashboard.items.show',
+			$item['id']
+		) ?>">
+			View
+		</a>
 
-					</td>
+		<a href="<?= route_to(
+			'dashboard.files.index',
+			$item['id']
+		) ?>">
+			Files
+		</a>
+
+		<a href="<?= route_to(
+			'dashboard.items.edit',
+			$item['id']
+		) ?>">
+			Edit
+		</a>
+
+		<form
+			action="<?= route_to(
+				'dashboard.items.delete',
+				$item['id']
+			) ?>"
+			method="post"
+			style="display:inline"
+		>
+
+			<?= csrf_field() ?>
+
+			<button
+				type="submit"
+				onclick="return confirm('Delete this item?')"
+			>
+				Delete
+			</button>
+
+		</form>
+
+	<?php endif ?>
+
+</td>
 
 				</tr>
 

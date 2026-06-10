@@ -124,6 +124,11 @@ $routes->group('dash', ['filter' => 'group:admin'], static function ($routes) {
 		'as' => 'dashboard.items.delete',
 	]);
 
+	// restore
+	$routes->post('items/(:num)/restore', 'Dashboard\ItemController::restore/$1', [
+		'as' => 'dashboard.items.restore',
+	]);
+
 	// Bulk
 	$routes->post('items/bulk', 'Dashboard\ItemController::bulk', [
 		'as' => 'dashboard.items.bulk',

@@ -383,8 +383,37 @@ class ItemController extends BaseController
 		->with('success', 'Item deleted.');
 	}
 
-	// Bulk
+	// restore
+	public function restore(int $id): RedirectResponse
+	{
+		$model = new ItemModel();
 
+		$item = $model
+			->withDeleted()
+			->find($id);
+
+		if ($item === null) {
+			throw PageNotFoundException::forPageNotFound();
+		}
+
+		$model
+			->protect(false)
+			->update(
+				$id,
+				[
+					'deleted_at' => null,
+				]
+			);
+
+		return redirect()
+			->route('dashboard.items.index')
+			->with(
+				'success',
+				'Item restored.'
+			);
+	}
+
+	// Bulk
 	public function bulk(): RedirectResponse
 	{
 		$action = (string) $this->request->getPost('action');
