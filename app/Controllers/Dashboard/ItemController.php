@@ -376,6 +376,7 @@ class ItemController extends BaseController
 			->with('success', 'Item updated.');
 	}
 
+	// Delete
 	public function delete(int $id): RedirectResponse
 	{
 		if (! $this->itemModel->delete($id)) {
@@ -388,4 +389,84 @@ class ItemController extends BaseController
 		->route('dashboard.items.index')
 		->with('success', 'Item deleted.');
 	}
+
+	// Bulk
+
+	public function bulk(): RedirectResponse
+	{
+		$action = (string) $this->request->getPost('action');
+
+		$itemIds = $this->request->getPost('items');
+
+		if (! is_array($itemIds) || $itemIds === []) {
+
+			return redirect()
+				->route('dashboard.items.index')
+				->with(
+					'error',
+					'No items selected.'
+				);
+		}
+
+		$itemIds = array_map(
+			'intval',
+			$itemIds
+		);
+
+		switch ($action) {
+
+			case 'publish':
+
+				$this->itemModel
+					->whereIn('id', $itemIds)
+					->set([
+						'status' => 'published',
+					])
+					->update();
+
+				$message = 'Items published.';
+
+				break;
+
+			case 'archive':
+
+				$this->itemModel
+					->whereIn('id', $itemIds)
+					->set([
+						'status' => 'archived',
+					])
+					->update();
+
+				$message = 'Items archived.';
+
+				break;
+
+			case 'delete':
+
+				foreach ($itemIds as $id) {
+					$this->itemModel->delete($id);
+				}
+
+				$message = 'Items deleted.';
+
+				break;
+
+			default:
+
+				return redirect()
+					->route('dashboard.items.index')
+					->with(
+						'error',
+						'Invalid bulk action.'
+					);
+		}
+
+		return redirect()
+			->route('dashboard.items.index')
+			->with(
+				'success',
+				$message
+			);
+	}
+
 }

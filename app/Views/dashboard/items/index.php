@@ -1,13 +1,13 @@
-<?php 
-	/** 
-	 * @var array<int, array<string, mixed>> $collections 
-	 * @var array<int, array<string, mixed>> $collections
-	 * @var array<int, array<string, mixed>> $items
-	 * @var \CodeIgniter\Pager\Pager $pager
-	 * @var string|null $keyword
-	 * @var string $status
-	 * @var string $sort
-	 */
+<?php
+/**
+ * @var array<int, array<string, mixed>> $collections
+ * @var array<int, array<string, mixed>> $items
+ * @var \CodeIgniter\Pager\Pager $pager
+ * @var string|null $keyword
+ * @var int $collectionId
+ * @var string $status
+ * @var string $sort
+ */
 ?>
 
 <?= $this->extend('dashboard/baseof') ?>
@@ -23,7 +23,6 @@
 			Create Item
 		</a>
 	</p>
-
 
 	<form method="get" class="search-form">
 
@@ -54,30 +53,15 @@
 				All Status
 			</option>
 
-			<option
-				value="draft"
-				<?= ($status ?? '') === 'draft'
-					? 'selected'
-					: '' ?>
-			>
+			<option value="draft" <?= $status === 'draft' ? 'selected' : '' ?>>
 				Draft
 			</option>
 
-			<option
-				value="published"
-				<?= ($status ?? '') === 'published'
-					? 'selected'
-					: '' ?>
-			>
+			<option value="published" <?= $status === 'published' ? 'selected' : '' ?>>
 				Published
 			</option>
 
-			<option
-				value="archived"
-				<?= ($status ?? '') === 'archived'
-					? 'selected'
-					: '' ?>
-			>
+			<option value="archived" <?= $status === 'archived' ? 'selected' : '' ?>>
 				Archived
 			</option>
 
@@ -85,57 +69,27 @@
 
 		<select name="sort">
 
-			<option
-				value=""
-				<?= ($sort ?? '') === ''
-					? 'selected'
-					: '' ?>
-			>
+			<option value="" <?= $sort === '' ? 'selected' : '' ?>>
 				Newest First
 			</option>
 
-			<option
-				value="oldest"
-				<?= ($sort ?? '') === 'oldest'
-					? 'selected'
-					: '' ?>
-			>
+			<option value="oldest" <?= $sort === 'oldest' ? 'selected' : '' ?>>
 				Oldest First
 			</option>
 
-			<option
-				value="title_asc"
-				<?= ($sort ?? '') === 'title_asc'
-					? 'selected'
-					: '' ?>
-			>
+			<option value="title_asc" <?= $sort === 'title_asc' ? 'selected' : '' ?>>
 				Title A-Z
 			</option>
 
-			<option
-				value="title_desc"
-				<?= ($sort ?? '') === 'title_desc'
-					? 'selected'
-					: '' ?>
-			>
+			<option value="title_desc" <?= $sort === 'title_desc' ? 'selected' : '' ?>>
 				Title Z-A
 			</option>
 
-			<option
-				value="date_desc"
-				<?= ($sort ?? '') === 'date_desc'
-					? 'selected'
-					: '' ?>
-			>
+			<option value="date_desc" <?= $sort === 'date_desc' ? 'selected' : '' ?>>
 				Date Newest
 			</option>
 
-			<option
-				value="date_asc"
-				<?= ($sort ?? '') === 'date_asc'
-					? 'selected'
-					: '' ?>
-			>
+			<option value="date_asc" <?= $sort === 'date_asc' ? 'selected' : '' ?>>
 				Date Oldest
 			</option>
 
@@ -157,7 +111,7 @@
 			|| ! empty($collectionId)
 			|| ! empty($status)
 			|| ! empty($sort)
-		  ) : ?>
+		) : ?>
 
 			<a href="<?= route_to('dashboard.items.index') ?>">
 				Reset
@@ -169,85 +123,188 @@
 
 	<hr>
 
+	<?php if ($items === []) : ?>
 
-	<?php if ($items === []): ?>
 		<p>No items found.</p>
-	<?php else: ?>
 
-	<table class="modern-table">
-		<thead>
-			<tr>
-				<th>ID</th>
-				<th>Title</th>
-				<th>Collection</th>
-				<th>Type</th>
-				<th>Status</th>
-				<th>Date</th>
-				<th>Action</th>
-			</tr>
-		</thead>
+	<?php else : ?>
 
-		<tbody>
+		<form method="post"	action="<?= route_to('dashboard.items.bulk') ?>" id="bulk-form" style="display: none;">
+			<?= csrf_field() ?>
+		</form>
 
-		<?php foreach ($items as $item): ?>
+		<div class="bulk-action-container">
 
-			<tr>
-				<td><?= esc($item['id']) ?></td>
+			<select
+				name="action"
+				form="bulk-form"
+				required
+			>
 
-				<td><?= esc($item['title']) ?></td>
+				<option value="">
+					Bulk Action
+				</option>
 
-				<td><?= esc($item['collection_name']) ?></td>
+				<option value="publish">
+					Publish
+				</option>
 
-				<td><?= esc($item['item_type']) ?></td>
+				<option value="archive">
+					Archive
+				</option>
 
-				<td><?= esc($item['status']) ?></td>
+				<option value="delete">
+					Delete
+				</option>
 
-				<td><?= esc($item['item_date'] ?? '-') ?></td>
+			</select>
 
-				<td class="action-cell">
+			<button
+				type="submit"
+				form="bulk-form"
+				onclick="return confirm('Apply bulk action to selected items?')"
+			>
+				Apply
+			</button>
 
-				
-					<a href="<?= route_to(
-						'dashboard.items.show',
-						$item['id']
-					) ?>">
-						View
-					</a>
+		</div>
 
-					<a href="<?= route_to(
-						'dashboard.files.index',
-						$item['id']
-					) ?>">
-						Files
-					</a>
+		<table class="modern-table">
 
-					<a href="<?= route_to('dashboard.items.edit', $item['id']) ?>">
-						Edit
-					</a>
+			<thead>
 
-					<form action="<?= route_to('dashboard.items.delete', $item['id']) ?>" method="post">
-						<?= csrf_field() ?>
+				<tr>
 
-						<button type="submit" onclick="return confirm('Delete this item?')">
-							Delete
-						</button>
-					</form>
-				</td>
+					<th>
+						<input
+							type="checkbox"
+							id="select-all"
+						>
+					</th>
 
-			</tr>
+					<th>ID</th>
+					<th>Title</th>
+					<th>Collection</th>
+					<th>Type</th>
+					<th>Status</th>
+					<th>Date</th>
+					<th>Action</th>
 
-		<?php endforeach ?>
+				</tr>
 
-		</tbody>
+			</thead>
 
-	</table>
+			<tbody>
 
-	<?= $pager->links() ?>
-	
+			<?php foreach ($items as $item) : ?>
+
+				<tr>
+
+					<td>
+
+						<input
+							type="checkbox"
+							name="items[]"
+							value="<?= $item['id'] ?>"
+							class="item-checkbox"
+							form="bulk-form"
+						>
+
+					</td>
+
+					<td><?= esc($item['id']) ?></td>
+
+					<td><?= esc($item['title']) ?></td>
+
+					<td><?= esc($item['collection_name']) ?></td>
+
+					<td><?= esc($item['item_type']) ?></td>
+
+					<td><?= esc($item['status']) ?></td>
+
+					<td><?= esc($item['item_date'] ?? '-') ?></td>
+
+					<td class="action-cell">
+
+						<a href="<?= route_to(
+							'dashboard.items.show',
+							$item['id']
+						) ?>">
+							View
+						</a>
+
+						<a href="<?= route_to(
+							'dashboard.files.index',
+							$item['id']
+						) ?>">
+							Files
+						</a>
+
+						<a href="<?= route_to(
+							'dashboard.items.edit',
+							$item['id']
+						) ?>">
+							Edit
+						</a>
+
+						<form
+							action="<?= route_to(
+								'dashboard.items.delete',
+								$item['id']
+							) ?>"
+							method="post"
+							style="display:inline"
+						>
+
+							<?= csrf_field() ?>
+
+							<button
+								type="submit"
+								onclick="return confirm('Delete this item?')"
+							>
+								Delete
+							</button>
+
+						</form>
+
+					</td>
+
+				</tr>
+
+			<?php endforeach ?>
+
+			</tbody>
+
+		</table>
+
+		<?= $pager->links() ?>
 
 	<?php endif ?>
 
-
 </section>
+
+<script>
+
+document
+	.getElementById('select-all')
+	?.addEventListener(
+		'change',
+		function () {
+
+			document
+				.querySelectorAll('.item-checkbox')
+				.forEach(
+					function (checkbox) {
+
+						checkbox.checked =
+							document.getElementById(
+								'select-all'
+							).checked;
+					}
+				);
+		}
+	);
+
+</script>
 
 <?= $this->endSection() ?>

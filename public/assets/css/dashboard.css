@@ -450,3 +450,53 @@ Tabel
     color: #333;
     border-color: #bbb;
 }
+
+
+/* Container Utama Bulk Action */
+.bulk-action-container {
+    display: inline-flex; /* Menggunakan inline-flex agar lebarnya pas dengan isi, tidak penuh ke samping */
+    align-items: center;
+    gap: 8px; /* Jarak antara dropdown dan tombol Apply */
+    margin: 15px 0;
+    font-family: sans-serif;
+}
+
+/* Mengatur Elemen Dropdown (Select) */
+.bulk-action-container select {
+    padding: 10px 15px;
+    font-size: 14px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background-color: #ffffff;
+    color: #333;
+    cursor: pointer;
+    box-sizing: border-box;
+    height: 40px; /* Menyamakan tinggi konkrit */
+    transition: border-color 0.3s;
+}
+
+.bulk-action-container select:focus {
+    border-color: #007bff;
+    outline: none;
+}
+
+/* Mengatur Tombol Apply */
+.bulk-action-container button[type="submit"] {
+    background-color: #28a745; /* Menggunakan warna hijau (sukses) untuk eksekusi aksi */
+    color: white;
+    padding: 0 20px;
+    border: none;
+    border-radius: 4px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: bold;
+    height: 40px; /* Tinggi disamakan dengan select */
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 0.2s;
+}
+
+.bulk-action-container button[type="submit"]:hover {
+    background-color: #218838;
+}
