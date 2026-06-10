@@ -97,6 +97,10 @@ class ItemController extends BaseController
 			(string) $this->request->getGet('status')
 		);
 
+		$sort = trim(
+			(string) $this->request->getGet('sort')
+		);
+
 		$builder = $this->itemModel
 			->select(
 				'items.*, collections.name AS collection_name'
@@ -126,6 +130,64 @@ class ItemController extends BaseController
 			);
 		}
 
+		switch ($sort) {
+
+			case 'oldest':
+
+				$builder->orderBy(
+					'items.created_at',
+					'ASC'
+				);
+
+				break;
+
+			case 'title_asc':
+
+				$builder->orderBy(
+					'items.title',
+					'ASC'
+				);
+
+				break;
+
+			case 'title_desc':
+
+				$builder->orderBy(
+					'items.title',
+					'DESC'
+				);
+
+				break;
+
+			case 'date_desc':
+
+				$builder->orderBy(
+					'items.item_date',
+					'DESC'
+				);
+
+				break;
+
+			case 'date_asc':
+
+				$builder->orderBy(
+					'items.item_date',
+					'ASC'
+				);
+
+				break;
+
+			default:
+
+				$builder->orderBy(
+					'items.created_at',
+					'DESC'
+				);
+
+				break;
+		}
+
+
 		if ($keyword !== '') {
 
 			$builder
@@ -154,6 +216,7 @@ class ItemController extends BaseController
 				'keyword'       => $keyword,
 				'collectionId'  => $collectionId,
 				'status'        => $status,
+				'sort'   		=> $sort,
 				'collections'   => $this->collectionModel->findAll(),
 			]);
 		}

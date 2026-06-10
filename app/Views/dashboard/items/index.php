@@ -6,6 +6,7 @@
 	 * @var \CodeIgniter\Pager\Pager $pager
 	 * @var string|null $keyword
 	 * @var string $status
+	 * @var string $sort
 	 */
 ?>
 
@@ -82,6 +83,64 @@
 
 		</select>
 
+		<select name="sort">
+
+			<option
+				value=""
+				<?= ($sort ?? '') === ''
+					? 'selected'
+					: '' ?>
+			>
+				Newest First
+			</option>
+
+			<option
+				value="oldest"
+				<?= ($sort ?? '') === 'oldest'
+					? 'selected'
+					: '' ?>
+			>
+				Oldest First
+			</option>
+
+			<option
+				value="title_asc"
+				<?= ($sort ?? '') === 'title_asc'
+					? 'selected'
+					: '' ?>
+			>
+				Title A-Z
+			</option>
+
+			<option
+				value="title_desc"
+				<?= ($sort ?? '') === 'title_desc'
+					? 'selected'
+					: '' ?>
+			>
+				Title Z-A
+			</option>
+
+			<option
+				value="date_desc"
+				<?= ($sort ?? '') === 'date_desc'
+					? 'selected'
+					: '' ?>
+			>
+				Date Newest
+			</option>
+
+			<option
+				value="date_asc"
+				<?= ($sort ?? '') === 'date_asc'
+					? 'selected'
+					: '' ?>
+			>
+				Date Oldest
+			</option>
+
+		</select>
+
 		<input
 			type="search"
 			name="q"
@@ -97,6 +156,7 @@
 			! empty($keyword)
 			|| ! empty($collectionId)
 			|| ! empty($status)
+			|| ! empty($sort)
 		  ) : ?>
 
 			<a href="<?= route_to('dashboard.items.index') ?>">
