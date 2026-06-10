@@ -406,7 +406,7 @@ class ItemController extends BaseController
 			);
 
 		return redirect()
-			->route('dashboard.items.index')
+			->back()
 			->with(
 				'success',
 				'Item restored.'
@@ -437,26 +437,26 @@ class ItemController extends BaseController
 
 		switch ($action) {
 
-	// Restore selected items
-	case 'restore':
+			// Restore selected items
+			case 'restore':
 
-	$model = new ItemModel();
+			$model = new ItemModel();
 
-	foreach ($itemIds as $id) {
+			foreach ($itemIds as $id) {
 
-		$model
-			->protect(false)
-			->update(
-				$id,
-				[
-					'deleted_at' => null,
-				]
-			);
-	}
+				$model
+					->protect(false)
+					->update(
+						$id,
+						[
+							'deleted_at' => null,
+						]
+					);
+			}
 
-	$message = 'Items restored.';
+			$message = 'Items restored.';
 
-	break;
+			break;
 		
 			// Publish selected items
 			case 'publish':
@@ -498,24 +498,24 @@ class ItemController extends BaseController
 
 				break;
 
-	// Permanently delete selected items
-	case 'force_delete':
+			// Permanently delete selected items
+			case 'force_delete':
 
-	$model = new ItemModel();
+			$model = new ItemModel();
 
-	foreach ($itemIds as $id) {
+			foreach ($itemIds as $id) {
 
-		$model
-			->withDeleted()
-			->delete(
-				$id,
-				true
-			);
-	}
+				$model
+					->withDeleted()
+					->delete(
+						$id,
+						true
+					);
+			}
 
-	$message = 'Items permanently deleted.';
+			$message = 'Items permanently deleted.';
 
-	break;
+			break;
 
 			// Restore selected items from trash
 			default:
@@ -529,7 +529,7 @@ class ItemController extends BaseController
 		}
 
 		return redirect()
-			->route('dashboard.items.index')
+			->back()
 			->with(
 				'success',
 				$message
@@ -550,7 +550,7 @@ class ItemController extends BaseController
 		$model->withDeleted()->delete($id, true);
 
 		return redirect()
-			->route('dashboard.items.index')
+			->back()
 			->with(
 				'success',
 				'Item permanently deleted'
