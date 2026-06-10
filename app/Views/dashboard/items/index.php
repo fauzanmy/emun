@@ -187,17 +187,31 @@
 					Bulk Action
 				</option>
 
-				<option value="publish">
-					Publish
-				</option>
+<?php if ($isTrashView) : ?>
 
-				<option value="archive">
-					Archive
-				</option>
+	<option value="restore">
+		Restore
+	</option>
 
-				<option value="delete">
-					Delete
-				</option>
+	<option value="force_delete">
+		Delete Permanently
+	</option>
+
+<?php else : ?>
+
+	<option value="publish">
+		Publish
+	</option>
+
+	<option value="archive">
+		Archive
+	</option>
+
+	<option value="delete">
+		Delete
+	</option>
+
+<?php endif ?>
 
 			</select>
 

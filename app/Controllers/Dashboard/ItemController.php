@@ -437,6 +437,28 @@ class ItemController extends BaseController
 
 		switch ($action) {
 
+	// Restore selected items
+	case 'restore':
+
+	$model = new ItemModel();
+
+	foreach ($itemIds as $id) {
+
+		$model
+			->protect(false)
+			->update(
+				$id,
+				[
+					'deleted_at' => null,
+				]
+			);
+	}
+
+	$message = 'Items restored.';
+
+	break;
+		
+			// Publish selected items
 			case 'publish':
 
 				$this->itemModel
@@ -450,6 +472,8 @@ class ItemController extends BaseController
 
 				break;
 
+			
+			// Archive selected items
 			case 'archive':
 
 				$this->itemModel
@@ -462,7 +486,8 @@ class ItemController extends BaseController
 				$message = 'Items archived.';
 
 				break;
-
+			
+			// Move selected items to trash
 			case 'delete':
 
 				foreach ($itemIds as $id) {
@@ -473,6 +498,26 @@ class ItemController extends BaseController
 
 				break;
 
+	// Permanently delete selected items
+	case 'force_delete':
+
+	$model = new ItemModel();
+
+	foreach ($itemIds as $id) {
+
+		$model
+			->withDeleted()
+			->delete(
+				$id,
+				true
+			);
+	}
+
+	$message = 'Items permanently deleted.';
+
+	break;
+
+			// Restore selected items from trash
 			default:
 
 				return redirect()
