@@ -86,14 +86,12 @@ class ItemController extends BaseController
 	// Index
 	public function index(): string
 	{
-		// $items = $this->itemModel
-		// 	->select('items.*, collections.name AS collection_name')
-		// 	->join('collections', 'collections.id = items.collection_id')
-		// 	->paginate(20);
 
 		$keyword = trim(
 			(string) $this->request->getGet('q')
 		);
+
+		$collectionId = (int) $this->request->getGet('collection');
 
 		$builder = $this->itemModel
 			->select(
@@ -104,6 +102,13 @@ class ItemController extends BaseController
 				'collections.id = items.collection_id'
 			);
 
+		if ($collectionId > 0) {
+			$builder->where(
+				'items.collection_id',
+				$collectionId
+			);
+		}
+
 		if ($keyword !== '') {
 
 			$builder
@@ -113,12 +118,23 @@ class ItemController extends BaseController
 				->groupEnd();
 		}
 
+		// $this->itemModel->pager->setPath(
+		// 	current_url() . '?' . http_build_query(
+		// 		array_filter([
+		// 			'q'			 => $keyword,
+		// 			'collection' => $collectionId ?: null,
+		// 		])
+		// 	)
+		// );
+
 		$items = $builder->paginate(20);
 
 		return view('dashboard/items/index', [
 			'items' => $items,
 			'pager' => $this->itemModel->pager,
 			'keyword' => $keyword,
+			'collectionId'  => $collectionId,
+			'collections'   => $this->collectionModel->findAll(),
 		]);
 	}
 

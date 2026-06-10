@@ -25,6 +25,27 @@
 
 	<form method="get" class="search-form">
 
+		<select name="collection">
+
+			<option value="">
+				All Collections
+			</option>
+
+			<?php foreach ($collections as $collection) : ?>
+
+				<option
+					value="<?= $collection['id'] ?>"
+					<?= (int) ($collectionId ?? 0) === (int) $collection['id']
+						? 'selected'
+						: '' ?>
+				>
+					<?= esc($collection['name']) ?>
+				</option>
+
+			<?php endforeach ?>
+
+		</select>
+
 		<input
 			type="search"
 			name="q"
@@ -33,13 +54,18 @@
 		>
 
 		<button type="submit">
-			Search
+			Filter
 		</button>
 
-		<?php if (! empty($keyword)) : ?>
-			<a href="<?= route_to('dashboard.items.index') ?>" class="btn-reset">
+		<?php if (
+			! empty($keyword)
+			|| ! empty($collectionId)
+		) : ?>
+
+			<a href="<?= route_to('dashboard.items.index') ?>">
 				Reset
 			</a>
+
 		<?php endif ?>
 
 	</form>
