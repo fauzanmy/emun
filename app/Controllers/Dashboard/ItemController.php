@@ -93,6 +93,10 @@ class ItemController extends BaseController
 
 		$collectionId = (int) $this->request->getGet('collection');
 
+		$status = trim(
+			(string) $this->request->getGet('status')
+		);
+
 		$builder = $this->itemModel
 			->select(
 				'items.*, collections.name AS collection_name'
@@ -106,6 +110,19 @@ class ItemController extends BaseController
 			$builder->where(
 				'items.collection_id',
 				$collectionId
+			);
+		}
+
+		if (
+			in_array(
+				$status,
+				['draft', 'published', 'archived'],
+				true
+			)
+		) {
+			$builder->where(
+				'items.status',
+				$status
 			);
 		}
 
@@ -132,13 +149,14 @@ class ItemController extends BaseController
 		$items = $builder->paginate(20);
 
 		return view('dashboard/items/index', [
-			'items' => $items,
-			'pager' => $this->itemModel->pager,
-			'keyword' => $keyword,
-			'collectionId'  => $collectionId,
-			'collections'   => $this->collectionModel->findAll(),
-		]);
-	}
+				'items'         => $items,
+				'pager'         => $this->itemModel->pager,
+				'keyword'       => $keyword,
+				'collectionId'  => $collectionId,
+				'status'        => $status,
+				'collections'   => $this->collectionModel->findAll(),
+			]);
+		}
 
 	// Create
 	public function create(): string

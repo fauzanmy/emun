@@ -5,6 +5,7 @@
 	 * @var array<int, array<string, mixed>> $items
 	 * @var \CodeIgniter\Pager\Pager $pager
 	 * @var string|null $keyword
+	 * @var string $status
 	 */
 ?>
 
@@ -46,6 +47,41 @@
 
 		</select>
 
+		<select name="status">
+
+			<option value="">
+				All Status
+			</option>
+
+			<option
+				value="draft"
+				<?= ($status ?? '') === 'draft'
+					? 'selected'
+					: '' ?>
+			>
+				Draft
+			</option>
+
+			<option
+				value="published"
+				<?= ($status ?? '') === 'published'
+					? 'selected'
+					: '' ?>
+			>
+				Published
+			</option>
+
+			<option
+				value="archived"
+				<?= ($status ?? '') === 'archived'
+					? 'selected'
+					: '' ?>
+			>
+				Archived
+			</option>
+
+		</select>
+
 		<input
 			type="search"
 			name="q"
@@ -60,7 +96,8 @@
 		<?php if (
 			! empty($keyword)
 			|| ! empty($collectionId)
-		) : ?>
+			|| ! empty($status)
+		  ) : ?>
 
 			<a href="<?= route_to('dashboard.items.index') ?>">
 				Reset
