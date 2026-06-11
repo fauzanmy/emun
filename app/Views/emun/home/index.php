@@ -1,6 +1,9 @@
 <?php
 /**
+ * @file app/Views/emun/home/index.php
+ *
  * @var array<int, array<string, mixed>> $collections
+ * @var array<string, mixed> $collection
  */
 ?>
 <!DOCTYPE html>
@@ -15,22 +18,22 @@
 
 	<section>
 
-	<form
-		method="get"
-		action="<?= route_to('emun.search') ?>"
-	>
-		<input
-			type="search"
-			name="q"
-			placeholder="Search repository..."
+		<form
+			method="get"
+			action="<?= route_to('emun.search') ?>"
 		>
+			<input
+				type="search"
+				name="q"
+				placeholder="Search repository..."
+			>
 
-		<button type="submit">
-			Search
-		</button>
-	</form>
+			<button type="submit">
+				Search
+			</button>
+		</form>
 
-</section>
+	</section>
 
 	<?php if ($collections === []) : ?>
 
@@ -45,9 +48,13 @@
 				<li>
 
 					<strong>
-						<a href="<?= route_to('emun.collections.show',$collection['slug']) ?>">
+						<a href="<?= route_to(
+							'emun.collections.show',
+							$collection['slug']
+						) ?>">
 							<?= esc($collection['name']) ?>
-						</a> (<?= (int) $collection['item_count'] ?>)
+						</a>
+						(<?= (int) $collection['item_count'] ?>)
 					</strong>
 
 					<?php if (! empty($collection['description'])) : ?>
