@@ -59,6 +59,15 @@
 			<td><?= esc($item['ulid']) ?></td>
 		</tr>
 
+		<tr>
+			<th align="left">Views</th>
+			<td>
+				<?= number_format(
+					(int) ($counter['view_count'] ?? 0)
+				) ?>
+			</td>
+		</tr>
+
 	</table>
 
 	<h2>Files</h2>

@@ -6,6 +6,7 @@ use App\Controllers\BaseController;
 use App\Models\CollectionModel;
 use App\Models\ItemFileModel;
 use App\Models\ItemModel;
+use App\Models\ItemCounterModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
 class ItemController extends BaseController
@@ -60,10 +61,22 @@ class ItemController extends BaseController
 			->orderBy('id', 'ASC')
 			->findAll();
 
+		// Counter downloads
+		$counterModel = new ItemCounterModel();
+
+		$counterModel->incrementView(
+			(int) $item['id']
+		);
+
+		$counter = $counterModel->find(
+			(int) $item['id']
+		);
+
 		return view('emun/items/show', [
 			'item'       => $item,
 			'collection' => $collection,
 			'files'      => $files,
+			'counter'    => $counter,
 		]);
 	}
 }
