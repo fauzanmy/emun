@@ -34,6 +34,12 @@ $routes->get('download/(:num)', 'Emun\DownloadController::download/$1',
 	'as' => 'emun.download',
 ]);
 
+// Search page (public)
+$routes->get('search', 'Emun\SearchController::index',
+[
+	'as' => 'emun.search',
+]);
+
 
 // --------------------------------------------------------------------
 // Dashboard Routes (All Authenticated Users)

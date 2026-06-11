@@ -6,46 +6,65 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="utf-8">
-    <title>Emun Repository</title>
+	<meta charset="utf-8">
+	<title>Emun Repository</title>
 </head>
 <body>
 
-    <h1>Collections</h1>
+	<h1>Collections</h1>
 
-    <?php if ($collections === []) : ?>
+	<section>
 
-        <p>No public collections available.</p>
+	<form
+		method="get"
+		action="<?= route_to('emun.search') ?>"
+	>
+		<input
+			type="search"
+			name="q"
+			placeholder="Search repository..."
+		>
 
-    <?php else : ?>
+		<button type="submit">
+			Search
+		</button>
+	</form>
 
-        <ul>
+</section>
 
-            <?php foreach ($collections as $collection) : ?>
+	<?php if ($collections === []) : ?>
 
-                <li>
+		<p>No public collections available.</p>
 
-                    <strong>
-                        <a href="<?= route_to('emun.collections.show',$collection['slug']) ?>">
-                            <?= esc($collection['name']) ?>
-                        </a> (<?= (int) $collection['item_count'] ?>)
-                    </strong>
+	<?php else : ?>
 
-                    <?php if (! empty($collection['description'])) : ?>
+		<ul>
 
-                        <br>
+			<?php foreach ($collections as $collection) : ?>
 
-                        <?= esc($collection['description']) ?>
+				<li>
 
-                    <?php endif ?>
+					<strong>
+						<a href="<?= route_to('emun.collections.show',$collection['slug']) ?>">
+							<?= esc($collection['name']) ?>
+						</a> (<?= (int) $collection['item_count'] ?>)
+					</strong>
 
-                </li>
+					<?php if (! empty($collection['description'])) : ?>
 
-            <?php endforeach ?>
+						<br>
 
-        </ul>
+						<?= esc($collection['description']) ?>
 
-    <?php endif ?>
+					<?php endif ?>
+
+				</li>
+
+			<?php endforeach ?>
+
+		</ul>
+
+	<?php endif ?>
 
 </body>
 </html>
