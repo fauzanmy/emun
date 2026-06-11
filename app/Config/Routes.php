@@ -10,7 +10,9 @@ use CodeIgniter\Router\RouteCollection;
 // Public Routes
 // --------------------------------------------------------------------
 
-$routes->get('/', 'HomeController::index');
+$routes->get('/', 'Emun\HomeController::index', [
+	'as' => 'emun.home',
+]);
 
 // --------------------------------------------------------------------
 // Dashboard Routes (All Authenticated Users)

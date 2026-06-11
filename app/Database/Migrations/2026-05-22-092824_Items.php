@@ -45,6 +45,12 @@ class Items extends Migration
 				'null'       => false,
 			],
 
+			'slug' => [
+				'type'		=> 'VARCHAR',
+				'constraint'=> 255,
+				'null'		=> false,
+			],			
+
 			'item_type' => [
 				'type'       => 'VARCHAR',
 				'constraint' => 50,
@@ -98,7 +104,8 @@ class Items extends Migration
 		$this->forge->addPrimaryKey('id');
 
 		$this->forge->addUniqueKey('ulid');
-
+		$this->forge->addUniqueKey('slug');
+		
 		$this->forge->addKey('collection_id');
 		$this->forge->addKey('uploaded_by');
 		$this->forge->addKey('item_type');
