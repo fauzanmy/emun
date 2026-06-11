@@ -26,7 +26,9 @@
                 <li>
 
                     <strong>
-                        <?= esc($collection['name']) ?> (<?= (int) $collection['item_count'] ?>)
+                        <a href="<?= route_to('emun.collections.show',$collection['slug']) ?>">
+                            <?= esc($collection['name']) ?>
+                        </a> (<?= (int) $collection['item_count'] ?>)
                     </strong>
 
                     <?php if (! empty($collection['description'])) : ?>

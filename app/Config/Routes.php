@@ -10,8 +10,16 @@ use CodeIgniter\Router\RouteCollection;
 // Public Routes
 // --------------------------------------------------------------------
 
-$routes->get('/', 'Emun\HomeController::index', [
+// Home Page (Public)
+$routes->get('/', 'Emun\HomeController::index',
+[
 	'as' => 'emun.home',
+]);
+
+// Colecction Page (Public)
+$routes->get('collections/(:segment)', 'Emun\CollectionController::show/$1',
+[
+	'as' => 'emun.collections.show',
 ]);
 
 // --------------------------------------------------------------------
