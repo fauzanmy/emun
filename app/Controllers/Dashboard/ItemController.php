@@ -242,16 +242,19 @@ class ItemController extends BaseController
 			$selectedType
 		);
 
+		$title = trim((string) $this->request->getPost('title'));
+
 		$data = [
-			'ulid'            	=> generate_ulid(),
-			'collection_id'   	=> $this->request->getPost('collection_id'),
-			'uploaded_by'     	=> auth()->id(),
-			'title'           	=> $this->request->getPost('title'),
-			'item_type'       	=> $selectedType,
-			'item_date'       	=> $this->request->getPost('item_date'),
-			'status'          	=> $this->request->getPost('status'),
-			'creator'         	=> $this->request->getPost('creator'),
-			'metadata'			=> json_encode($metadata, JSON_UNESCAPED_UNICODE),
+			'ulid'             => generate_ulid(),
+			'collection_id'    => $this->request->getPost('collection_id'),
+			'uploaded_by'      => auth()->id(),
+			'title'            => $title,
+			'slug'             => url_title($title, '-', true),
+			'item_type'        => $selectedType,
+			'item_date'        => $this->request->getPost('item_date'),
+			'status'           => $this->request->getPost('status'),
+			'creator'          => $this->request->getPost('creator'),
+			'metadata'         => json_encode($metadata, JSON_UNESCAPED_UNICODE),
 		];
 
 		if (! $this->itemModel->insert($data)) {
@@ -347,14 +350,17 @@ class ItemController extends BaseController
 			$selectedType
 		);
 
+		$title = trim((string) $this->request->getPost('title'));
+
 		$data = [
-			'collection_id'	=> $this->request->getPost('collection_id'),
-			'title'        	=> $this->request->getPost('title'),
-			'item_type'    	=> $selectedType,
-			'item_date'    	=> $this->request->getPost('item_date'),
-			'status'       	=> $this->request->getPost('status'),
-			'creator'      	=> $this->request->getPost('creator'),
-			'metadata'		=> json_encode($metadata, JSON_UNESCAPED_UNICODE),
+			'collection_id' => $this->request->getPost('collection_id'),
+			'title'         => $title,
+			'slug'          => url_title($title, '-', true),
+			'item_type'     => $selectedType,
+			'item_date'     => $this->request->getPost('item_date'),
+			'status'        => $this->request->getPost('status'),
+			'creator'       => $this->request->getPost('creator'),
+			'metadata'      => json_encode($metadata, JSON_UNESCAPED_UNICODE),
 		];
 
 		if (! $this->itemModel->update($id, $data)) {

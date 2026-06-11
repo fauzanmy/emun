@@ -38,8 +38,11 @@
 
                 <li>
 
-                    <?= esc($item['title']) ?>
+                    <a href="<?= route_to('emun.items.show', $item['slug']) ?: $item['ulid'] ?>">
+                        <?= esc($item['title']) ?>
+                    </a>
 
+                    
                     <?php if (! empty($item['item_date'])) : ?>
                         (<?= esc($item['item_date']) ?>)
                     <?php endif ?>

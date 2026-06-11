@@ -22,6 +22,7 @@ class ItemModel extends Model
 		'collection_id',
 		'uploaded_by',
 		'title',
+		'slug',
 		'item_type',
 		'item_date',
 		'status',
