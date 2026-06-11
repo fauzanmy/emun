@@ -28,6 +28,12 @@ $routes->get('items/(:segment)', 'Emun\ItemController::show/$1',
 	'as' => 'emun.items.show',
 ]);
 
+// Render download page (public)
+$routes->get('download/(:num)', 'Emun\DownloadController::download/$1',
+[
+	'as' => 'emun.download',
+]);
+
 
 // --------------------------------------------------------------------
 // Dashboard Routes (All Authenticated Users)

@@ -8,102 +8,113 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="utf-8">
-    <title><?= esc($item['title']) ?></title>
+	<meta charset="utf-8">
+	<title><?= esc($item['title']) ?></title>
 </head>
 <body>
 
-    <p>
-        <a href="<?= route_to(
-            'emun.collections.show',
-            $collection['slug']
-        ) ?>">
-            ← <?= esc($collection['name']) ?>
-        </a>
-    </p>
+	<p>
+		<a href="<?= route_to(
+			'emun.collections.show',
+			$collection['slug']
+		) ?>">
+			← <?= esc($collection['name']) ?>
+		</a>
+	</p>
 
-    <h1><?= esc($item['title']) ?></h1>
+	<h1><?= esc($item['title']) ?></h1>
 
-    <table>
+	<table>
 
-        <tr>
-            <th align="left">Collection</th>
-            <td><?= esc($collection['name']) ?></td>
-        </tr>
+		<tr>
+			<th align="left">Collection</th>
+			<td><?= esc($collection['name']) ?></td>
+		</tr>
 
-        <tr>
-            <th align="left">Type</th>
-            <td><?= esc($item['item_type']) ?></td>
-        </tr>
+		<tr>
+			<th align="left">Type</th>
+			<td><?= esc($item['item_type']) ?></td>
+		</tr>
 
-        <?php if (! empty($item['creator'])) : ?>
+		<?php if (! empty($item['creator'])) : ?>
 
-            <tr>
-                <th align="left">Creator</th>
-                <td><?= esc($item['creator']) ?></td>
-            </tr>
+			<tr>
+				<th align="left">Creator</th>
+				<td><?= esc($item['creator']) ?></td>
+			</tr>
 
-        <?php endif ?>
+		<?php endif ?>
 
-        <?php if (! empty($item['item_date'])) : ?>
+		<?php if (! empty($item['item_date'])) : ?>
 
-            <tr>
-                <th align="left">Date</th>
-                <td><?= esc($item['item_date']) ?></td>
-            </tr>
+			<tr>
+				<th align="left">Date</th>
+				<td><?= esc($item['item_date']) ?></td>
+			</tr>
 
-        <?php endif ?>
+		<?php endif ?>
 
-        <tr>
-            <th align="left">ULID</th>
-            <td><?= esc($item['ulid']) ?></td>
-        </tr>
+		<tr>
+			<th align="left">ULID</th>
+			<td><?= esc($item['ulid']) ?></td>
+		</tr>
 
-    </table>
+	</table>
 
-    <h2>Files</h2>
+	<h2>Files</h2>
 
-    <?php if ($files === []) : ?>
+	<?php if ($files === []) : ?>
 
-        <p>No files available.</p>
+		<p>No files available.</p>
 
-    <?php else : ?>
+	<?php else : ?>
 
-        <ul>
+		<ul>
 
-            <?php foreach ($files as $file) : ?>
+			<?php foreach ($files as $file) : ?>
 
-                <li>
-                    <?= esc($file['original_name']) ?>
+			<li>
 
-                    <?php if (! empty($file['file_size'])) : ?>
-                        (<?= number_format(
-                            (int) $file['file_size']
-                        ) ?> bytes)
-                    <?php endif ?>
-                </li>
+				<a href="<?= route_to(
+					'emun.download',
+					$file['id']
+				) ?>">
+					Download
+				</a>
 
-            <?php endforeach ?>
+				—
 
-        </ul>
+				<?= esc($file['original_name']) ?>
 
-    <?php endif ?>
+				<?php if (! empty($file['file_size'])) : ?>
+					(<?= number_format(
+						(int) $file['file_size']
+					) ?> bytes)
+				<?php endif ?>
 
-    <?php if (! empty($item['metadata'])) : ?>
+			</li>
 
-        <h2>Metadata</h2>
+			<?php endforeach ?>
 
-        <pre><?= esc(
-            json_encode(
-                json_decode(
-                    (string) $item['metadata'],
-                    true
-                ),
-                JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE
-            )
-        ) ?></pre>
+		</ul>
 
-    <?php endif ?>
+	<?php endif ?>
+
+	<?php if (! empty($item['metadata'])) : ?>
+
+		<h2>Metadata</h2>
+
+		<pre><?= esc(
+			json_encode(
+				json_decode(
+					(string) $item['metadata'],
+					true
+				),
+				JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE
+			)
+		) ?></pre>
+
+	<?php endif ?>
 
 </body>
 </html>
