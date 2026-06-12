@@ -10,5 +10,5 @@ class Emun extends BaseConfig
      * Active public theme.
      */
 
-	public string $theme = 'academic';
+	public string $theme = 'default';
 }

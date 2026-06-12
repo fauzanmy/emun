@@ -16,9 +16,7 @@
  */
 ?>
 
-<?= $this->extend(
-    theme_view('layout')
-) ?>
+<?= $this->extend(theme_view('layout')) ?>
 
 <?= $this->section('content') ?>
 
