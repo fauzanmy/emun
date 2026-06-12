@@ -11,6 +11,8 @@
 <?= $this->extend(theme_view('layout')) ?>
 
 <?= $this->section('content') ?>
+
+<section>
     
     <p>
 		<a href="<?= route_to(
@@ -123,3 +125,5 @@
 		) ?></pre>
 
 	<?php endif ?>
+	</section>
+	<?= $this->endSection() ?>

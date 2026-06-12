@@ -11,23 +11,25 @@
 
 <?= $this->section('content') ?>
 
-<p>
-	<a href="<?= route_to('emun.home') ?>">
-		← Collections
-	</a>
-</p>
+<section>
 
-<h1><?= esc($collection['name']) ?></h1>
+	<p>
+		<a href="<?= route_to('emun.home') ?>">
+			← Collections
+		</a>
+	</p>
 
-<?php if (! empty($collection['description'])) : ?>
-	<p><?= esc($collection['description']) ?></p>
-<?php endif ?>
+	<h1><?= esc($collection['name']) ?></h1>
 
-<h2>Items</h2>
+	<?php if (! empty($collection['description'])) : ?>
+		<p><?= esc($collection['description']) ?></p>
+	<?php endif ?>
 
-<?php if ($items === []) : ?>
+	<h2>Items</h2>
 
-	<p>No published items available.</p>
+	<?php if ($items === []) : ?>
+
+		<p>No published items available.</p>
 
 <?php else : ?>
 
@@ -53,5 +55,7 @@
 	</ul>
 
 	<?php endif ?>
+	
+</section>
 
 <?= $this->endSection() ?>
