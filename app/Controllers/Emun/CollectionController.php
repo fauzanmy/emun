@@ -34,10 +34,14 @@ class CollectionController extends BaseController
 			->orderBy('title', 'ASC')
 			->findAll();
 
-		return view('emun/collections/show', [
-			'collection' => $collection,
-			'items'      => $items,
-		]);
+		helper('theme');
+
+		return view(theme_view('section'),
+			[
+				'collection' => $collection,
+				'items'      => $items,
+			]
+		);
 
 	}
 }

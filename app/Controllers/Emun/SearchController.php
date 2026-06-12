@@ -133,7 +133,9 @@ class SearchController extends BaseController
 
 		$items = $builder->paginate(12);
 
-		return view('emun/search/index', [
+		helper('theme');
+
+		return view(theme_view('search'), [
 			'keyword'      => $keyword,
 			'collectionId' => $collectionId,
 			'sort'         => $sort,

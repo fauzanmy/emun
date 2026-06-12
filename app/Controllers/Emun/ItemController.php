@@ -72,11 +72,14 @@ class ItemController extends BaseController
 			(int) $item['id']
 		);
 
-		return view('emun/items/show', [
+		helper('theme');
+
+		return view(theme_view('section'), [
 			'item'       => $item,
 			'collection' => $collection,
 			'files'      => $files,
 			'counter'    => $counter,
 		]);
+
 	}
 }
