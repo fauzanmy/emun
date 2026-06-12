@@ -2,20 +2,20 @@
 <html lang="en">
 
 <head>
-    <?= $this->include('dashboard/partials/head') ?>
+	<?= $this->include('dashboard/partials/head') ?>
 </head>
 
 <body>
 
-    <?= $this->include('dashboard/partials/header') ?>
+	<?= $this->include('dashboard/partials/header') ?>
 
-    <main>
-        <?= $this->include('dashboard/partials/flash') ?>
+	<main>
+		<?= $this->include('dashboard/partials/flash') ?>
 
-        <?= $this->renderSection('content') ?>
-    </main>
+		<?= $this->renderSection('content') ?>
+	</main>
 
-    <?= $this->include('dashboard/partials/footer') ?>
+	<?= $this->include('dashboard/partials/footer') ?>
 
 </body>
 </html>

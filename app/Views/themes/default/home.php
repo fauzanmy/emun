@@ -7,17 +7,13 @@
  */
 ?>
 
-<?= $this->extend(
-	theme_view('layout')
-) ?>
+<?= $this->extend(theme_view('layout')) ?>
 
 <?= $this->section('content') ?>
 
-	<h1>Collections - Render from template default</h1>
-
 	<section>
 
-		<form
+		<form class="search-form"
 			method="get"
 			action="<?= route_to('emun.search') ?>"
 		>
@@ -34,42 +30,45 @@
 
 	</section>
 
-	<?php if ($collections === []) : ?>
+	<section>
 
-		<p>No public collections available.</p>
+		<?php if ($collections === []) : ?>
 
-	<?php else : ?>
+			<p>No public collections available.</p>
 
-		<ul>
+		<?php else : ?>
 
-			<?php foreach ($collections as $collection) : ?>
+			<ul>
 
-				<li>
+				<?php foreach ($collections as $collection) : ?>
 
-					<strong>
-						<a href="<?= route_to(
-							'emun.collections.show',
-							$collection['slug']
-						) ?>">
-							<?= esc($collection['name']) ?>
-						</a>
-						(<?= (int) $collection['item_count'] ?>)
-					</strong>
+					<li>
 
-					<?php if (! empty($collection['description'])) : ?>
+						<strong>
+							<a href="<?= route_to(
+								'emun.collections.show',
+								$collection['slug']
+							) ?>">
+								<?= esc($collection['name']) ?>
+							</a>
+							(<?= (int) $collection['item_count'] ?>)
+						</strong>
 
-						<br>
+						<?php if (! empty($collection['description'])) : ?>
 
-						<?= esc($collection['description']) ?>
+							<br>
 
-					<?php endif ?>
+							<?= esc($collection['description']) ?>
 
-				</li>
+						<?php endif ?>
 
-			<?php endforeach ?>
+					</li>
 
-		</ul>
+				<?php endforeach ?>
 
-	<?php endif ?>
+			</ul>
+
+		<?php endif ?>
+	</section>
 
 <?= $this->endSection() ?>
