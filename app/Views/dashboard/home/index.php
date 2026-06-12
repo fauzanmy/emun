@@ -1,3 +1,9 @@
+<?php
+/**
+ * @file app/Views/dashboard/home/index.php
+ */
+?>
+
 <?= $this->extend('dashboard/baseof') ?>
 
 <?= $this->section('content') ?>

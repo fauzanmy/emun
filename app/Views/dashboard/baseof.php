@@ -1,3 +1,8 @@
+<?php
+/**
+ * @file app/Views/dashboard/baseof.php
+ */
+?>
 <!doctype html>
 <html lang="en">
 

@@ -1,4 +1,7 @@
 <?php
+/**
+ * @file app/Views/dashboard/settings/index.php
+ */
 
 /** @var string $siteTitle */
 /** @var string $siteTagline */
