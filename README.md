@@ -321,11 +321,16 @@ item_tags
 activity_logs
 ```
 
----
-
 # Installation
 
-Install dependencies:
+Clone the repository:
+
+```bash
+git clone https://github.com/<your-org>/emun.git
+cd emun
+```
+
+Install PHP dependencies:
 
 ```bash
 composer install
@@ -337,13 +342,23 @@ Create environment file:
 cp env .env
 ```
 
+Windows PowerShell:
+
+```powershell
+Copy-Item env .env
+```
+
 Configure database:
 
 ```ini
+CI_ENVIRONMENT = development
+app.baseURL = 'http://localhost:8080/'
+
 database.default.hostname = localhost
 database.default.database = emun
 database.default.username = root
 database.default.password =
+database.default.DBDriver = MySQLi
 ```
 
 Run migrations:
@@ -364,8 +379,6 @@ Open:
 http://localhost:8080
 ```
 
----
-
 # Roadmap
 
 Completed:
@@ -384,12 +397,27 @@ Completed:
 Planned:
 
 * Theme Manager
+* Auto Update (GitHub Release Based)
 * REST API
 * Advanced Metadata Profiles
 * Full Text Search
 * Tag System UI
 * Like System UI
 * Activity Dashboard
+
+### Auto Update
+
+Emun is planned to support automatic updates directly from GitHub Releases.
+
+The update system will:
+
+* Check the latest available release
+* Compare installed and available versions
+* Download release packages from GitHub
+* Apply updates from the dashboard
+* Run database migrations automatically when required
+
+The goal is to provide a WordPress-like update experience while keeping deployment simple and self-hosted.
 
 ---
 
