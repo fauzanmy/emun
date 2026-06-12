@@ -42,11 +42,9 @@ class SearchController extends BaseController
 				'item_counters',
 				'item_counters.item_id = items.id',
 				'left'
-			)
-			->where(
-				'items.status',
-				'published'
 			);
+
+			$itemModel->scopePublic($builder);
 
 		/*
 		|--------------------------------------------------------------------------

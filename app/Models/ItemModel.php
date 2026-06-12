@@ -31,11 +31,71 @@ class ItemModel extends Model
 		'metadata_version',
 	];
 
-	// Validation
+	/*
+	|--------------------------------------------------------------------------
+	| Validation
+	|--------------------------------------------------------------------------
+	*/
 	protected $validationRules      = [
 		'title'         => 'required|max_length[500]',
 		'collection_id' => 'required|is_natural_no_zero',
 		'item_type' 	=> 'required|max_length[50]',
 		'status'        => 'required|in_list[draft,published,archived]',		
 	];
+
+
+	/*
+	|--------------------------------------------------------------------------
+	| Visibility Scopes
+	|--------------------------------------------------------------------------
+	*/
+
+	/**
+	 * Guest / Public Repository
+	 *
+	 * Visible:
+	 * - Public Collection
+	 * - Public Item
+	 * - Published Item
+	 */
+	public function scopePublic($builder)
+	{
+		return $builder
+			->where('items.status', 'published')
+			->where('collections.visibility', 'public');
+	}
+
+	/**
+	 * Authenticated User
+	 *
+	 * Visible:
+	 * - Public
+	 * - Internal
+	 * - Published Only
+	 */
+	public function scopeInternal($builder)
+	{
+		return $builder
+			->where('items.status', 'published')
+			->whereIn('collections.visibility', [
+				'public',
+				'internal',
+			]);
+	}
+
+	/**
+	 * Administrator
+	 *
+	 * Visible:
+	 * - Draft
+	 * - Published
+	 * - Archived
+	 * - Public
+	 * - Internal
+	 * - Private
+	 */
+	public function scopeAdmin($builder)
+	{
+		return $builder;
+	}
 }
