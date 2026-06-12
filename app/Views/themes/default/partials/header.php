@@ -12,9 +12,11 @@
 
 	<div class="heroe">
 
-		<h1><?= esc($title ?? 'Emun') ?></h1>
+		<h1><?= esc(setting('Site.siteTitle')) ?></h1>
 
 		<h2><?= esc(setting('Site.siteTagline')) ?></h2>
+
+		<p><?= esc(setting('Site.siteDesc')) ?></p>
 
 	</div>
 

@@ -30,7 +30,7 @@ class HomeController extends BaseController
 
 		return view(theme_view('home'),
 			[
-				'title' => 'Collections',
+				'pageTitle' => null,
 				'collections' => $collections,
 			]
 		);

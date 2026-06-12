@@ -13,6 +13,10 @@
 	</li>
 
 	<li class="menu-item hidden">
+		<a href="<?= route_to('emun.home') ?>">Home</a>
+	</li>
+
+	<li class="menu-item hidden">
 		<a href="<?= route_to('dashboard') ?>">Dashboard</a>
 	</li>
 
@@ -31,4 +35,10 @@
 			</a>
 		</li>
 	<?php endif ?>
+
+	<?php if (auth()->loggedIn()) : ?>
+		<li class="menu-item hidden">
+			<a href="<?= url_to('logout') ?>">Logout</a>
+		</li>		
+	<?php endif; ?>
 </ul>

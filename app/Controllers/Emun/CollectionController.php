@@ -38,6 +38,7 @@ class CollectionController extends BaseController
 
 		return view(theme_view('section'),
 			[
+				'pageTitle' => $collection['name'],
 				'collection' => $collection,
 				'items'      => $items,
 			]

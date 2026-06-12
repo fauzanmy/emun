@@ -75,6 +75,7 @@ class ItemController extends BaseController
 		helper('theme');
 
 		return view(theme_view('page'), [
+			'pageTitle' => $item['title'],
 			'item'       => $item,
 			'collection' => $collection,
 			'files'      => $files,

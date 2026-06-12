@@ -134,6 +134,7 @@ class SearchController extends BaseController
 		helper('theme');
 
 		return view(theme_view('search'), [
+			'pageTitle'	   => $keyword !== '' ? 'Search: ' . $keyword : 'Search',
 			'keyword'      => $keyword,
 			'collectionId' => $collectionId,
 			'sort'         => $sort,
