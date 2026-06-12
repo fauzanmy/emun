@@ -20,7 +20,7 @@
 
 <?= $this->section('content') ?>
 
-<section>
+<div>
     <p>
         <a href="<?= route_to('emun.home') ?>">
             &larr; Collections
@@ -138,6 +138,6 @@
 
         <?= $pager->links() ?>
     <?php endif ?>
-</section>
+</div>
 
 <?= $this->endSection() ?>

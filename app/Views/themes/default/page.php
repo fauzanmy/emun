@@ -12,7 +12,7 @@
 
 <?= $this->section('content') ?>
 
-<section>
+<div>
     
     <p>
 		<a href="<?= route_to(
@@ -125,5 +125,5 @@
 		) ?></pre>
 
 	<?php endif ?>
-	</section>
-	<?= $this->endSection() ?>
+</div>
+<?= $this->endSection() ?>

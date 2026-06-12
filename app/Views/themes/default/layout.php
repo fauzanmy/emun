@@ -15,7 +15,11 @@
 	<?= $this->include(theme_view('partials/header')) ?>
 
 	<main>
-		<?= $this->renderSection('content') ?>
+		<section>
+
+			<?= $this->renderSection('content') ?>
+			
+		</section>
 	</main>
 
 	<?= $this->include(theme_view('partials/footer')) ?>

@@ -11,7 +11,7 @@
 
 <?= $this->section('content') ?>
 
-<section>
+<div>
 
 	<p>
 		<a href="<?= route_to('emun.home') ?>">
@@ -31,7 +31,7 @@
 
 		<p>No published items available.</p>
 
-<?php else : ?>
+	<?php else : ?>
 
 	<ul>
 
@@ -56,6 +56,6 @@
 
 	<?php endif ?>
 	
-</section>
+</div>
 
 <?= $this->endSection() ?>

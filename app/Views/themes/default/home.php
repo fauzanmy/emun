@@ -11,7 +11,7 @@
 
 <?= $this->section('content') ?>
 
-	<section>
+	<div>
 
 		<form class="search-form"
 			method="get"
@@ -28,9 +28,9 @@
 			</button>
 		</form>
 
-	</section>
+	</div>
 
-	<section>
+	<div>
 
 		<?php if ($collections === []) : ?>
 
@@ -69,6 +69,6 @@
 			</ul>
 
 		<?php endif ?>
-	</section>
+	</div>
 
 <?= $this->endSection() ?>
