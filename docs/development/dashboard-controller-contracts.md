@@ -1,0 +1,643 @@
+# Dashboard Controller Contracts
+
+This document defines the data contracts between Dashboard controllers and Dashboard views.
+
+A controller contract describes:
+
+* Which variables are passed to a view
+* Expected variable types
+* Expected array structure
+* Required variables
+* Optional variables
+
+The goal is to ensure that Dashboard views remain predictable and interchangeable.
+
+---
+
+# Philosophy
+
+Views should never guess data structures.
+
+Bad:
+
+```php
+$theme['author']
+```
+
+without knowing whether the field exists.
+
+Good:
+
+```php
+$theme['author'] ?? null
+```
+
+combined with documented controller contracts.
+
+Every Dashboard view should have a documented input structure.
+
+---
+
+# Contract Format
+
+Each contract should describe:
+
+```text
+View File
+Required Variables
+Variable Types
+Array Structure
+Notes
+```
+
+Example:
+
+```php
+return view(
+    'dashboard/themes/index',
+    [
+        'themes' => $themes,
+        'activeTheme' => $activeTheme,
+    ]
+);
+```
+
+Contract:
+
+```text
+themes
+array<int,array<string,mixed>>
+
+activeTheme
+string
+```
+
+---
+
+# Dashboard Home
+
+View:
+
+```text
+dashboard/index.php
+```
+
+Status:
+
+```text
+Reserved for future implementation.
+```
+
+Expected variables:
+
+```php
+$pageTitle
+string
+```
+
+Future versions may include statistics and activity summaries.
+
+---
+
+# Theme Manager
+
+View:
+
+```text
+dashboard/themes/index.php
+```
+
+Controller:
+
+```php
+ThemeController::index()
+```
+
+Required variables:
+
+```php
+$themes
+array<int,array<string,mixed>>
+
+$activeTheme
+string
+```
+
+---
+
+# Theme Structure
+
+Each theme:
+
+```php
+[
+    'slug' => string,
+    'name' => string,
+    'version' => string,
+
+    'author' => ?string,
+    'description' => ?string,
+    'homepage' => ?string,
+    'license' => ?string,
+
+    'screenshot' => ?string,
+]
+```
+
+Example:
+
+```php
+[
+    'slug' => 'academic',
+
+    'name' => 'Academic Theme',
+
+    'version' => '1.0.0',
+
+    'author' => 'Academic Project',
+
+    'description' => 'Modern repository theme.',
+
+    'homepage' => 'https://example.com',
+
+    'license' => 'MIT',
+
+    'screenshot' => '/dash/themes/screenshot/academic',
+]
+```
+
+---
+
+# Theme Install Form
+
+View:
+
+```text
+dashboard/themes/install.php
+```
+
+Controller:
+
+```php
+ThemeController::install()
+```
+
+Expected form field:
+
+```php
+theme_zip
+```
+
+Type:
+
+```text
+UploadedFile
+```
+
+Expected validation:
+
+```text
+uploaded
+ext_in[zip]
+max_size
+```
+
+---
+
+# Theme Screenshot Endpoint
+
+Controller:
+
+```php
+ThemeController::screenshot()
+```
+
+Input:
+
+```php
+$slug
+string
+```
+
+Output:
+
+```text
+Image Response
+```
+
+Supported formats:
+
+```text
+png
+jpg
+jpeg
+webp
+```
+
+---
+
+# Collection Module
+
+Status:
+
+```text
+Contract draft
+```
+
+View:
+
+```text
+dashboard/collections/index.php
+```
+
+Expected variables:
+
+```php
+$collections
+array<int,array<string,mixed>>
+```
+
+Collection structure:
+
+```php
+[
+    'id' => int,
+    'parent_id' => ?int,
+
+    'title' => string,
+    'slug' => string,
+
+    'description' => ?string,
+
+    'visibility' => string,
+
+    'created_at' => string,
+    'updated_at' => string,
+]
+```
+
+---
+
+# Collection Create
+
+View:
+
+```text
+dashboard/collections/create.php
+```
+
+Expected variables:
+
+```php
+$parents
+array<int,array<string,mixed>>
+```
+
+Purpose:
+
+```text
+Parent collection selection.
+```
+
+---
+
+# Collection Edit
+
+View:
+
+```text
+dashboard/collections/edit.php
+```
+
+Expected variables:
+
+```php
+$collection
+array<string,mixed>
+
+$parents
+array<int,array<string,mixed>>
+```
+
+---
+
+# Item Module
+
+Status:
+
+```text
+Contract draft
+```
+
+View:
+
+```text
+dashboard/items/index.php
+```
+
+Expected variables:
+
+```php
+$items
+array<int,array<string,mixed>>
+```
+
+Item structure:
+
+```php
+[
+    'id' => int,
+
+    'ulid' => string,
+
+    'collection_id' => int,
+
+    'title' => string,
+    'slug' => string,
+
+    'status' => string,
+
+    'metadata' => array,
+
+    'created_at' => string,
+    'updated_at' => string,
+]
+```
+
+---
+
+# Item Create
+
+View:
+
+```text
+dashboard/items/create.php
+```
+
+Expected variables:
+
+```php
+$collections
+array<int,array<string,mixed>>
+```
+
+Purpose:
+
+```text
+Collection selection.
+```
+
+---
+
+# Item Edit
+
+View:
+
+```text
+dashboard/items/edit.php
+```
+
+Expected variables:
+
+```php
+$item
+array<string,mixed>
+
+$collections
+array<int,array<string,mixed>>
+```
+
+---
+
+# File Module
+
+Status:
+
+```text
+Contract draft
+```
+
+View:
+
+```text
+dashboard/files/index.php
+```
+
+Expected variables:
+
+```php
+$files
+array<int,array<string,mixed>>
+```
+
+File structure:
+
+```php
+[
+    'id' => int,
+
+    'item_id' => int,
+
+    'filename' => string,
+
+    'mime_type' => string,
+
+    'size' => int,
+
+    'checksum' => string,
+
+    'created_at' => string,
+]
+```
+
+---
+
+# File Upload
+
+View:
+
+```text
+dashboard/files/upload.php
+```
+
+Expected variables:
+
+```php
+$item
+array<string,mixed>
+```
+
+Expected form field:
+
+```php
+file
+```
+
+Type:
+
+```text
+UploadedFile
+```
+
+---
+
+# Settings Module
+
+Status:
+
+```text
+Contract draft
+```
+
+View:
+
+```text
+dashboard/settings/index.php
+```
+
+Expected variables:
+
+```php
+$settings
+array<string,mixed>
+```
+
+Example:
+
+```php
+[
+    'site_name' => string,
+
+    'tagline' => string,
+
+    'description' => string,
+
+    'theme' => string,
+]
+```
+
+---
+
+# Flash Message Contract
+
+All Dashboard modules should support:
+
+Success:
+
+```php
+success
+```
+
+Error:
+
+```php
+error
+```
+
+Validation:
+
+```php
+errors
+```
+
+Example:
+
+```php
+return redirect()
+    ->back()
+    ->with(
+        'success',
+        'Theme activated.'
+    );
+```
+
+---
+
+# Controller Responsibilities
+
+Controllers should:
+
+* Validate input
+* Call services
+* Prepare view data
+* Return views
+
+Controllers should not:
+
+* Render HTML
+* Contain business logic
+* Perform complex filesystem operations
+
+Business logic belongs in services and libraries.
+
+---
+
+# View Responsibilities
+
+Views should:
+
+* Render HTML
+* Display data
+* Display validation errors
+
+Views should not:
+
+* Query databases
+* Modify files
+* Change application state
+
+---
+
+# Contract Evolution
+
+Controller contracts are considered internal APIs.
+
+Whenever a controller changes the structure of data passed to a view:
+
+```php
+return view(
+    ...
+);
+```
+
+the corresponding contract documentation should be updated.
+
+This ensures that Dashboard UI development remains predictable.
+
+---
+
+# Future Modules
+
+Future modules should define contracts before UI implementation.
+
+Examples:
+
+```text
+Activity Dashboard
+Metadata Profiles
+Tag Manager
+REST API Manager
+Auto Update
+```
+
+Doing so prevents undocumented view dependencies.
+
+---
+
+# Summary
+
+Dashboard Controller Contracts define the communication layer between controllers and views.
+
+Architecture:
+
+```text
+Controller
+        ↓
+Contract
+        ↓
+View
+```
+
+If the contract remains stable, the Dashboard UI can evolve without requiring controller rewrites.
+
+This principle is one of the foundations of maintainable Dashboard development in Emun.

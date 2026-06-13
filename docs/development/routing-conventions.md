@@ -1,0 +1,623 @@
+# Routing Conventions
+
+This document defines the routing standards, naming conventions, and navigation rules used throughout Emun.
+
+The goal is to ensure that routes remain predictable, maintainable, and independent from URL structure changes.
+
+---
+
+# Philosophy
+
+Emun follows a simple routing principle:
+
+> Route names are the source of truth.
+
+Application code should reference route names rather than hardcoded URLs.
+
+Good:
+
+```php
+route_to('themes.index')
+```
+
+Good:
+
+```php
+return redirect()
+    ->route('themes.index');
+```
+
+Bad:
+
+```php
+'/dash/themes'
+```
+
+Bad:
+
+```php
+return redirect('/dash/themes');
+```
+
+URLs may change.
+
+Route names should remain stable.
+
+---
+
+# Why Route Names Matter
+
+Hardcoded URLs create hidden dependencies.
+
+Example:
+
+```php
+<a href="/dash/themes">
+```
+
+If the route changes:
+
+```text
+/dash/themes
+        ↓
+/dashboard/themes
+```
+
+every hardcoded URL must be updated.
+
+Using route names:
+
+```php
+route_to('themes.index')
+```
+
+requires only a route definition update.
+
+---
+
+# Route Categories
+
+Emun routes are organized into two primary categories:
+
+```text
+Public Routes
+Dashboard Routes
+```
+
+---
+
+# Public Routes
+
+Purpose:
+
+Repository discovery and public access.
+
+Examples:
+
+```text
+/
+```
+
+Repository homepage.
+
+```text
+/collections/{slug}
+```
+
+Collection page.
+
+```text
+/items/{slug}
+```
+
+Item page.
+
+```text
+/search
+```
+
+Search page.
+
+```text
+/download/{id}
+```
+
+File download.
+
+Public routes should not require authentication.
+
+---
+
+# Dashboard Routes
+
+Purpose:
+
+Repository administration.
+
+Base prefix:
+
+```text
+/dash
+```
+
+Examples:
+
+```text
+/dash
+/dash/collections
+/dash/items
+/dash/files
+/dash/themes
+/dash/settings
+```
+
+Dashboard routes should require authentication.
+
+---
+
+# Route Naming Standard
+
+Route names should follow:
+
+```text
+resource.action
+```
+
+Pattern:
+
+```text
+themes.index
+themes.install
+themes.activate
+themes.delete
+```
+
+This structure remains readable and predictable.
+
+---
+
+# Standard Actions
+
+Recommended actions:
+
+```text
+index
+create
+store
+edit
+update
+delete
+show
+```
+
+Example:
+
+```text
+collections.index
+collections.create
+collections.store
+collections.edit
+collections.update
+collections.delete
+```
+
+---
+
+# Dashboard Module Examples
+
+## Collections
+
+```text
+collections.index
+collections.create
+collections.store
+collections.edit
+collections.update
+collections.delete
+```
+
+---
+
+## Items
+
+```text
+items.index
+items.create
+items.store
+items.edit
+items.update
+items.delete
+```
+
+---
+
+## Files
+
+```text
+files.index
+files.upload
+files.download
+files.delete
+```
+
+---
+
+## Themes
+
+```text
+themes.index
+themes.install
+themes.activate
+themes.delete
+themes.screenshot
+```
+
+---
+
+## Settings
+
+```text
+settings.index
+settings.update
+```
+
+---
+
+# Route Definition Examples
+
+Recommended:
+
+```php
+$routes->get(
+    'themes',
+    'ThemeController::index',
+    [
+        'as' => 'themes.index',
+    ]
+);
+```
+
+---
+
+# Navigation Rules
+
+All navigation should use route names.
+
+Good:
+
+```php
+<a href="<?= route_to(
+    'themes.index'
+) ?>">
+    Themes
+</a>
+```
+
+Bad:
+
+```php
+<a href="/dash/themes">
+    Themes
+</a>
+```
+
+---
+
+# Redirect Rules
+
+Always prefer:
+
+```php
+return redirect()
+    ->route(
+        'themes.index'
+    );
+```
+
+Bad:
+
+```php
+return redirect(
+    '/dash/themes'
+);
+```
+
+Route-based redirects remain stable when URLs change.
+
+---
+
+# Dashboard Menu Rules
+
+Dashboard menus should store route names.
+
+Recommended:
+
+```php
+$menus = [
+    [
+        'label' => 'Themes',
+        'route' => 'themes.index',
+    ],
+];
+```
+
+Render:
+
+```php
+route_to(
+    $menu['route']
+)
+```
+
+This keeps menus independent from URL structures.
+
+---
+
+# Route Parameters
+
+Prefer meaningful parameter names.
+
+Good:
+
+```php
+(:segment)
+```
+
+for slugs.
+
+Example:
+
+```text
+/items/the-impact-of-ai
+```
+
+---
+
+Prefer explicit identifiers:
+
+```php
+(:num)
+```
+
+for numeric IDs.
+
+Example:
+
+```text
+/download/12
+```
+
+---
+
+# Slug-Based Routing
+
+Public repository pages should prefer slugs.
+
+Good:
+
+```text
+/items/the-impact-of-ai
+```
+
+Bad:
+
+```text
+/items/42
+```
+
+Slugs improve:
+
+* Readability
+* SEO
+* Sharing
+* User experience
+
+---
+
+# Route Grouping
+
+Dashboard routes should be grouped.
+
+Example:
+
+```php
+$routes->group(
+    'dash',
+    [
+        'filter' => 'session',
+    ],
+    static function ($routes) {
+
+    }
+);
+```
+
+Benefits:
+
+* Shared authentication
+* Cleaner route files
+* Easier maintenance
+
+---
+
+# Route Filters
+
+Dashboard routes should be protected.
+
+Example:
+
+```php
+[
+    'filter' => 'session'
+]
+```
+
+Future modules may use:
+
+```text
+authentication
+authorization
+permissions
+```
+
+depending on requirements.
+
+---
+
+# Public URL Stability
+
+Public URLs should remain stable whenever possible.
+
+Avoid changing:
+
+```text
+/items/{slug}
+/collections/{slug}
+/search
+```
+
+unless absolutely necessary.
+
+Public URLs may be bookmarked, indexed, or shared externally.
+
+---
+
+# Route Naming Stability
+
+Route names are internal APIs.
+
+Once introduced:
+
+```text
+themes.index
+```
+
+should remain stable.
+
+Changing route names may break:
+
+* Views
+* Controllers
+* Menus
+* Redirects
+* Future extensions
+
+Only change route names when necessary.
+
+---
+
+# Future Modules
+
+Future modules should follow the same conventions.
+
+Examples:
+
+```text
+activity.index
+
+tags.index
+tags.create
+tags.update
+
+metadata-profiles.index
+metadata-profiles.create
+
+updates.index
+updates.check
+updates.install
+```
+
+The naming pattern should remain consistent.
+
+---
+
+# Common Mistakes
+
+Avoid:
+
+```php
+site_url('/dash/themes')
+```
+
+when a route name exists.
+
+---
+
+Avoid:
+
+```php
+redirect('/dash/themes')
+```
+
+when a route name exists.
+
+---
+
+Avoid:
+
+```php
+<a href="/dash/themes">
+```
+
+inside views.
+
+---
+
+Avoid:
+
+```php
+window.location =
+    '/dash/themes';
+```
+
+inside JavaScript.
+
+Instead pass route-generated URLs from PHP.
+
+---
+
+# Development Checklist
+
+Before creating a new route:
+
+* Route name defined
+* Route grouped correctly
+* Authentication applied
+* URL follows conventions
+* Navigation uses route names
+* Redirects use route names
+* Parameters documented
+
+If all requirements are met, the route is compatible with the Emun routing architecture.
+
+---
+
+# Summary
+
+Emun treats route names as the primary navigation layer.
+
+Architecture:
+
+```text
+Route Name
+        ↓
+Route Definition
+        ↓
+Generated URL
+        ↓
+Navigation
+```
+
+Core principles:
+
+```text
+Named Routes
+        ↓
+No Hardcoded URLs
+        ↓
+Route-Based Redirects
+        ↓
+Stable Navigation
+```
+
+Following these conventions keeps routing predictable and allows URL structures to evolve without breaking the application.
