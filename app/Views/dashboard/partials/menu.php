@@ -34,6 +34,11 @@
 				Settings
 			</a>
 		</li>
+		<li class="menu-item hidden">
+			<a href="<?= route_to('themes.index') ?>">
+				Themes
+			</a>
+		</li>
 	<?php endif ?>
 
 	<?php if (auth()->loggedIn()) : ?>

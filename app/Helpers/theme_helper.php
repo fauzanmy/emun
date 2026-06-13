@@ -14,11 +14,14 @@ if (! function_exists('theme_view')) {
 	 */
 	function theme_view(string $template): string
 	{
-		$theme = config('Emun')->theme;
+		/**
+		 * Get active theme.
+		 */
+		$theme = setting('Emun.theme') ?: config('Emun')->theme;
 
 		/*
 		|--------------------------------------------------------------------------
-		| Candidate #1
+		| Candidate #1 — Exact template match
 		|--------------------------------------------------------------------------
 		*/
 
@@ -28,10 +31,7 @@ if (! function_exists('theme_view')) {
 			$template
 		);
 
-		$viewPath = APPPATH
-			. 'Views/'
-			. $view
-			. '.php';
+		$viewPath = APPPATH . 'Views/' . $view . '.php';
 
 		if (is_file($viewPath)) {
 			return $view;
@@ -39,7 +39,7 @@ if (! function_exists('theme_view')) {
 
 		/*
 		|--------------------------------------------------------------------------
-		| Candidate #2
+		| Candidate #2 — Fallback to layout.php
 		|--------------------------------------------------------------------------
 		*/
 
@@ -48,10 +48,7 @@ if (! function_exists('theme_view')) {
 			$theme
 		);
 
-		$layoutPath = APPPATH
-			. 'Views/'
-			. $layout
-			. '.php';
+		$layoutPath = APPPATH . 'Views/' . $layout . '.php';
 
 		if (is_file($layoutPath)) {
 			return $layout;
@@ -65,10 +62,25 @@ if (! function_exists('theme_view')) {
 
 		throw new RuntimeException(
 			sprintf(
-				'Theme "%s" is invalid. Missing template "%s.php" and layout.php',
+				'Theme "%s" is invalid. Missing template "%s.php" and layout.php.',
 				$theme,
 				$template
 			)
+		);
+	}
+}
+
+if (! function_exists('theme_asset')) {
+
+	/**
+	 * Generate theme asset URL.
+	 */
+	function theme_asset(string $path): string
+	{
+		$theme = setting('Emun.theme') ?: config('Emun')->theme;
+
+		return base_url(
+			'themes/' . $theme . '/' . ltrim($path, '/')
 		);
 	}
 }

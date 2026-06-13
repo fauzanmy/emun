@@ -80,6 +80,7 @@ $routes->group('dash', ['filter' => 'group:admin'], static function ($routes) {
 		'as' => 'dashboard.settings.save',
 	]);
 
+
 	/**
 	 * Collections Routes
 	 */
@@ -135,8 +136,8 @@ $routes->group('dash', ['filter' => 'group:admin'], static function ($routes) {
 
 	// Show
 	$routes->get('items/(:num)','Dashboard\ItemController::show/$1',[
-        'as' => 'dashboard.items.show',
-    ]);
+		'as' => 'dashboard.items.show',
+	]);
 
 	// Edit
 	$routes->get('items/(:num)/edit', 'Dashboard\ItemController::edit/$1', [
@@ -183,14 +184,23 @@ $routes->group('dash', ['filter' => 'group:admin'], static function ($routes) {
 		'as' => 'dashboard.items.force-delete',
 	]);
 
+	// Theme manager
+	$routes->get('themes', 'Dashboard\ThemeController::index', [
+		'as' => 'themes.index',
+	]);
+
+	$routes->post('themes/activate/(:segment)', 'Dashboard\ThemeController::activate/$1', [
+		'as' => 'themes.activate',
+	]);
+
 	/**
 	 * Files Routes
 	 */
 
 	// Show
 	$routes->get('files/(:num)/view','Dashboard\FileController::view/$1', [
-        'as' => 'dashboard.files.view',
-    ]);
+		'as' => 'dashboard.files.view',
+	]);
 
 	// Download
 	$routes->get('files/(:num)/download','Dashboard\FileController::download/$1', [
