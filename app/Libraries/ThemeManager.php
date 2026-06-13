@@ -310,6 +310,69 @@ class ThemeManager
 		}
 	}
 
+	/**
+	 * --------------------------------------------------------------------------
+	 * Delete Installed Theme
+	 * --------------------------------------------------------------------------
+	 *
+	 * Removes an installed theme from the application.
+	 *
+	 * Protection rules:
+	 *
+	 * - The default theme cannot be deleted.
+	 * - The currently active theme cannot be deleted.
+	 * - Published assets are removed automatically.
+	 *
+	 * The operation removes:
+	 *
+	 *     app/Views/themes/<slug>
+	 *
+	 * and:
+	 *
+	 *     public/themes/<slug>
+	 *
+	 * @param string $slug Theme slug.
+	 *
+	 * @return bool True on success, false on failure.
+	 */
+	public function delete(
+		string $slug
+	): bool {
+		if (! $this->isValidSlug($slug)) {
+			return false;
+		}
 
+		// Protect default theme.
+		if ($slug === 'default') {
+			return false;
+		}
+
+		// Protect active theme.
+		if ($slug === $this->getActiveTheme()) {
+			return false;
+		}
+
+		$themePath = $this->themePath . $slug;
+
+		if (! is_dir($themePath)) {
+			return false;
+		}
+
+		$this->deleteDirectory(
+			$themePath
+		);
+
+		$publishedPath = FCPATH
+			. 'themes/'
+			. $slug;
+
+		if (is_dir($publishedPath)) {
+			$this->deleteDirectory(
+				$publishedPath
+			);
+		}
+
+		return true;
+	}
 
 }

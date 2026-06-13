@@ -1,4 +1,5 @@
 <?php
+
 /**
  * @file app/Views/dashboard/themes/index.php
  * 
@@ -27,66 +28,107 @@
 
 		<tbody>
 
-		<?php foreach ($themes as $theme) : ?>
+			<?php foreach ($themes as $theme) : ?>
 
-			<tr>
+				<tr>
 
-				<td>
-					<?= esc($theme['name']) ?>
-				</td>
+					<td>
+						<?= esc($theme['name']) ?>
+					</td>
 
-				<td>
-					<?= esc($theme['version']) ?>
-				</td>
+					<td>
+						<?= esc($theme['version']) ?>
+					</td>
 
-				<td>
-					<?= esc($theme['author'] ?? '-') ?>
-				</td>
+					<td>
+						<?= esc($theme['author'] ?? '-') ?>
+					</td>
 
-				<td>
+					<td>
 
-					<?php if ($activeTheme === $theme['slug']) : ?>
+						<?php if ($activeTheme === $theme['slug']) : ?>
 
-						Active
+							Active
 
-					<?php else : ?>
+						<?php else : ?>
 
-						Inactive
+							Inactive
 
-					<?php endif; ?>
+						<?php endif; ?>
 
-				</td>
+					</td>
 
-				<td>
+					<td>
 
-					<?php if ($activeTheme !== $theme['slug']) : ?>
+						<?php if ($activeTheme === $theme['slug']) : ?>
 
-						<form
-							method="post"
-							action="<?= route_to(
-								'themes.activate',
-								$theme['slug']
-							) ?>"
-						>
-
-							<?= csrf_field() ?>
-
-							<button type="submit">
-								Activate
+							<button
+								type="button"
+								disabled>
+								Activated
 							</button>
 
-						</form>
-					<?php else : ?>
-						<button	type="button" disabled>
-							Activated
-						</button>
-					<?php endif; ?>
+						<?php elseif ($theme['slug'] === 'default') : ?>
 
-				</td>
+							<button
+								type="button"
+								disabled>
+								Protected
+							</button>
 
-			</tr>
+						<?php else : ?>
 
-		<?php endforeach; ?>
+							<div
+								style="
+				display:flex;
+				gap:.5rem;
+				align-items:center;
+			">
+
+								<form
+									method="post"
+									action="<?= route_to(
+												'themes.activate',
+												$theme['slug']
+											) ?>">
+
+									<?= csrf_field() ?>
+
+									<button type="submit">
+										Activate
+									</button>
+
+								</form>
+
+								<form
+									method="post"
+									action="<?= route_to(
+												'themes.delete',
+												$theme['slug']
+											) ?>"
+									onsubmit="
+					return confirm(
+						'Delete this theme?'
+					);
+				">
+
+									<?= csrf_field() ?>
+
+									<button type="submit">
+										Delete
+									</button>
+
+								</form>
+
+							</div>
+
+						<?php endif; ?>
+
+					</td>
+
+				</tr>
+
+			<?php endforeach; ?>
 
 		</tbody>
 	</table>
@@ -95,25 +137,23 @@
 <section>
 	<h2>Install Theme</h2>
 
-<form class="search-form"
-	method="post"
-	enctype="multipart/form-data"
-	action="<?= route_to('themes.install') ?>"
->
+	<form class="search-form"
+		method="post"
+		enctype="multipart/form-data"
+		action="<?= route_to('themes.install') ?>">
 
-	<?= csrf_field() ?>
+		<?= csrf_field() ?>
 
-	<input
-		type="file"
-		name="theme_zip"
-		accept=".zip"
-		required
-	>
+		<input
+			type="file"
+			name="theme_zip"
+			accept=".zip"
+			required>
 
-	<button type="submit">
-		Upload Theme
-	</button>
+		<button type="submit">
+			Upload Theme
+		</button>
 
-</form>
+	</form>
 </section>
 <?= $this->endSection() ?>

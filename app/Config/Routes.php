@@ -199,8 +199,23 @@ $routes->group('dash', ['filter' => 'group:admin'], static function ($routes) {
 
 	// Themes Install
 	$routes->post('themes/install','Dashboard\ThemeController::install', [
-        'as' => 'themes.install',
-    ]);
+		'as' => 'themes.install',
+	]);
+
+	/**
+	 * --------------------------------------------------------------------------
+	 * Theme Manager Routes
+	 * --------------------------------------------------------------------------
+	 *
+	 * Theme activation, installation and deletion.
+	 */
+	$routes->post(
+		'themes/delete/(:segment)',
+		'Dashboard\ThemeController::delete/$1',
+		[
+			'as' => 'themes.delete',
+		]
+	);
 
 	/**
 	 * Files Routes

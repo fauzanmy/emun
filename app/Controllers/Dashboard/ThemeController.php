@@ -66,4 +66,40 @@ class ThemeController extends BaseController
 		);
 	}
 
+	/**
+	 * --------------------------------------------------------------------------
+	 * Delete Theme
+	 * --------------------------------------------------------------------------
+	 *
+	 * Deletes an installed theme from the Theme Manager.
+	 *
+	 * Protected themes:
+	 *
+	 * - Active theme
+	 * - Default theme
+	 *
+	 * @param string $slug Theme slug.
+	 *
+	 * @return \CodeIgniter\HTTP\RedirectResponse
+	 */
+	public function delete(
+		string $slug
+	) {
+		if (! $this->themes->delete($slug)) {
+
+			return redirect()
+				->back()
+				->with(
+					'error',
+					'Failed to delete theme.'
+				);
+		}
+
+		return redirect()
+			->route('themes.index')
+			->with(
+				'success',
+				'Theme deleted successfully.'
+			);
+	}
 }
