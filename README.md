@@ -10,318 +10,88 @@ The project follows a philosophy:
 
 Emun can be used for:
 
-* Academic repositories
-* Institutional repositories
-* Digital libraries
-* Government archives
-* Research collections
-* Document repositories
+- Academic repositories
+- Institutional repositories
+- Digital libraries
+- Government archives
+- Research collections
+- Document repositories
 
 ---
 
-# Features
+## Features
 
-## Repository Management
+### Repository Management
 
-* Collection management
-* Item management
-* File management
-* JSON metadata support
-* ULID-based item identification
-* Automatic slug generation
-* Soft delete support
+- Collection management
+- Item management
+- File management
+- JSON metadata support
+- ULID-based item identification
+- Automatic slug generation
+- Soft delete support
 
-## Public Repository
+### Public Repository
 
-* Public collection pages
-* Public item pages
-* Public file downloads
-* Repository homepage
-* Search interface
+- Public collection pages
+- Public item pages
+- Public file downloads
+- Repository homepage
+- Search interface
 
-## Search Engine
+### Search Engine
 
-* Global repository search
-* Collection filtering
-* Sorting support
-* Metadata search
-* Case-insensitive JSON metadata search
-* Pagination
+- Global repository search
+- Collection filtering
+- Sorting support
+- Metadata search
+- Case-insensitive JSON metadata search
+- Pagination
 
-## Statistics
+### Statistics
 
-* View counter
-* Download counter
-* Like counter (database ready)
+- View counter
+- Download counter
+- Like counter (database ready)
 
-## Authentication & Authorization
+### Authentication & Authorization
 
-Powered by CodeIgniter Shield.
+Powered by **CodeIgniter Shield**.
 
 Supported groups:
 
-* superadmin
-* admin
-* developer
-* user
-* beta
+- `superadmin`
+- `admin`
+- `developer`
+- `user`
+- `beta`
 
-## Theme System
+### Theme System
 
-* Hugo-inspired template architecture
-* Ghost-inspired theme resolver
-* Theme validation
-* Resolver chain support
-* No cross-theme fallback
-* Active theme configuration
-
----
-
-# Technology Stack
-
-* PHP 8.2+
-* CodeIgniter 4.7+
-* CodeIgniter Shield 1.3+
-* MySQL / MariaDB
-* PHPUnit 10
+- Hugo-inspired template architecture
+- Ghost-inspired theme resolver
+- Theme validation
+- Theme Manager
+- Theme Package Installer
+- Theme Screenshot Preview
+- Theme Metadata Support
+- Active Theme Configuration
+- Asset Publishing System
+- Default Theme Fallback
 
 ---
 
-# Repository Architecture
+## Technology Stack
 
-```text
-Collection
-    ↓
-Item
-    ↓
-Files
-```
-
-Example:
-
-```text
-Research Papers
-    ↓
-The Impact of AI on Education
-    ↓
-PDF
-Thumbnail
-Preview
-Attachments
-```
+- **PHP** 8.2+
+- **CodeIgniter** 4.7+
+- **CodeIgniter Shield** 1.3+
+- **MySQL** / **MariaDB**
+- **PHPUnit** 10
 
 ---
 
-# Public Routes
-
-| Route                 | Description         |
-| --------------------- | ------------------- |
-| `/`                   | Repository homepage |
-| `/collections/{slug}` | Collection page     |
-| `/items/{slug}`       | Item detail page    |
-| `/search`             | Search page         |
-| `/download/{id}`      | File download       |
-
----
-
-# Theme System
-
-Emun uses a lightweight theme system inspired by Hugo and Ghost.
-
-Theme structure:
-
-```text
-themes/
-└── default/
-    ├── layout.php
-    │
-    ├── home.php
-    ├── page.php
-    ├── section.php
-    ├── search.php
-    │
-    └── partials/
-        ├── header.php
-        ├── footer.php
-        └── menu.php
-```
-
-Template mapping:
-
-| Route                 | Template    |
-| --------------------- | ----------- |
-| `/`                   | home.php    |
-| `/collections/{slug}` | section.php |
-| `/items/{slug}`       | page.php    |
-| `/search`             | search.php  |
-
----
-
-# Theme Philosophy
-
-Emun follows a simple principle:
-
-> **Simple to start, flexible to grow.**
-
-A valid theme only requires:
-
-```text
-themes/mytheme/
-└── layout.php
-```
-
-Everything else is optional.
-
-As a theme grows, it can provide more specialized templates:
-
-```text
-themes/mytheme/
-├── layout.php
-├── home.php
-├── page.php
-├── section.php
-├── search.php
-└── partials/
-```
-
----
-
-# Theme Resolver Chain
-
-Emun does not use cross-theme fallback.
-
-Instead it uses a resolver chain inside the active theme.
-
-Example:
-
-```text
-page.php
-    ↓
-layout.php
-```
-
-Resolution order:
-
-```text
-page.php
-    ↓
-layout.php
-```
-
-```text
-section.php
-    ↓
-layout.php
-```
-
-```text
-search.php
-    ↓
-layout.php
-```
-
-```text
-home.php
-    ↓
-layout.php
-```
-
-If both the requested template and layout are missing, Emun throws a theme validation error.
-
-This prevents mixed layouts from different themes.
-
----
-
-# Creating Your First Theme
-
-Create a new theme:
-
-```text
-themes/academic/
-└── layout.php
-```
-
-Activate it:
-
-```php
-public string $theme = 'academic';
-```
-
-Done.
-
-Your custom theme is now active.
-
----
-
-# Dashboard Modules
-
-## Collections
-
-Manage repository collections.
-
-Features:
-
-* Create
-* Edit
-* Delete
-* Nested collections
-* Visibility control
-
-## Items
-
-Manage repository records.
-
-Features:
-
-* Create
-* Edit
-* Publish
-* Archive
-* Metadata support
-
-## Files
-
-Manage repository files.
-
-Features:
-
-* Upload
-* Download
-* Preview
-* Metadata editing
-* SHA-256 checksum
-
-## Settings
-
-Manage repository configuration.
-
-Features:
-
-* Site title
-* Tagline
-* Description
-* Logo
-* Favicon
-
----
-
-# Database
-
-Main tables:
-
-```text
-collections
-items
-item_files
-item_counters
-item_events
-item_likes
-tags
-item_tags
-activity_logs
-```
-
-# Installation
+## Installation
 
 Clone the repository:
 
@@ -348,7 +118,7 @@ Windows PowerShell:
 Copy-Item env .env
 ```
 
-Configure database:
+Configure database in `.env`:
 
 ```ini
 CI_ENVIRONMENT = development
@@ -373,37 +143,315 @@ Start development server:
 php spark serve
 ```
 
-Open:
+Open in browser:
 
-```text
+```
 http://localhost:8080
 ```
 
-# Roadmap
+---
 
-Completed:
+## Architecture
 
-* Collection Module
-* Item Module
-* File Module
-* Public Repository
-* View Counter
-* Download Counter
-* Search Engine
-* Search Filter & Sorting
-* Theme System
-* Theme Resolver Chain
+### Repository Structure
 
-Planned:
+```text
+Collection
+    ↓
+Item
+    ↓
+Files
+```
 
-* Theme Manager
-* Auto Update (GitHub Release Based)
-* REST API
-* Advanced Metadata Profiles
-* Full Text Search
-* Tag System UI
-* Like System UI
-* Activity Dashboard
+Example:
+
+```text
+Research Papers
+    ↓
+The Impact of AI on Education
+    ↓
+PDF
+Thumbnail
+Preview
+Attachments
+```
+
+### Public Routes
+
+| Route                 | Description         |
+| --------------------- | ------------------- |
+| `/`                   | Repository homepage |
+| `/collections/{slug}` | Collection page     |
+| `/items/{slug}`       | Item detail page    |
+| `/search`             | Search page         |
+| `/download/{id}`      | File download       |
+
+### Database
+
+Main tables:
+
+```text
+collections
+items
+item_files
+item_counters
+item_events
+item_likes
+tags
+item_tags
+activity_logs
+```
+
+---
+
+## Dashboard Modules
+
+### Collections
+
+Manage repository collections.
+
+Features:
+
+- Create
+- Edit
+- Delete
+- Nested collections
+- Visibility control
+
+### Items
+
+Manage repository records.
+
+Features:
+
+- Create
+- Edit
+- Publish
+- Archive
+- Metadata support
+
+### Files
+
+Manage repository files.
+
+Features:
+
+- Upload
+- Download
+- Preview
+- Metadata editing
+- SHA-256 checksum
+
+### Settings
+
+Manage repository configuration.
+
+Features:
+
+- Site title
+- Tagline
+- Description
+- Logo
+- Favicon
+
+---
+
+## Theme System
+
+Emun uses a lightweight theme system inspired by Hugo and Ghost.
+
+### Theme Structure
+
+```text
+app/Views/themes/
+└── default/
+    ├── theme.json
+    ├── layout.php
+    ├── home.php
+    ├── page.php
+    ├── section.php
+    ├── search.php
+    ├── partials/
+    │   ├── header.php
+    │   ├── footer.php
+    │   └── menu.php
+    └── assets/
+        ├── css/
+        ├── js/
+        ├── images/
+        └── fonts/
+```
+
+### Template Mapping
+
+| Route                 | Template      |
+| --------------------- | ------------- |
+| `/`                   | `home.php`    |
+| `/collections/{slug}` | `section.php` |
+| `/items/{slug}`       | `page.php`    |
+| `/search`             | `search.php`  |
+
+### Theme Philosophy
+
+> **Simple to start, flexible to grow.**
+
+A valid theme only requires:
+
+```text
+mytheme/
+├── theme.json
+└── layout.php
+```
+
+Minimal `theme.json`:
+
+```json
+{
+    "name": "My Theme",
+    "version": "1.0.0"
+}
+```
+
+Everything else is optional. As a theme grows, it can provide more specialized templates:
+
+```text
+themes/mytheme/
+├── layout.php
+├── home.php
+├── page.php
+├── section.php
+├── search.php
+└── partials/
+```
+
+### Theme Manager
+
+Features:
+
+- Theme discovery
+- Theme activation
+- Theme installation from ZIP packages
+- Theme deletion
+- Theme screenshot preview
+- Theme metadata display
+- Asset publishing
+
+Activation workflow:
+
+```text
+Activate Theme
+        ↓
+Publish Assets
+        ↓
+Remove Published Assets of Inactive Themes
+        ↓
+Save Active Theme
+```
+
+### Theme Package Installer
+
+Minimal ZIP structure:
+
+```text
+academic.zip
+└── academic/
+    ├── theme.json
+    └── layout.php
+```
+
+Optional files:
+
+```text
+academic/
+├── assets/
+├── home.php
+├── page.php
+├── section.php
+├── search.php
+├── partials/
+└── screenshot.png
+```
+
+### Creating Your First Theme
+
+**1. Create the theme structure**
+
+```text
+academic/
+├── theme.json
+└── layout.php
+```
+
+**2. Create theme metadata**
+
+```json
+{
+    "name": "Academic Theme",
+    "version": "1.0.0"
+}
+```
+
+**3. Install the theme**
+
+Open **Dashboard → Themes → Install Theme**.
+
+Upload `academic.zip`, then activate the theme from Theme Manager.
+
+Your custom theme is now active.
+
+### Theme Asset Publishing
+
+Theme templates remain outside the public web root:
+
+```text
+app/Views/themes/
+```
+
+Only theme assets are published to:
+
+```text
+public/themes/
+```
+
+Example:
+
+```text
+app/Views/themes/default/assets/css/style.css
+        ↓
+public/themes/default/css/style.css
+```
+
+This keeps template source files private while allowing frontend assets to be served efficiently.
+
+---
+
+## Roadmap
+
+### Completed
+
+- [x] Collection Module
+- [x] Item Module
+- [x] File Module
+- [x] Public Repository
+- [x] View Counter
+- [x] Download Counter
+- [x] Search Engine
+- [x] Search Filter & Sorting
+- [x] Theme System
+- [x] Theme Manager
+- [x] Theme Package Installer
+- [x] Theme Screenshot Preview
+- [x] Theme Metadata Support
+
+### Planned
+
+- [ ] Auto Update (GitHub Release Based)
+- [ ] REST API
+- [ ] Advanced Metadata Profiles
+- [ ] Full Text Search
+- [ ] Tag System UI
+- [ ] Like System UI
+- [ ] Activity Dashboard
 
 ### Auto Update
 
@@ -411,16 +459,16 @@ Emun is planned to support automatic updates directly from GitHub Releases.
 
 The update system will:
 
-* Check the latest available release
-* Compare installed and available versions
-* Download release packages from GitHub
-* Apply updates from the dashboard
-* Run database migrations automatically when required
+- Check the latest available release
+- Compare installed and available versions
+- Download release packages from GitHub
+- Apply updates from the dashboard
+- Run database migrations automatically when required
 
 The goal is to provide a WordPress-like update experience while keeping deployment simple and self-hosted.
 
 ---
 
-# License
+## License
 
 MIT License.
