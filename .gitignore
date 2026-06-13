@@ -36,6 +36,32 @@ $RECYCLE.BIN/
 # Linux trash folder which might appear on any partition or disk
 .Trash-*
 
+# ------------------------
+# Theme Development
+# ------------------------
+
+# Ignore all themes
+app/Views/themes/*
+
+# Keep bundled default theme
+!app/Views/themes/default/
+
+# Keep all files inside default theme
+!app/Views/themes/default/**
+
+# ------------------------
+# Published Theme Assets
+# ------------------------
+
+# Ignore all published themes
+public/themes/*
+
+# Keep bundled default theme assets
+!public/themes/default/
+
+# Keep all files inside default theme
+!public/themes/default/**
+
 #-------------------------
 # Environment Files
 #-------------------------
