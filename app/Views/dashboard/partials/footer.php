@@ -13,6 +13,6 @@
 
 </footer>
 
-<script src="<?= base_url('assets/js/dashboard.js') ?>"></script>
+<script src="<?= base_url('dashboard/js/dashboard.js') ?>"></script>
 
 <?= $this->renderSection('scripts') ?>
