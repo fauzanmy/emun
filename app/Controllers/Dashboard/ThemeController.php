@@ -4,6 +4,7 @@ namespace App\Controllers\Dashboard;
 
 use App\Controllers\BaseController;
 use App\Libraries\ThemeManager;
+use App\Libraries\ThemeInstaller;
 
 /**
  * Theme management controller.
@@ -42,6 +43,27 @@ class ThemeController extends BaseController
 		}
 
 		return redirect()->route('themes.index')->with('success', 'Theme activated successfully.');
+	}
+
+	/**
+	 * Install theme package.
+	 */
+	public function install()
+	{
+		$file = $this->request->getFile(
+			'theme_zip'
+		);
+
+		$installer = new ThemeInstaller();
+
+		if (! $installer->install($file)) {
+
+			return redirect()->back()->with('error','Failed to install theme.');
+		}
+
+		return redirect()->route(
+			'themes.index')->with('success','Theme installed successfully.'
+		);
 	}
 
 }

@@ -1,7 +1,7 @@
 {
-    "name": "Default Theme",
-    "slug": "default",
-    "version": "1.0.0",
-    "author": "Emun Project",
-    "description": "Default theme for Emun."
+	"name": "Default Theme",
+	"slug": "default",
+	"version": "1.0.0",
+	"author": "Emun Project",
+	"description": "Default theme for Emun."
 }

@@ -91,4 +91,29 @@
 		</tbody>
 	</table>
 </section>
+
+<section>
+	<h2>Install Theme</h2>
+
+<form class="search-form"
+	method="post"
+	enctype="multipart/form-data"
+	action="<?= route_to('themes.install') ?>"
+>
+
+	<?= csrf_field() ?>
+
+	<input
+		type="file"
+		name="theme_zip"
+		accept=".zip"
+		required
+	>
+
+	<button type="submit">
+		Upload Theme
+	</button>
+
+</form>
+</section>
 <?= $this->endSection() ?>

@@ -184,14 +184,23 @@ $routes->group('dash', ['filter' => 'group:admin'], static function ($routes) {
 		'as' => 'dashboard.items.force-delete',
 	]);
 
-	// Theme manager
+	/**
+	 * Theme manager
+	 */
+	// Themes
 	$routes->get('themes', 'Dashboard\ThemeController::index', [
 		'as' => 'themes.index',
 	]);
 
+	// Themes activated
 	$routes->post('themes/activate/(:segment)', 'Dashboard\ThemeController::activate/$1', [
 		'as' => 'themes.activate',
 	]);
+
+	// Themes Install
+	$routes->post('themes/install','Dashboard\ThemeController::install', [
+        'as' => 'themes.install',
+    ]);
 
 	/**
 	 * Files Routes
