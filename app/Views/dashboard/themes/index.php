@@ -21,6 +21,7 @@
 				<th>Name</th>
 				<th>Version</th>
 				<th>Author</th>
+				<th>License</th>
 				<th>Status</th>
 				<th>Action</th>
 			</tr>
@@ -39,7 +40,26 @@
 										$theme['slug']
 									) ?>"
 							alt="<?= esc($theme['name']) ?>" width="200">
-						<?= esc($theme['name']) ?>
+
+						<div>
+
+							<strong>
+								<?= esc($theme['name']) ?>
+							</strong>
+
+							<?php if (! empty($theme['description'])) : ?>
+
+								<br>
+
+								<small>
+									<?= esc(
+										$theme['description']
+									) ?>
+								</small>
+
+							<?php endif; ?>
+
+						</div>
 					</td>
 
 					<td>
@@ -48,6 +68,35 @@
 
 					<td>
 						<?= esc($theme['author'] ?? '-') ?>
+
+						<?php if (
+							! empty($theme['homepage'])
+						) : ?>
+
+							<br>
+
+							<small>
+
+								<a
+									href="<?= esc(
+												$theme['homepage']
+											) ?>"
+									target="_blank">
+									Homepage
+								</a>
+
+							</small>
+
+						<?php endif; ?>
+					</td>
+					
+					<td>
+
+						<?= esc(
+							$theme['license']
+								?? '-'
+						) ?>
+
 					</td>
 
 					<td>

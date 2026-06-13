@@ -119,7 +119,23 @@ class ThemeManager
 			return null;
 		}
 
+		/**
+		 * --------------------------------------------------------------------------
+		 * Normalize Theme Metadata
+		 * --------------------------------------------------------------------------
+		 *
+		 * Ensures optional metadata keys always exist.
+		 */
+
 		$data['slug'] = $slug;
+
+		$data['author'] = $data['author'] ?? null;
+
+		$data['description'] = $data['description'] ?? null;
+
+		$data['homepage'] = $data['homepage'] ?? null;
+
+		$data['license'] = $data['license'] ?? null;
 
 		$data['screenshot'] = $this->getScreenshot(
 			$slug
