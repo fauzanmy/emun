@@ -14,179 +14,170 @@
 <?= $this->section('content') ?>
 
 <section>
+
 	<h1>Themes</h1>
-	<table>
-		<thead>
-			<tr>
-				<th>Name</th>
-				<th>Version</th>
-				<th>Author</th>
-				<th>License</th>
-				<th>Status</th>
-				<th>Action</th>
-			</tr>
-		</thead>
 
-		<tbody>
+	<?php foreach ($themes as $theme) : ?>
 
-			<?php foreach ($themes as $theme) : ?>
-
-				<tr>
-
-					<td>
-						<img
-							src="<?= route_to(
-										'themes.screenshot',
-										$theme['slug']
-									) ?>"
-							alt="<?= esc($theme['name']) ?>" width="200">
-
-						<div>
-
-							<strong>
-								<?= esc($theme['name']) ?>
-							</strong>
-
-							<?php if (! empty($theme['description'])) : ?>
-
-								<br>
-
-								<small>
-									<?= esc(
-										$theme['description']
-									) ?>
-								</small>
-
-							<?php endif; ?>
-
-						</div>
-					</td>
-
-					<td>
-						<?= esc($theme['version']) ?>
-					</td>
-
-					<td>
-						<?= esc($theme['author'] ?? '-') ?>
-
-						<?php if (
-							! empty($theme['homepage'])
-						) : ?>
-
-							<br>
-
-							<small>
-
-								<a
-									href="<?= esc(
-												$theme['homepage']
-											) ?>"
-									target="_blank">
-									Homepage
-								</a>
-
-							</small>
-
-						<?php endif; ?>
-					</td>
-					
-					<td>
-
-						<?= esc(
-							$theme['license']
-								?? '-'
-						) ?>
-
-					</td>
-
-					<td>
-
-						<?php if ($activeTheme === $theme['slug']) : ?>
-
-							Active
-
-						<?php else : ?>
-
-							Inactive
-
-						<?php endif; ?>
-
-					</td>
-
-					<td>
-
-						<?php if ($activeTheme === $theme['slug']) : ?>
-
-							<button
-								type="button"
-								disabled>
-								Activated
-							</button>
-
-						<?php elseif ($theme['slug'] === 'default') : ?>
-
-							<button
-								type="button"
-								disabled>
-								Protected
-							</button>
-
-						<?php else : ?>
-
-							<div
-								style="
-				display:flex;
-				gap:.5rem;
-				align-items:center;
+		<article
+			style="
+				margin-bottom:3rem;
+				max-width:320px;
 			">
 
-								<form
-									method="post"
-									action="<?= route_to(
-												'themes.activate',
-												$theme['slug']
-											) ?>">
+			<?php if (! empty($theme['screenshot'])) : ?>
 
-									<?= csrf_field() ?>
+				<img
+					src="<?= route_to(
+								'themes.screenshot',
+								$theme['slug']
+							) ?>"
+					alt="<?= esc(
+								$theme['name']
+							) ?>"
+					style="
+						width:100%;
+						height:auto;
+						display:block;
+					">
 
-									<button type="submit">
-										Activate
-									</button>
+			<?php endif; ?>
 
-								</form>
+			<h3>
+				<?= esc(
+					$theme['name']
+				) ?>
+			</h3>
 
-								<form
-									method="post"
-									action="<?= route_to(
-												'themes.delete',
-												$theme['slug']
-											) ?>"
-									onsubmit="
+			<?php if (! empty($theme['description'])) : ?>
+
+				<p>
+					<?= esc(
+						$theme['description']
+					) ?>
+				</p>
+
+			<?php endif; ?>
+
+			<p>
+				<strong>Version:</strong>
+				<?= esc(
+					$theme['version']
+				) ?>
+			</p>
+
+			<p>
+				<strong>Author:</strong>
+				<?= esc(
+					$theme['author']
+						?? '-'
+				) ?>
+			</p>
+
+			<p>
+				<strong>License:</strong>
+				<?= esc(
+					$theme['license']
+						?? '-'
+				) ?>
+			</p>
+
+			<?php if (! empty($theme['homepage'])) : ?>
+
+				<p>
+
+					<a
+						href="<?= esc(
+									$theme['homepage']
+								) ?>"
+						target="_blank">
+						Homepage
+					</a>
+
+				</p>
+
+			<?php endif; ?>
+
+			<p>
+
+				<strong>Status:</strong>
+
+				<?= $activeTheme === $theme['slug']
+					? 'Active'
+					: 'Inactive' ?>
+
+			</p>
+
+			<div
+				style="
+		display:flex;
+		gap:.5rem;
+		flex-wrap:wrap;
+	">
+
+				<?php if (
+					$activeTheme === $theme['slug']
+				) : ?>
+
+					<button
+						type="button"
+						disabled>
+						Activated
+					</button>
+
+				<?php else : ?>
+
+					<form
+						method="post"
+						action="<?= route_to(
+									'themes.activate',
+									$theme['slug']
+								) ?>">
+
+						<?= csrf_field() ?>
+
+						<button
+							type="submit">
+							Activate
+						</button>
+
+					</form>
+
+					<?php if (
+						$theme['slug'] !== 'default'
+					) : ?>
+
+						<form
+							method="post"
+							action="<?= route_to(
+										'themes.delete',
+										$theme['slug']
+									) ?>"
+							onsubmit="
 					return confirm(
 						'Delete this theme?'
 					);
 				">
 
-									<?= csrf_field() ?>
+							<?= csrf_field() ?>
 
-									<button type="submit">
-										Delete
-									</button>
+							<button
+								type="submit">
+								Delete
+							</button>
 
-								</form>
+						</form>
 
-							</div>
+					<?php endif; ?>
 
-						<?php endif; ?>
+				<?php endif; ?>
 
-					</td>
+			</div>
 
-				</tr>
+		</article>
 
-			<?php endforeach; ?>
+	<?php endforeach; ?>
 
-		</tbody>
-	</table>
 </section>
 
 <section>
