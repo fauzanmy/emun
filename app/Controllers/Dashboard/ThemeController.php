@@ -102,4 +102,35 @@ class ThemeController extends BaseController
 				'Theme deleted successfully.'
 			);
 	}
+
+	/**
+	 * --------------------------------------------------------------------------
+	 * Theme Screenshot Preview
+	 * --------------------------------------------------------------------------
+	 *
+	 * Serves theme screenshot files for dashboard preview.
+	 *
+	 * @param string $slug Theme slug.
+	 *
+	 * @return \CodeIgniter\HTTP\ResponseInterface
+	 */
+	public function screenshot(
+		string $slug
+	) {
+		$themeManager = new \App\Libraries\ThemeManager();
+
+		$file = $themeManager->getScreenshotPath(
+			$slug
+		);
+
+		if ($file === null) {
+			throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+		}
+
+		return response()->download(
+			$file,
+			null,
+			true
+		);
+	}
 }

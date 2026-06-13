@@ -121,6 +121,10 @@ class ThemeManager
 
 		$data['slug'] = $slug;
 
+		$data['screenshot'] = $this->getScreenshot(
+			$slug
+		);
+
 		return $data;
 	}
 
@@ -181,11 +185,10 @@ class ThemeManager
 			\RecursiveIteratorIterator::SELF_FIRST
 		);
 
-		/** @var \RecursiveIteratorIterator<\RecursiveDirectoryIterator> $iterator */
+
 		foreach ($iterator as $item) {
-			$destination = $target
-				. DIRECTORY_SEPARATOR
-				. $iterator->getSubPathname();
+			$subPathname = substr($item->getPathname(), strlen($source) + 1);
+			$destination = $target . DIRECTORY_SEPARATOR . $subPathname;
 
 			if ($item->isDir()) {
 				if (! is_dir($destination)) {
@@ -373,6 +376,92 @@ class ThemeManager
 		}
 
 		return true;
+	}
+
+	/**
+	 * --------------------------------------------------------------------------
+	 * Get Theme Screenshot
+	 * --------------------------------------------------------------------------
+	 *
+	 * Returns the screenshot filename if available.
+	 *
+	 * Supported formats:
+	 *
+	 * - screenshot.png
+	 * - screenshot.jpg
+	 * - screenshot.jpeg
+	 * - screenshot.webp
+	 *
+	 * @param string $slug Theme slug.
+	 *
+	 * @return string|null
+	 */
+	public function getScreenshot(
+		string $slug
+	): ?string {
+		$files = [
+			'screenshot.png',
+			'screenshot.jpg',
+			'screenshot.jpeg',
+			'screenshot.webp',
+		];
+
+		foreach ($files as $file) {
+
+			$path = $this->themePath
+				. $slug
+				. DIRECTORY_SEPARATOR
+				. $file;
+
+			if (is_file($path)) {
+				return $file;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * --------------------------------------------------------------------------
+	 * Get Theme Screenshot Path
+	 * --------------------------------------------------------------------------
+	 *
+	 * Returns the absolute screenshot path if available.
+	 *
+	 * Supported formats:
+	 *
+	 * - screenshot.png
+	 * - screenshot.jpg
+	 * - screenshot.jpeg
+	 * - screenshot.webp
+	 *
+	 * @param string $slug Theme slug.
+	 *
+	 * @return string|null
+	 */
+	public function getScreenshotPath(
+			string $slug
+		): ?string {
+		$files = [
+			'screenshot.png',
+			'screenshot.jpg',
+			'screenshot.jpeg',
+			'screenshot.webp',
+		];
+
+		foreach ($files as $file) {
+
+			$path = $this->themePath
+				. $slug
+				. DIRECTORY_SEPARATOR
+				. $file;
+
+			if (is_file($path)) {
+				return $path;
+			}
+		}
+
+		return null;
 	}
 
 }

@@ -218,6 +218,21 @@ $routes->group('dash', ['filter' => 'group:admin'], static function ($routes) {
 	);
 
 	/**
+	 * --------------------------------------------------------------------------
+	 * Theme Screenshot Preview
+	 * --------------------------------------------------------------------------
+	 *
+	 * Screenshot preview
+	 */
+	$routes->get(
+		'themes/screenshot/(:segment)',
+		'Dashboard\ThemeController::screenshot/$1',
+		[
+			'as' => 'themes.screenshot',
+		]
+	);
+
+	/**
 	 * Files Routes
 	 */
 

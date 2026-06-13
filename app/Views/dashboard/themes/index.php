@@ -33,6 +33,12 @@
 				<tr>
 
 					<td>
+						<img
+							src="<?= route_to(
+										'themes.screenshot',
+										$theme['slug']
+									) ?>"
+							alt="<?= esc($theme['name']) ?>" width="200">
 						<?= esc($theme['name']) ?>
 					</td>
 
