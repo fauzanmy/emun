@@ -1,6 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Libraries;
+
+use JsonException;
+use Throwable;
 
 /**
  * Manage frontend themes.
@@ -109,7 +114,16 @@ class ThemeManager
 			return null;
 		}
 
-		$data = json_decode($json, true);
+		try {
+			$data = json_decode(
+				$json,
+				true,
+				512,
+				JSON_THROW_ON_ERROR
+			);
+		} catch (\JsonException) {
+			return null;
+		}
 
 		if (! is_array($data)) {
 			return null;
@@ -119,13 +133,7 @@ class ThemeManager
 			return null;
 		}
 
-		/**
-		 * --------------------------------------------------------------------------
-		 * Normalize Theme Metadata
-		 * --------------------------------------------------------------------------
-		 *
-		 * Ensures optional metadata keys always exist.
-		 */
+		// Normalize Theme Metadata
 
 		$data['slug'] = $slug;
 
@@ -173,14 +181,26 @@ class ThemeManager
 			return false;
 		}
 
-		$this->copyDirectory($source, $temp);
+		try {
+			$this->copyDirectory($source, $temp);
 
-		// Swap: remove old, rename temp to target.
-		if (is_dir($target)) {
-			$this->deleteDirectory($target);
+			// Swap: remove old, rename temp to target.
+			if (is_dir($target)) {
+				$this->deleteDirectory($target);
+			}
+
+			if (! rename($temp, $target)) {
+				$this->deleteDirectory($temp);
+
+				return false;
+			}
+		} catch (Throwable) {
+			if (is_dir($temp)) {
+				$this->deleteDirectory($temp);
+			}
+
+			return false;
 		}
-
-		rename($temp, $target);
 
 		return true;
 	}
@@ -192,7 +212,7 @@ class ThemeManager
 		string $source,
 		string $target
 	): void {
-	
+
 		$iterator = new \RecursiveIteratorIterator(
 			new \RecursiveDirectoryIterator(
 				$source,
@@ -288,7 +308,11 @@ class ThemeManager
 		);
 
 		// 6. Persist active theme to settings.
-		setting()->set('Emun.theme', $slug);
+		try {
+			setting()->set('Emun.theme', $slug);
+		} catch (Throwable) {
+			return false;
+		}
 
 		return true;
 	}
@@ -297,9 +321,8 @@ class ThemeManager
 	/**
 	 * Remove published assets from inactive themes.
 	 */
-	protected function cleanupPublishedThemes(
-		string $activeSlug
-	): void {
+	protected function cleanupPublishedThemes(string $activeSlug): void
+	{
 		$themesPath = FCPATH . 'themes';
 
 		if (! is_dir($themesPath)) {
@@ -354,9 +377,8 @@ class ThemeManager
 	 *
 	 * @return bool True on success, false on failure.
 	 */
-	public function delete(
-		string $slug
-	): bool {
+	public function delete(string $slug): bool
+	{
 		if (! $this->isValidSlug($slug)) {
 			return false;
 		}
@@ -412,9 +434,8 @@ class ThemeManager
 	 *
 	 * @return string|null
 	 */
-	public function getScreenshot(
-		string $slug
-	): ?string {
+	public function getScreenshot(string $slug): ?string
+	{
 		$files = [
 			'screenshot.png',
 			'screenshot.jpg',
@@ -455,9 +476,8 @@ class ThemeManager
 	 *
 	 * @return string|null
 	 */
-	public function getScreenshotPath(
-			string $slug
-		): ?string {
+	public function getScreenshotPath(string $slug): ?string
+	{
 		$files = [
 			'screenshot.png',
 			'screenshot.jpg',
@@ -479,5 +499,4 @@ class ThemeManager
 
 		return null;
 	}
-
 }
