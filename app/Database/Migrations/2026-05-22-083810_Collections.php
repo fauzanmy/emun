@@ -88,11 +88,7 @@ class Collections extends Migration
 		$this->forge->addKey('created_by');
 		$this->forge->addKey('visibility');
 
-		$attributes = [
-			'ENGINE' => 'InnoDB',
-		];
-
-		$this->forge->createTable('collections', false, $attributes);
+		$this->forge->createTable('collections', false);
 
 		// CHECK constraint
 		$this->db->query("

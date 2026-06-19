@@ -52,11 +52,7 @@ class ItemTags extends Migration
 			'fk_item_tags_tag'
 		);
 
-		$attributes = [
-			'ENGINE' => 'InnoDB',
-		];
-
-		$this->forge->createTable('item_tags', false, $attributes);
+		$this->forge->createTable('item_tags', false);
 	}
 
 	public function down()

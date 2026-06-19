@@ -78,13 +78,8 @@ class ActivityLogs extends Migration
 		$this->forge->addKey('entity_id');
 		$this->forge->addKey('created_at');
 
-		$attributes = [
-			'ENGINE' => 'InnoDB',
-		];
+		$this->forge->createTable('activity_logs', false);
 
-		$this->forge->createTable('activity_logs', false, $attributes);
-
-		// FK to users (Shield) move to AddUserForeignKeys migration
 	}
 
 	public function down()

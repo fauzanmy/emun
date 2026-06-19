@@ -70,11 +70,7 @@ class ItemPermissions extends Migration
 			'fk_item_permissions_item'
 		);
 
-		$attributes = [
-			'ENGINE' => 'InnoDB',
-		];
-
-		$this->forge->createTable('item_permissions', false, $attributes);
+		$this->forge->createTable('item_permissions', false);
 	}
 
 	public function down()

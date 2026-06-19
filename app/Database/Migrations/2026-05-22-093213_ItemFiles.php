@@ -108,11 +108,7 @@ class ItemFiles extends Migration
 			'fk_item_files_item'
 		);
 
-		$attributes = [
-			'ENGINE' => 'InnoDB',
-		];
-
-		$this->forge->createTable('item_files', false, $attributes);
+		$this->forge->createTable('item_files', false);
 
 		// CHECK constraint for file kind
 		$this->db->query("

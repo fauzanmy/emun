@@ -129,11 +129,7 @@ class Items extends Migration
 			'fk_items_collection'
 		);
 
-		$attributes = [
-			'ENGINE' => 'InnoDB',
-		];
-
-		$this->forge->createTable('items', false, $attributes);
+		$this->forge->createTable('items', false);
 
 		// CHECK constraint for item status
 		$this->db->query("

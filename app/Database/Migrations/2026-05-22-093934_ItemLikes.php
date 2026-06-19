@@ -50,11 +50,7 @@ class ItemLikes extends Migration
 			'fk_item_likes_item'
 		);
 
-		$attributes = [
-			'ENGINE' => 'InnoDB',
-		];
-
-		$this->forge->createTable('item_likes', false, $attributes);
+		$this->forge->createTable('item_likes', false);
 
 		// FK to users (Shield) moved to AddUserForeignKeys migration
 	}

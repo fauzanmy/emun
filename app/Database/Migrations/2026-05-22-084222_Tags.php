@@ -44,11 +44,8 @@ class Tags extends Migration
 		$this->forge->addUniqueKey('name');
 		$this->forge->addUniqueKey('slug');
 
-		$attributes = [
-			'ENGINE' => 'InnoDB',
-		];
 
-		$this->forge->createTable('tags', false, $attributes);
+		$this->forge->createTable('tags', false);
 	}
 
 	public function down()

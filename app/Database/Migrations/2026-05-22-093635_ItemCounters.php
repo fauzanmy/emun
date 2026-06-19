@@ -63,11 +63,7 @@ class ItemCounters extends Migration
 			'fk_item_counters_item'
 		);
 
-		$attributes = [
-			'ENGINE' => 'InnoDB',
-		];
-
-		$this->forge->createTable('item_counters', false, $attributes);
+		$this->forge->createTable('item_counters', false);
 	}
 
 	public function down()

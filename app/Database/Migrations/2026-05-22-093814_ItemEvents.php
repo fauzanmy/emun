@@ -92,11 +92,7 @@ class ItemEvents extends Migration
 			'fk_item_events_item'
 		);
 
-		$attributes = [
-			'ENGINE' => 'InnoDB',
-		];
-
-		$this->forge->createTable('item_events', false, $attributes);
+		$this->forge->createTable('item_events', false);
 
 		// CHECK constraint for event type
 		$this->db->query("
