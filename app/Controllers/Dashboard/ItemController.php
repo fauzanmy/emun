@@ -219,27 +219,27 @@ class ItemController extends BaseController
 	{
 		$config = config(ItemTypes::class);
 
-		$selectedType = $this->resolveItemType(
-			$this->request->getGet('type')
+		$selectedSchema = $this->resolveItemType(
+			$this->request->getGet('schema')
 		);
 
 		return view('dashboard/items/create', [
 			'collections'      => $this->collectionModel->findAll(),
 			'itemTypes'   	   => $this->availableItemTypes,
 			'metadataFields'   => $config->schemas,
-			'selectedType' 	   => $selectedType,
+			'selectedSchema' => $selectedSchema,
 		]);
 	}
 
 	// Store
 	public function store(): RedirectResponse
 	{
-		$selectedType = $this->resolveItemType(
-			$this->request->getPost('item_type')
+		$selectedSchema = $this->resolveItemType(
+			$this->request->getPost('metadata_schema')
 		);
 
 		$metadata = $this->collectMetadata(
-			$selectedType
+			$selectedSchema
 		);
 
 		$title = trim((string) $this->request->getPost('title'));
@@ -250,10 +250,11 @@ class ItemController extends BaseController
 			'uploaded_by'      => auth()->id(),
 			'title'            => $title,
 			'slug'             => url_title($title, '-', true),
-			'item_type'        => $selectedType,
+			'item_type'        => $this->request->getPost('item_type'),
 			'item_date'        => $this->request->getPost('item_date'),
 			'status'           => $this->request->getPost('status'),
 			'creator'          => $this->request->getPost('creator'),
+			'metadata_schema'  => $selectedSchema,
 			'metadata'         => json_encode($metadata, JSON_UNESCAPED_UNICODE),
 		];
 
@@ -282,9 +283,9 @@ class ItemController extends BaseController
 
 		$selectedType = $this->request->getGet('type');
 
-		$selectedType = $this->resolveItemType(
-			$selectedType,
-			$item['item_type'] ?? 'general'
+		$selectedSchema = $this->resolveItemType(
+			$this->request->getGet('schema'),
+			$item['metadata_schema'] ?? ($item['item_type'] ?? 'general')
 		);
 
 		return view('dashboard/items/edit', [
@@ -292,7 +293,7 @@ class ItemController extends BaseController
 			'collections'		=> $this->collectionModel->findAll(),
 			'itemTypes'			=> $this->availableItemTypes,
 			'metadataFields'	=> $config->schemas,
-			'selectedType'		=> $selectedType,
+			'selectedSchema' 	=> $selectedSchema,
 		]);
 	}
 
@@ -341,13 +342,12 @@ class ItemController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$selectedType = $this->resolveItemType(
-			$this->request->getPost('item_type'),
-			$item['item_type'] ?? 'general'
+		$selectedSchema = $this->resolveItemType(
+			$this->request->getPost('metadata_schema')
 		);
 
 		$metadata = $this->collectMetadata(
-			$selectedType
+			$selectedSchema
 		);
 
 		$title = trim((string) $this->request->getPost('title'));
@@ -356,10 +356,11 @@ class ItemController extends BaseController
 			'collection_id' => $this->request->getPost('collection_id'),
 			'title'         => $title,
 			'slug'          => url_title($title, '-', true),
-			'item_type'     => $selectedType,
+			'item_type'     => $this->request->getPost('item_type'),
 			'item_date'     => $this->request->getPost('item_date'),
 			'status'        => $this->request->getPost('status'),
 			'creator'       => $this->request->getPost('creator'),
+			'metadata_schema' => $selectedSchema,
 			'metadata'      => json_encode($metadata, JSON_UNESCAPED_UNICODE),
 		];
 

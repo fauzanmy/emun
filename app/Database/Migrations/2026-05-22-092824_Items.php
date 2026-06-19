@@ -74,6 +74,12 @@ class Items extends Migration
 				'null'       => true,
 			],
 
+			'metadata_schema' => [
+				'type'       => 'VARCHAR',
+				'constraint' => 100,
+				'null'       => true,
+			],			
+
 			'metadata' => [
 				'type' => 'JSON',
 				'null' => true,
@@ -111,6 +117,7 @@ class Items extends Migration
 		$this->forge->addKey('item_type');
 		$this->forge->addKey('item_date');
 		$this->forge->addKey('creator');
+		$this->forge->addKey('metadata_schema');
 
 		// Foreign key to collections
 		$this->forge->addForeignKey(

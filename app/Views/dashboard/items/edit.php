@@ -7,7 +7,7 @@
  * @var array<int, array<string, mixed>> $collections
  * @var array<string, string> $itemTypes
  * @var array<string, array<int, string>> $metadataFields
- * @var string $selectedType
+ * @var string $selectedSchema
  */
 $metadata = [];
 
@@ -15,13 +15,15 @@ if (! empty($item['metadata'])) {
 	$metadata = json_decode($item['metadata'], true) ?? [];
 }
 
-$selectedType = old(
-    'item_type',
-    $selectedType ?? ($item['item_type'] ?? 'general')
+$selectedSchema = old(
+	'metadata_schema',
+	$item['metadata_schema']
+		?? $item['item_type']
+		?? 'general'
 );
 
-if (! array_key_exists($selectedType, $itemTypes)) {
-	$selectedType = 'general';
+if (! array_key_exists($selectedSchema, $itemTypes)) {
+	$selectedSchema = 'general';
 }
 ?>
 
@@ -40,8 +42,7 @@ if (! array_key_exists($selectedType, $itemTypes)) {
 
 	<form
 		action="<?= route_to('dashboard.items.update', $item['id']) ?>"
-		method="post"
-	>
+		method="post">
 		<?= csrf_field() ?>
 
 		<p>
@@ -57,8 +58,7 @@ if (! array_key_exists($selectedType, $itemTypes)) {
 						value="<?= esc($collection['id']) ?>"
 						<?= (int) old('collection_id', $item['collection_id']) === (int) $collection['id']
 							? 'selected'
-							: '' ?>
-					>
+							: '' ?>>
 						<?= esc($collection['name']) ?>
 					</option>
 				<?php endforeach ?>
@@ -72,8 +72,7 @@ if (! array_key_exists($selectedType, $itemTypes)) {
 				type="text"
 				name="title"
 				value="<?= old('title', $item['title']) ?>"
-				required
-			>
+				required>
 		</p>
 
 		<p>
@@ -82,8 +81,7 @@ if (! array_key_exists($selectedType, $itemTypes)) {
 			<input
 				type="text"
 				name="creator"
-				value="<?= old('creator', $item['creator']) ?>"
-			>
+				value="<?= old('creator', $item['creator']) ?>">
 		</p>
 
 		<p>
@@ -91,15 +89,31 @@ if (! array_key_exists($selectedType, $itemTypes)) {
 
 			<select
 				name="item_type"
-				data-item-type
-			>
+				data-item-type>
 				<?php foreach ($itemTypes as $value => $label) : ?>
 					<option
 						value="<?= esc($value) ?>"
-						<?= $selectedType === $value
+						<?= $selectedSchema === $value
 							? 'selected'
-							: '' ?>
-					>
+							: '' ?>>
+						<?= esc($label) ?>
+					</option>
+				<?php endforeach ?>
+			</select>
+		</p>
+
+		<p>
+			<label>Metadata Schema</label><br>
+
+			<select
+				name="metadata_schema"
+				data-item-schema>
+				<?php foreach ($itemTypes as $value => $label) : ?>
+					<option
+						value="<?= esc($value) ?>"
+						<?= $selectedSchema === $value
+							? 'selected'
+							: '' ?>>
 						<?= esc($label) ?>
 					</option>
 				<?php endforeach ?>
@@ -111,8 +125,7 @@ if (! array_key_exists($selectedType, $itemTypes)) {
 		<?php foreach ($metadataFields as $itemType => $fields) : ?>
 			<div
 				data-metadata-group="<?= esc($itemType) ?>"
-				<?= $selectedType === $itemType ? '' : 'hidden' ?>
-			>
+				<?= $selectedSchema === $itemType ? '' : 'hidden' ?>>
 				<?php foreach ($fields as $field) : ?>
 					<p>
 						<label>
@@ -124,8 +137,7 @@ if (! array_key_exists($selectedType, $itemTypes)) {
 							type="text"
 							name="metadata[<?= esc($field) ?>]"
 							value="<?= esc(old('metadata.' . $field, $metadata[$field] ?? '')) ?>"
-							<?= $selectedType === $itemType ? '' : 'disabled' ?>
-						>
+							<?= $selectedSchema === $itemType ? '' : 'disabled' ?>>
 					</p>
 				<?php endforeach ?>
 			</div>
@@ -137,8 +149,7 @@ if (! array_key_exists($selectedType, $itemTypes)) {
 			<input
 				type="date"
 				name="item_date"
-				value="<?= old('item_date', $item['item_date']) ?>"
-			>
+				value="<?= old('item_date', $item['item_date']) ?>">
 		</p>
 
 		<p>
@@ -150,8 +161,7 @@ if (! array_key_exists($selectedType, $itemTypes)) {
 						value="<?= esc($status) ?>"
 						<?= old('status', $item['status']) === $status
 							? 'selected'
-							: '' ?>
-					>
+							: '' ?>>
 						<?= esc(ucfirst($status)) ?>
 					</option>
 				<?php endforeach ?>
@@ -165,42 +175,42 @@ if (! array_key_exists($selectedType, $itemTypes)) {
 </section>
 
 <script>
-(function () {
-	const typeSelect = document.querySelector('[data-item-type]');
-	const groups = document.querySelectorAll('[data-metadata-group]');
+	(function() {
+		const typeSelect = document.querySelector('[data-item-schema]');
+		const groups = document.querySelectorAll('[data-metadata-group]');
 
-	if (!typeSelect || groups.length === 0) {
-		return;
-	}
+		if (!typeSelect || groups.length === 0) {
+			return;
+		}
 
-	function syncMetadataFields() {
-		const activeValues = {};
+		function syncMetadataFields() {
+			const activeValues = {};
 
-		groups.forEach(function (group) {
-			group.querySelectorAll('input:not(:disabled), select:not(:disabled), textarea:not(:disabled)')
-				.forEach(function (input) {
-					activeValues[input.name] = input.value;
-				});
-		});
-
-		groups.forEach(function (group) {
-			const isActive = group.dataset.metadataGroup === typeSelect.value;
-
-			group.hidden = !isActive;
-
-			group.querySelectorAll('input, select, textarea').forEach(function (input) {
-				input.disabled = !isActive;
-
-				if (isActive && Object.prototype.hasOwnProperty.call(activeValues, input.name)) {
-					input.value = activeValues[input.name];
-				}
+			groups.forEach(function(group) {
+				group.querySelectorAll('input:not(:disabled), select:not(:disabled), textarea:not(:disabled)')
+					.forEach(function(input) {
+						activeValues[input.name] = input.value;
+					});
 			});
-		});
-	}
 
-	typeSelect.addEventListener('change', syncMetadataFields);
-	syncMetadataFields();
-}());
+			groups.forEach(function(group) {
+				const isActive = group.dataset.metadataGroup === typeSelect.value;
+
+				group.hidden = !isActive;
+
+				group.querySelectorAll('input, select, textarea').forEach(function(input) {
+					input.disabled = !isActive;
+
+					if (isActive && Object.prototype.hasOwnProperty.call(activeValues, input.name)) {
+						input.value = activeValues[input.name];
+					}
+				});
+			});
+		}
+
+		typeSelect.addEventListener('change', syncMetadataFields);
+		syncMetadataFields();
+	}());
 </script>
 
 <?= $this->endSection() ?>

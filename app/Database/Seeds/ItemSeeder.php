@@ -137,7 +137,8 @@ class ItemSeeder extends Seeder
 					'uploaded_by'      => $uploaderId,
 					'title'            => $title,
 					'slug'             => $itemSlug, // Kolom slug sekarang terisi aman dan unik!
-					'item_type'        => $config['type'],
+					'item_type'		   => 'document',
+					'metadata_schema'  => $config['type'],
 					'item_date'        => $faker->date(),
 					'status'           => $faker->randomElement(['published', 'published', 'draft']),
 					'creator'          => $faker->name,

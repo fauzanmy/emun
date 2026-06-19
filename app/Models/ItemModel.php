@@ -27,6 +27,7 @@ class ItemModel extends Model
 		'item_date',
 		'status',
 		'creator',
+		'metadata_schema',
 		'metadata',
 		'metadata_version',
 	];
@@ -36,11 +37,12 @@ class ItemModel extends Model
 	| Validation
 	|--------------------------------------------------------------------------
 	*/
-	protected $validationRules      = [
-		'title'         => 'required|max_length[500]',
-		'collection_id' => 'required|is_natural_no_zero',
-		'item_type' 	=> 'required|max_length[50]',
-		'status'        => 'required|in_list[draft,published,archived]',		
+	protected $validationRules = [
+		'title'           => 'required|max_length[500]',
+		'collection_id'   => 'required|is_natural_no_zero',
+		'item_type'       => 'required|max_length[50]',
+		'metadata_schema' => 'permit_empty|max_length[100]',
+		'status'          => 'required|in_list[draft,published,archived]',
 	];
 
 
