@@ -156,6 +156,33 @@ If successful, Emun will create the repository schema automatically.
 
 ---
 
+# Seed Database (Optional)
+
+Emun includes a modular seeding routine to populate your database with demo content for testing.
+
+Run the master seeder command:
+
+```bash
+php spark db:seed DatabaseSeeder
+```
+Seeding Structure
+
+The process runs in two phases to maintain foreign key constraints:
+
+1. Core Platform Data
+
+- UserSeeder: Creates default admin, editor, and 124 synthetic user accounts.
+- CollectionSeeder: Establishes root categories (Thesis, Books, Documents, Media).
+- TagSeeder: Generates foundational taxonomy layers.
+
+2. Demo Content & Analytics
+
+- ItemSeeder: Deploys 650 records with unique, collision-free slug paths.
+- ItemFileSeeder: Generates 650 attached digital file records.
+- ItemCounterSeeder, ItemLikeSeeder, ItemEventSeeder: Populates thousands of mock analytical metrics and activity logs.
+
+---
+
 # Start Development Server
 
 Run the built-in CodeIgniter development server:
