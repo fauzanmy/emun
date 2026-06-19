@@ -48,6 +48,9 @@ class Filters extends BaseFilters
         'chainauth'     => ChainAuth::class,
         'group'         => GroupFilter::class,
         'permission'    => PermissionFilter::class,
+
+		// Install
+		'install'   => \App\Filters\InstallFilter::class,
     ];
 
     /**
@@ -86,7 +89,7 @@ class Filters extends BaseFilters
      */
     public array $globals = [
         'before' => [
-            // 'honeypot',
+			'install',
             // 'csrf',
             // 'invalidchars',
         ],
