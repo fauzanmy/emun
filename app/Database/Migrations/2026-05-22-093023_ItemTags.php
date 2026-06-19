@@ -10,7 +10,7 @@ namespace App\Database\Migrations;
 
 use CodeIgniter\Database\Migration;
 
-class ItemTags extends Migration
+class ItemTags extends BaseMigration
 {
 	public function up()
 	{
@@ -52,7 +52,7 @@ class ItemTags extends Migration
 			'fk_item_tags_tag'
 		);
 
-		$this->forge->createTable('item_tags', false);
+		$this->forge->createTable('item_tags', false, $this->mysqlEngineAttributes());
 	}
 
 	public function down()

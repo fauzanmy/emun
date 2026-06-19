@@ -11,7 +11,7 @@ namespace App\Database\Migrations;
 
 use CodeIgniter\Database\Migration;
 
-class ItemLikes extends Migration
+class ItemLikes extends BaseMigration
 {
 	public function up()
 	{
@@ -50,7 +50,7 @@ class ItemLikes extends Migration
 			'fk_item_likes_item'
 		);
 
-		$this->forge->createTable('item_likes', false);
+		$this->forge->createTable('item_likes', false, $this->mysqlEngineAttributes());
 
 		// FK to users (Shield) moved to AddUserForeignKeys migration
 	}

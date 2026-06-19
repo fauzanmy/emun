@@ -11,7 +11,7 @@ namespace App\Database\Migrations;
 
 use CodeIgniter\Database\Migration;
 
-class ItemCounters extends Migration
+class ItemCounters extends BaseMigration
 {
 	public function up()
 	{
@@ -63,7 +63,7 @@ class ItemCounters extends Migration
 			'fk_item_counters_item'
 		);
 
-		$this->forge->createTable('item_counters', false);
+		$this->forge->createTable('item_counters', false, $this->mysqlEngineAttributes());
 	}
 
 	public function down()

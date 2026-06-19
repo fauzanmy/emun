@@ -10,7 +10,7 @@ namespace App\Database\Migrations;
 
 use CodeIgniter\Database\Migration;
 
-class Tags extends Migration
+class Tags extends BaseMigration
 {
 	public function up()
 	{
@@ -45,7 +45,7 @@ class Tags extends Migration
 		$this->forge->addUniqueKey('slug');
 
 
-		$this->forge->createTable('tags', false);
+		$this->forge->createTable('tags', false, $this->mysqlEngineAttributes());
 	}
 
 	public function down()

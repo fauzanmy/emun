@@ -11,7 +11,7 @@ namespace App\Database\Migrations;
 
 use CodeIgniter\Database\Migration;
 
-class ItemPermissions extends Migration
+class ItemPermissions extends BaseMigration
 {
 	public function up()
 	{
@@ -70,7 +70,7 @@ class ItemPermissions extends Migration
 			'fk_item_permissions_item'
 		);
 
-		$this->forge->createTable('item_permissions', false);
+		$this->forge->createTable('item_permissions', false, $this->mysqlEngineAttributes());
 	}
 
 	public function down()

@@ -11,7 +11,7 @@ namespace App\Database\Migrations;
 
 use CodeIgniter\Database\Migration;
 
-class Collections extends Migration
+class Collections extends BaseMigration
 {
 	public function up()
 	{
@@ -88,7 +88,7 @@ class Collections extends Migration
 		$this->forge->addKey('created_by');
 		$this->forge->addKey('visibility');
 
-		$this->forge->createTable('collections', false);
+		$this->forge->createTable('collections', false, $this->mysqlEngineAttributes());
 
 		// CHECK constraint
 		$this->db->query("

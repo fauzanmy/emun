@@ -10,7 +10,7 @@ namespace App\Database\Migrations;
 
 use CodeIgniter\Database\Migration;
 
-class ItemFiles extends Migration
+class ItemFiles extends BaseMigration
 {
 	public function up()
 	{
@@ -108,7 +108,7 @@ class ItemFiles extends Migration
 			'fk_item_files_item'
 		);
 
-		$this->forge->createTable('item_files', false);
+		$this->forge->createTable('item_files', false, $this->mysqlEngineAttributes());
 
 		// CHECK constraint for file kind
 		$this->db->query("

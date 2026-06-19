@@ -11,7 +11,7 @@ namespace App\Database\Migrations;
 
 use CodeIgniter\Database\Migration;
 
-class ItemEvents extends Migration
+class ItemEvents extends BaseMigration
 {
 	public function up()
 	{
@@ -92,7 +92,7 @@ class ItemEvents extends Migration
 			'fk_item_events_item'
 		);
 
-		$this->forge->createTable('item_events', false);
+		$this->forge->createTable('item_events', false, $this->mysqlEngineAttributes());
 
 		// CHECK constraint for event type
 		$this->db->query("

@@ -11,7 +11,7 @@ namespace App\Database\Migrations;
 
 use CodeIgniter\Database\Migration;
 
-class ActivityLogs extends Migration
+class ActivityLogs extends BaseMigration
 {
 	public function up()
 	{
@@ -78,7 +78,7 @@ class ActivityLogs extends Migration
 		$this->forge->addKey('entity_id');
 		$this->forge->addKey('created_at');
 
-		$this->forge->createTable('activity_logs', false);
+		$this->forge->createTable('activity_logs', false, $this->mysqlEngineAttributes());
 
 	}
 

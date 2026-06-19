@@ -10,7 +10,7 @@ namespace App\Database\Migrations;
 
 use CodeIgniter\Database\Migration;
 
-class Items extends Migration
+class Items extends BaseMigration
 {
 	public function up()
 	{
@@ -129,7 +129,7 @@ class Items extends Migration
 			'fk_items_collection'
 		);
 
-		$this->forge->createTable('items', false);
+		$this->forge->createTable('items', false, $this->mysqlEngineAttributes());
 
 		// CHECK constraint for item status
 		$this->db->query("
