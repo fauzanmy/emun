@@ -1,5 +1,10 @@
 <?php
 
+/**
+ * @file app/Config/ItemTypes.php
+ * 
+ */
+
 namespace Config;
 
 use CodeIgniter\Config\BaseConfig;

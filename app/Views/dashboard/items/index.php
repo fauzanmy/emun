@@ -1,5 +1,8 @@
 <?php
+
 /**
+ * app/Views/dashboard/items/index.php
+ * 
  * @var array<int, array<string, mixed>> $collections
  * @var array<int, array<string, mixed>> $items
  * @var \CodeIgniter\Pager\Pager $pager

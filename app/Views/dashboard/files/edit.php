@@ -1,6 +1,8 @@
 <?php
 
 /**
+ * @file app/Views/dashboard/files/edit.php
+ * 
  * @var array<string,mixed> $file
  */
 

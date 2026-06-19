@@ -1,5 +1,8 @@
 <?php
+
 /**
+ * app/Views/dashboard/items/show.php
+ * 
  * @var array<string,mixed> $item
  * @var array<int,array<string,mixed>> $files
  * @var array<string,int|string>|null $counter

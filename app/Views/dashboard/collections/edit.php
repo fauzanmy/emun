@@ -1,5 +1,8 @@
 <?php
+
 /** 
+ * app/Views/dashboard/collections/edit.php
+ * 
  * @var array<string, mixed> $collection
  * @var array<int, array<string, mixed>> $collections
  * @var array<string, mixed> $collection

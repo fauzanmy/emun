@@ -1,4 +1,5 @@
 <?php
+
 /**
  * @file app/Views/dashboard/home/index.php
  */

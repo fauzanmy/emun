@@ -1,3 +1,10 @@
+<?php
+
+/**
+ * @file app/Views/dashboard/partials/header.php
+ */
+?>
+
 <header>
 
 	<div class="menu">

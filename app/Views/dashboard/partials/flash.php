@@ -1,3 +1,10 @@
+<?php
+
+/**
+ * @file app/Views/dashboard/partials/flash.php
+ */
+?>
+
 <div class="flash">
 
 	<?php if (session()->getFlashdata('success')) : ?>

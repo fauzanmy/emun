@@ -1,9 +1,12 @@
-<?php 
-	/** 
-	 * @var array<int, array<string, mixed>> $collections 
-	 * @var array<int, array<string, mixed>> $collections
-	 * @var array<int, array<string, mixed>> $items
-	 */
+<?php
+
+/** 
+ * app/Views/dashboard/collections/index.php
+ * 
+ * @var array<int, array<string, mixed>> $collections 
+ * @var array<int, array<string, mixed>> $collections
+ * @var array<int, array<string, mixed>> $items
+ */
 ?>
 
 <?= $this->extend('dashboard/baseof') ?>

@@ -1,4 +1,7 @@
-// public/assets/js/dashboard.js
+/**
+ * @file public/default/js/main.js
+ * 
+ */
 
 document.addEventListener('DOMContentLoaded', () => {
     const menuToggle = document.getElementById('menuToggle');

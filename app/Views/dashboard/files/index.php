@@ -1,11 +1,13 @@
 <?php
 
-helper('number');
-
 /**
+ * @file app/Views/dashboard/files/index.php
+ * 
  * @var array<string,mixed> $item
  * @var array<int,array<string,mixed>> $files
  */
+
+helper('number');
 
 ?>
 

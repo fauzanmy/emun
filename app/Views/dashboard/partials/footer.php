@@ -1,3 +1,10 @@
+<?php
+
+/**
+ * @file app/Views/dashboard/partials/footer.php
+ */
+?>
+
 <footer>
     <div class="environment">
 
