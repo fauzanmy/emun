@@ -278,6 +278,66 @@ The correct URL is generated automatically based on the active theme.
 
 ---
 
+# URL Generation
+
+Theme developers must use `url_to()` when generating links and form actions for named application routes.
+
+Do not use `route_to()` for navigation URLs in theme templates.
+
+### Correct
+
+```php
+<a href="<?= url_to('emun.home') ?>">
+    Home
+</a>
+
+<a href="<?= url_to('emun.collections.show', $collection['slug']) ?>">
+    <?= esc($collection['name']) ?>
+</a>
+
+<a href="<?= url_to('emun.items.show', $item['slug'] ?: $item['ulid']) ?>">
+    <?= esc($item['title']) ?>
+</a>
+
+<form action="<?= url_to('emun.search') ?>" method="get">
+    ...
+</form>
+```
+
+### Avoid
+
+```php
+<a href="<?= route_to('emun.home') ?>">
+    Home
+</a>
+```
+
+`url_to()` generates an absolute URL using the configured `app.baseURL`. This ensures that theme navigation works correctly regardless of the Emun installation path or environment.
+
+### Item URL Fallback
+
+When generating item URLs, always use the item's `slug` with a fallback to its `ulid`:
+
+```php
+url_to('emun.items.show', $item['slug'] ?: $item['ulid'])
+```
+
+This ensures that item links remain valid even when an item does not have a slug.
+
+### URL Generation Guidelines
+
+| Purpose | Helper |
+|---|---|
+| Named application routes | `url_to()` |
+| Public theme assets | `theme_asset()` |
+| Other public assets | `base_url()` |
+
+Never hardcode domains, installation paths, or application URLs in theme templates.
+
+For complete routing standards, see [Routing Conventions](../development/routing-conventions.md).
+
+---
+
 # Step 9: Add Screenshot
 
 Optional but recommended.

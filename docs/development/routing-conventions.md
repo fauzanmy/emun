@@ -14,10 +14,12 @@ Emun follows a simple routing principle:
 
 Application code should reference route names rather than hardcoded URLs.
 
+Use `url_to()` when generating absolute URLs for links and form actions in views and theme templates.
+
 Good:
 
 ```php
-route_to('themes.index')
+url_to('themes.index')
 ```
 
 Good:
@@ -68,7 +70,7 @@ every hardcoded URL must be updated.
 Using route names:
 
 ```php
-route_to('themes.index')
+url_to('themes.index')
 ```
 
 requires only a route definition update.
@@ -281,14 +283,20 @@ $routes->get(
 
 # Navigation Rules
 
-All navigation should use route names.
+All navigation links in views and theme templates must use named routes with `url_to()`.
 
 Good:
 
 ```php
-<a href="<?= route_to(
-    'themes.index'
-) ?>">
+<a href="<?= url_to('themes.index') ?>">
+    Themes
+</a>
+```
+
+Bad:
+
+```php
+<a href="<?= route_to('themes.index') ?>">
     Themes
 </a>
 ```
@@ -300,6 +308,16 @@ Bad:
     Themes
 </a>
 ```
+
+`url_to()` generates an absolute URL using the configured `app.baseURL`.
+
+This ensures that navigation works correctly across different installation environments, including:
+
+- Local development.
+- Subdirectory installations.
+- Production deployments.
+
+Never hardcode application domains or installation paths in views or theme templates.
 
 ---
 
@@ -328,7 +346,7 @@ Route-based redirects remain stable when URLs change.
 
 # Dashboard Menu Rules
 
-Dashboard menus should store route names.
+Dashboard menus should store route names rather than hardcoded URLs.
 
 Recommended:
 
@@ -344,12 +362,10 @@ $menus = [
 Render:
 
 ```php
-route_to(
-    $menu['route']
-)
+url_to($menu['route'])
 ```
 
-This keeps menus independent from URL structures.
+This keeps menus independent from URL structures and ensures that generated links respect the configured application base URL.
 
 ---
 
@@ -539,9 +555,15 @@ Avoid:
 site_url('/dash/themes')
 ```
 
-when a route name exists.
+when a named route exists.
 
----
+Avoid:
+
+```php
+route_to('themes.index')
+```
+
+for links and form actions in views or theme templates. Use `url_to()` instead.
 
 Avoid:
 
@@ -549,9 +571,7 @@ Avoid:
 redirect('/dash/themes')
 ```
 
-when a route name exists.
-
----
+when a named route exists.
 
 Avoid:
 
@@ -561,18 +581,21 @@ Avoid:
 
 inside views.
 
----
-
 Avoid:
 
 ```php
-window.location =
-    '/dash/themes';
+window.location = '/dash/themes';
 ```
 
 inside JavaScript.
 
-Instead pass route-generated URLs from PHP.
+Instead, pass route-generated URLs from PHP to JavaScript when navigation is required.
+
+Use `base_url()` for public assets such as CSS, JavaScript, images, and fonts.
+
+Use `url_to()` for named application routes.
+
+`redirect()->route()` remains the recommended approach for route-based redirects.
 
 ---
 
@@ -587,6 +610,8 @@ Before creating a new route:
 * Navigation uses route names
 * Redirects use route names
 * Parameters documented
+* Views and theme navigation use `url_to()`
+* Public assets use `base_url()`
 
 If all requirements are met, the route is compatible with the Emun routing architecture.
 
