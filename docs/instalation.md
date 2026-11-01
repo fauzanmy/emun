@@ -53,7 +53,7 @@ For local development, the built-in CodeIgniter development server is sufficient
 Clone the project from GitHub:
 
 ```bash
-git clone https://github.com/insertapps/emun.git
+git clone https://github.com/fauzanmy/emun.git
 ```
 
 Enter the project directory:

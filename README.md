@@ -96,7 +96,7 @@ Supported groups:
 Clone the repository:
 
 ```bash
-git clone https://github.com/<your-org>/emun.git
+git clone https://github.com/fauzanmy/emun.git
 cd emun
 ```
 
