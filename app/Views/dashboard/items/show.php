@@ -24,7 +24,7 @@ $counter = array_merge(
 <section>
 
 	<p>
-		<a href="<?= route_to('dashboard.items.index') ?>">
+		<a href="<?= url_to('dashboard.items.index') ?>">
 			← Back to Items
 		</a>
 	</p>
@@ -148,13 +148,13 @@ if (! empty($item['metadata'])) {
 
 	<p>
 
-		<a href="<?= route_to('dashboard.items.edit', $item['id']) ?>">
+		<a href="<?= url_to('dashboard.items.edit', $item['id']) ?>">
 			Edit Item
 		</a>
 
 		|
 
-		<a href="<?= route_to('dashboard.files.index', $item['id']) ?>">
+		<a href="<?= url_to('dashboard.files.index', $item['id']) ?>">
 			Manage Files
 		</a>
 
@@ -187,7 +187,7 @@ if (! empty($item['metadata'])) {
 
 					<td>
 						<a
-							href="<?= route_to(
+							href="<?= url_to(
 								'dashboard.files.view',
 								$file['id']
 							) ?>"
@@ -211,7 +211,7 @@ if (! empty($item['metadata'])) {
 					<td>
 
 						<a
-							href="<?= route_to(
+							href="<?= url_to(
 								'dashboard.files.view',
 								$file['id']
 							) ?>"
@@ -223,7 +223,7 @@ if (! empty($item['metadata'])) {
 						|
 
 						<a
-							href="<?= route_to(
+							href="<?= url_to(
 								'dashboard.files.download',
 								$file['id']
 							) ?>"

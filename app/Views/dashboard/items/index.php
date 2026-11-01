@@ -35,7 +35,7 @@
 
 	<?php else : ?>
 
-		<a href="<?= route_to('dashboard.items.index') ?>">
+		<a href="<?= url_to('dashboard.items.index') ?>">
 			All (<?= $allCount ?>)
 		</a>
 
@@ -51,7 +51,7 @@
 
 	<?php else : ?>
 
-		<a href="<?= route_to('dashboard.items.index') ?>?view=trash">
+		<a href="<?= url_to('dashboard.items.index') ?>?view=trash">
 			Trash (<?= $trashCount ?>)
 		</a>
 
@@ -62,7 +62,7 @@
 <?php if (! $isTrashView) : ?>
 
 	<p>
-		<a href="<?= route_to('dashboard.items.create') ?>">
+		<a href="<?= url_to('dashboard.items.create') ?>">
 			Create Item
 		</a>
 	</p>
@@ -158,7 +158,7 @@
 			|| ! empty($sort)
 		) : ?>
 
-			<a href="<?= route_to('dashboard.items.index') ?>">
+			<a href="<?= url_to('dashboard.items.index') ?>">
 				Reset
 			</a>
 
@@ -174,7 +174,7 @@
 
 	<?php else : ?>
 
-		<form method="post"	action="<?= route_to('dashboard.items.bulk') ?>" id="bulk-form" style="display: none;">
+		<form method="post"	action="<?= url_to('dashboard.items.bulk') ?>" id="bulk-form" style="display: none;">
 			<?= csrf_field() ?>
 		</form>
 
@@ -288,7 +288,7 @@
 					<?php if ($isTrashView) : ?>
 
 						<form
-							action="<?= route_to(
+							action="<?= url_to(
 								'dashboard.items.restore',
 								$item['id']
 							) ?>"
@@ -308,7 +308,7 @@
 						</form>
 
 						    <form
-								action="<?= route_to(
+								action="<?= url_to(
 									'dashboard.items.force-delete',
 									$item['id']
 								) ?>"
@@ -329,21 +329,21 @@
 
 					<?php else : ?>
 
-						<a href="<?= route_to(
+						<a href="<?= url_to(
 							'dashboard.items.show',
 							$item['id']
 						) ?>">
 							View
 						</a>
 
-						<a href="<?= route_to(
+						<a href="<?= url_to(
 							'dashboard.files.index',
 							$item['id']
 						) ?>">
 							Files
 						</a>
 
-						<a href="<?= route_to(
+						<a href="<?= url_to(
 							'dashboard.items.edit',
 							$item['id']
 						) ?>">
@@ -351,7 +351,7 @@
 						</a>
 
 						<form
-							action="<?= route_to(
+							action="<?= url_to(
 								'dashboard.items.delete',
 								$item['id']
 							) ?>"

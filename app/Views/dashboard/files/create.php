@@ -21,7 +21,7 @@
 </p>
 
 <form
-    action="<?= route_to(
+    action="<?= url_to(
         'dashboard.files.store',
         $item['id']
     ) ?>"
@@ -98,7 +98,7 @@
 </form>
 
 <p>
-    <a href="<?= route_to(
+    <a href="<?= url_to(
         'dashboard.files.index',
         $item['id']
     ) ?>">

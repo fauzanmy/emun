@@ -17,7 +17,7 @@
 	<h1>Collections</h1>
 
 	<p>
-		<a href="<?= route_to('dashboard.collections.create') ?>">
+		<a href="<?= url_to('dashboard.collections.create') ?>">
 			+ Create Collection
 		</a>
 	</p>
@@ -102,11 +102,11 @@
 					</td>
 
 					<td class="action-cell">
-						<a href="<?= route_to('dashboard.collections.edit', $collection['id']) ?>">
+						<a href="<?= url_to('dashboard.collections.edit', $collection['id']) ?>">
 							Edit
 						</a>
 
-						<form action="<?= route_to('dashboard.collections.delete', $collection['id']) ?>" method="post">
+						<form action="<?= url_to('dashboard.collections.delete', $collection['id']) ?>" method="post">
 							<?= csrf_field() ?>
 							<button type="submit" onclick="return confirm('Delete this collection?')">
 								Delete

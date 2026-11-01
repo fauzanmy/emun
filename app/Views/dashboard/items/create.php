@@ -26,7 +26,7 @@ if (! array_key_exists($selectedSchema, $itemTypes)) {
 
 <section>
 	<p>
-		<a href="<?= route_to('dashboard.items.index') ?>">
+		<a href="<?= url_to('dashboard.items.index') ?>">
 			&larr; Back to Items
 		</a>
 	</p>
@@ -34,7 +34,7 @@ if (! array_key_exists($selectedSchema, $itemTypes)) {
 	<h1>Create Item</h1>
 
 	<form
-		action="<?= route_to('dashboard.items.store') ?>"
+		action="<?= url_to('dashboard.items.store') ?>"
 		method="post">
 		<?= csrf_field() ?>
 

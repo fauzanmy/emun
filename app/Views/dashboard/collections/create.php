@@ -17,7 +17,7 @@
 <h1>Create Collection</h1>
 
 <p>
-	<a href="<?= route_to('dashboard.collections.index') ?>">
+	<a href="<?= url_to('dashboard.collections.index') ?>">
 		← Back to Collections
 	</a>
 </p>
@@ -41,7 +41,7 @@
 	<?php endif ?>
 
 	<form
-		action="<?= route_to('dashboard.collections.store') ?>"
+		action="<?= url_to('dashboard.collections.store') ?>"
 		method="post"
 	>
 

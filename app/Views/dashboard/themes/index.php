@@ -28,7 +28,7 @@
 			<?php if (! empty($theme['screenshot'])) : ?>
 
 				<img
-					src="<?= route_to(
+					src="<?= url_to(
 								'themes.screenshot',
 								$theme['slug']
 							) ?>"
@@ -129,7 +129,7 @@
 
 					<form
 						method="post"
-						action="<?= route_to(
+						action="<?= url_to(
 									'themes.activate',
 									$theme['slug']
 								) ?>">
@@ -149,7 +149,7 @@
 
 						<form
 							method="post"
-							action="<?= route_to(
+							action="<?= url_to(
 										'themes.delete',
 										$theme['slug']
 									) ?>"
@@ -186,7 +186,7 @@
 	<form class="search-form"
 		method="post"
 		enctype="multipart/form-data"
-		action="<?= route_to('themes.install') ?>">
+		action="<?= url_to('themes.install') ?>">
 
 		<?= csrf_field() ?>
 

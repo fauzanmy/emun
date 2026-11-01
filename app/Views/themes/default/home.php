@@ -15,7 +15,7 @@
 
 		<form class="search-form"
 			method="get"
-			action="<?= route_to('emun.search') ?>"
+			action="<?= url_to('emun.search') ?>"
 		>
 			<input
 				type="search"
@@ -45,7 +45,7 @@
 					<li>
 
 						<strong>
-							<a href="<?= route_to(
+							<a href="<?= url_to(
 								'emun.collections.show',
 								$collection['slug']
 							) ?>">

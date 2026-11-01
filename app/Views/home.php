@@ -218,7 +218,7 @@
             </li>
             <li class="menu-item hidden"><a href="<?= site_url('/') ?>">Home</a></li>
             <?php if (auth()->loggedIn()) : ?>
-                <li class="menu-item hidden"><a href="<?= route_to('dashboard') ?>">Dashboard</a></li>
+                <li class="menu-item hidden"><a href="<?= url_to('dashboard') ?>">Dashboard</a></li>
                 <li class="menu-item hidden"><a href="<?= site_url('logout') ?>">Logout</a></li>
             <?php else : ?>
                 <li class="menu-item hidden"><a href="<?= site_url('login') ?>">Login</a></li>

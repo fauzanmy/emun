@@ -21,7 +21,7 @@
 
 	<h2>Settings</h2>
 
-	<form method="post" action="<?= route_to('dashboard.settings.save') ?>">
+	<form method="post" action="<?= url_to('dashboard.settings.save') ?>">
 
 		<?= csrf_field() ?>
 

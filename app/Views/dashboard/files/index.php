@@ -26,7 +26,7 @@ helper('number');
 	</p>
 
 	<p>
-		<a href="<?= route_to('dashboard.files.create', $item['id']) ?>">
+		<a href="<?= url_to('dashboard.files.create', $item['id']) ?>">
 			Upload File
 		</a>
 	</p>
@@ -82,7 +82,7 @@ helper('number');
 						<td class="action-cell">
 
 							<a
-								href="<?= route_to(
+								href="<?= url_to(
 									'dashboard.files.view',
 									$file['id']
 								) ?>"
@@ -92,7 +92,7 @@ helper('number');
 							</a>
 
 							<a
-								href="<?= route_to(
+								href="<?= url_to(
 									'dashboard.files.download',
 									$file['id']
 								) ?>"
@@ -100,7 +100,7 @@ helper('number');
 								Download
 							</a>
 
-							<a href="<?= route_to(
+							<a href="<?= url_to(
 								'dashboard.files.edit',
 								$file['id']
 							) ?>">
@@ -108,7 +108,7 @@ helper('number');
 							</a>
 
 							<form
-								action="<?= route_to(
+								action="<?= url_to(
 									'dashboard.files.delete',
 									$file['id']
 								) ?>"
@@ -140,7 +140,7 @@ helper('number');
 	<?php endif ?>
 
 	<p>
-		<a href="<?= route_to('dashboard.items.index') ?>">
+		<a href="<?= url_to('dashboard.items.index') ?>">
 			Back to Items
 		</a>
 	</p>

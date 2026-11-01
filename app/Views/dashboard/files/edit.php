@@ -24,7 +24,7 @@
 	</p>
 
 	<form
-		action="<?= route_to(
+		action="<?= url_to(
 			'dashboard.files.update',
 			$file['id']
 		) ?>"
@@ -112,7 +112,7 @@
 	</form>
 
 	<p>
-		<a href="<?= route_to(
+		<a href="<?= url_to(
 			'dashboard.files.index',
 			$file['item_id']
 		) ?>">

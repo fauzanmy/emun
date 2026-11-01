@@ -15,7 +15,7 @@
 <div>
     
     <p>
-		<a href="<?= route_to(
+		<a href="<?= url_to(
 			'emun.collections.show',
 			$collection['slug']
 		) ?>">
@@ -85,7 +85,7 @@
 
 			<li>
 
-				<a href="<?= route_to(
+				<a href="<?= url_to(
 					'emun.download',
 					$file['id']
 				) ?>">

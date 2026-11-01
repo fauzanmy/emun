@@ -24,7 +24,7 @@
 <body>
 
     <p>
-        <a href="<?= route_to('emun.home') ?>">
+        <a href="<?= url_to('emun.home') ?>">
             ← Collections
         </a>
     </p>
@@ -33,7 +33,7 @@
 
 	<form
 		method="get"
-		action="<?= route_to('emun.search') ?>"
+		action="<?= url_to('emun.search') ?>"
 	>
 
 		<p>
@@ -165,7 +165,7 @@
 				Search
 			</button>
 
-			<a href="<?= route_to('emun.search') ?>">
+			<a href="<?= url_to('emun.search') ?>">
 				Reset
 			</a>
 
@@ -205,7 +205,7 @@
 
 				<h2>
 
-					<a href="<?= route_to(
+					<a href="<?= url_to(
 						'emun.items.show',
 						$item['slug'] ?: $item['ulid']
 					) ?>">
