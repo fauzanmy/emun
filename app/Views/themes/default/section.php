@@ -14,7 +14,7 @@
 <div>
 
 	<p>
-		<a href="<?= route_to('emun.home') ?>">
+		<a href="<?= url_to('emun.home') ?>">
 			← Collections
 		</a>
 	</p>
@@ -39,7 +39,7 @@
 
 			<li>
 
-				<a href="<?= route_to('emun.items.show', $item['slug']) ?: $item['ulid'] ?>">
+				<a href="<?= url_to('emun.items.show', $item['slug'] ?: $item['ulid']) ?>">
 					<?= esc($item['title']) ?>
 				</a>
 
