@@ -22,14 +22,14 @@
 
 <div>
     <p>
-        <a href="<?= route_to('emun.home') ?>">
+        <a href="<?= url_to('emun.home') ?>">
             &larr; Collections
         </a>
     </p>
 
     <h1>Search Repository</h1>
 
-    <form method="get" action="<?= route_to('emun.search') ?>" class="search-form">
+    <form method="get" action="<?= url_to('emun.search') ?>" class="search-form">
 
         <select name="collection">
             <option value="">
@@ -74,7 +74,7 @@
             || ! empty($collectionId)
             || ! empty($sort)
         ) : ?>
-            <a href="<?= route_to('emun.search') ?>">
+            <a href="<?= url_to('emun.search') ?>">
                 Reset
             </a>
         <?php endif ?>
@@ -100,7 +100,7 @@
         <?php foreach ($items as $item) : ?>
             <article>
                 <h2>
-                    <a href="<?= route_to('emun.items.show', $item['slug'] ?: $item['ulid']) ?>">
+                    <a href="<?= url_to('emun.items.show', $item['slug'] ?: $item['ulid']) ?>">
                         <?= esc($item['title']) ?>
                     </a>
                 </h2>
