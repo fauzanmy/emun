@@ -1,42 +1,51 @@
 # Creating Your First Theme
 
-This guide walks through the process of creating a custom Emun theme from scratch.
+This guide walks through the process of creating a custom Emun theme, preparing its files, and installing it through the Theme Manager.
 
-By the end of this guide, you will have a fully installable theme that can be activated from the Theme Manager.
+By the end of this guide, you will have an installable theme that can be activated on your Emun repository.
 
----
+## Theme Requirements
 
-# Theme Requirements
-
-Every Emun theme must contain:
+A theme package must contain:
 
 ```text
 theme.json
-layout.php
 ```
 
-Everything else is optional.
+The theme metadata must include:
 
-Minimal theme:
+- `name`
+- `version`
+
+A `layout.php` file is also expected for a functional theme layout.
+
+A minimal practical theme structure is:
 
 ```text
-mytheme/
+academic/
 ├── theme.json
-└── layout.php
+├── layout.php
+└── home.php
 ```
 
----
+The ZIP installer validates `theme.json` and its required metadata. It does not explicitly validate the existence of `layout.php`.
 
-# Step 1: Create Theme Directory
+## Step 1: Create the Theme Directory
 
-Create a new theme directory:
+Create a theme directory inside:
+
+```text
+app/Views/themes/
+```
+
+For example:
 
 ```text
 app/Views/themes/
 └── academic/
 ```
 
-The directory name automatically becomes the theme slug.
+The directory name becomes the theme slug.
 
 In this example:
 
@@ -44,40 +53,44 @@ In this example:
 academic
 ```
 
-becomes the theme identifier.
+is the theme identifier used by Emun.
 
----
+Theme slugs may contain letters, numbers, hyphens, and underscores.
 
-# Step 2: Create theme.json
+## Step 2: Create theme.json
 
 Create:
 
 ```text
-academic/
-└── theme.json
+academic/theme.json
 ```
 
-Content:
+Example:
 
 ```json
 {
     "name": "Academic Theme",
-    "version": "1.0.0"
+    "version": "1.0.0",
+    "author": "Your Name",
+    "description": "A clean academic repository theme",
+    "homepage": "https://example.com",
+    "license": "MIT"
 }
 ```
 
-This is the minimum metadata required by Emun.
+Only `name` and `version` are required by the current Theme Manager.
 
----
+The other metadata fields are optional.
 
-# Step 3: Create layout.php
+## Step 3: Create layout.php
 
 Create:
 
 ```text
-academic/
-└── layout.php
+academic/layout.php
 ```
+
+The layout provides the common HTML structure used by the theme's page templates.
 
 Example:
 
@@ -87,7 +100,9 @@ Example:
 
 <head>
     <meta charset="utf-8">
-    <title><?= esc($title ?? 'Emun') ?></title>
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+
+    <title><?= esc($pageTitle ?? 'Academic Theme') ?></title>
 </head>
 
 <body>
@@ -100,22 +115,38 @@ Example:
         <?= $this->renderSection('content') ?>
     </main>
 
+    <footer>
+        <p>&copy; <?= date('Y') ?> Academic Theme</p>
+    </footer>
+
 </body>
 
 </html>
 ```
 
-The layout file acts as the main wrapper for all repository pages.
+The layout uses the CodeIgniter View Renderer.
 
----
+Page templates can extend it and provide their own `content` section.
 
-# Step 4: Create Home Template
+## Step 4: Create Page Templates
+
+Emun uses the following public theme templates:
+
+| Template | Purpose | Route |
+|---|---|---|
+| `home.php` | Repository homepage | `/` |
+| `section.php` | Collection page | `/collections/{slug}` |
+| `page.php` | Item detail page | `/items/{slug}` |
+| `search.php` | Search results | `/search` |
+
+Create the templates your theme needs inside its directory.
+
+### Home Template
 
 Create:
 
 ```text
-academic/
-└── home.php
+academic/home.php
 ```
 
 Example:
@@ -127,30 +158,17 @@ Example:
 
 <h2>Welcome to Academic Theme</h2>
 
-<p>
-    This is the repository homepage.
-</p>
+<p>This is the repository homepage.</p>
 
 <?= $this->endSection() ?>
 ```
 
-Visit:
-
-```text
-/
-```
-
-to see the custom homepage.
-
----
-
-# Step 5: Create Collection Template
+### Collection Template
 
 Create:
 
 ```text
-academic/
-└── section.php
+academic/section.php
 ```
 
 Example:
@@ -165,21 +183,12 @@ Example:
 <?= $this->endSection() ?>
 ```
 
-Used for:
-
-```text
-/collections/{slug}
-```
-
----
-
-# Step 6: Create Item Template
+### Item Template
 
 Create:
 
 ```text
-academic/
-└── page.php
+academic/page.php
 ```
 
 Example:
@@ -194,21 +203,12 @@ Example:
 <?= $this->endSection() ?>
 ```
 
-Used for:
-
-```text
-/items/{slug}
-```
-
----
-
-# Step 7: Create Search Template
+### Search Template
 
 Create:
 
 ```text
-academic/
-└── search.php
+academic/search.php
 ```
 
 Example:
@@ -223,66 +223,82 @@ Example:
 <?= $this->endSection() ?>
 ```
 
-Used for:
+These examples demonstrate the template structure. Replace the placeholder content with the actual data and presentation required by each page.
+
+For available variables in each template, see [Template Variables](template-variables.md).
+
+## Step 5: Add Reusable Partials
+
+You may organize reusable view components inside:
 
 ```text
-/search
+academic/partials/
 ```
 
----
-
-# Step 8: Add Theme Assets
-
-Create:
+For example:
 
 ```text
-academic/
-└── assets/
-    ├── css/
-    ├── js/
-    ├── images/
-    └── fonts/
+partials/
+├── head.php
+├── header.php
+├── menu.php
+└── footer.php
 ```
+
+Include a partial using the CodeIgniter View Renderer:
+
+```php
+<?= $this->include(theme_view('partials/header')) ?>
+```
+
+You are free to create additional partials when they improve the organization of your theme.
+
+See [Template Partials](template-partials.md) for details.
+
+## Step 6: Add Theme Assets
+
+Store theme-specific CSS, JavaScript, images, and fonts inside the `assets/` directory.
 
 Example:
 
 ```text
-academic/
-└── assets/
-    └── css/
-        └── style.css
+academic/assets/
+├── css/
+│   └── style.css
+├── js/
+│   └── main.js
+├── images/
+│   └── logo.png
+└── fonts/
 ```
 
----
-
-# Loading Theme Assets
-
-Use the Emun helper:
+Use `theme_asset()` to generate public asset URLs:
 
 ```php
 <link
     rel="stylesheet"
-    href="<?= theme_asset(
-        'css/style.css'
-    ) ?>"
+    href="<?= theme_asset('css/style.css') ?>"
 >
 ```
 
-Example output:
+The helper generates the URL using the active theme.
+
+For example:
 
 ```text
 /themes/academic/css/style.css
 ```
 
-The correct URL is generated automatically based on the active theme.
+Theme assets are published to the public directory when the theme is activated through the Theme Manager.
 
----
+See:
 
-# URL Generation
+- [Theme Assets](theme-assets.md)
+- [Asset Publishing](asset-publishing.md)
 
-Theme developers must use `url_to()` when generating links and form actions for named application routes.
+## Step 7: Generate Application URLs
 
-Do not use `route_to()` for navigation URLs in theme templates.
+Use `url_to()` when generating links and form actions for named application routes.
 
 ### Correct
 
@@ -312,59 +328,43 @@ Do not use `route_to()` for navigation URLs in theme templates.
 </a>
 ```
 
-`url_to()` generates an absolute URL using the configured `app.baseURL`. This ensures that theme navigation works correctly regardless of the Emun installation path or environment.
+`url_to()` generates an absolute URL using the configured application base URL.
 
-### Item URL Fallback
-
-When generating item URLs, always use the item's `slug` with a fallback to its `ulid`:
-
-```php
-url_to('emun.items.show', $item['slug'] ?: $item['ulid'])
-```
-
-This ensures that item links remain valid even when an item does not have a slug.
-
-### URL Generation Guidelines
+For other public assets, use `base_url()`. For theme assets, use `theme_asset()`.
 
 | Purpose | Helper |
 |---|---|
 | Named application routes | `url_to()` |
-| Public theme assets | `theme_asset()` |
+| Theme assets | `theme_asset()` |
 | Other public assets | `base_url()` |
 
-Never hardcode domains, installation paths, or application URLs in theme templates.
+Do not hardcode domains or application installation paths in theme templates.
 
 For complete routing standards, see [Routing Conventions](../development/routing-conventions.md).
 
----
+## Step 8: Add a Theme Screenshot
 
-# Step 9: Add Screenshot
+A screenshot is optional but recommended.
 
-Optional but recommended.
-
-Create:
+Create one of the following files in the theme root:
 
 ```text
 academic/
-└── screenshot.jpg
+├── screenshot.png
 ```
 
-Supported formats:
+Supported filenames:
 
-```text
-screenshot.png
-screenshot.jpg
-screenshot.jpeg
-screenshot.webp
-```
+- `screenshot.png`
+- `screenshot.jpg`
+- `screenshot.jpeg`
+- `screenshot.webp`
 
-The screenshot is displayed inside the Theme Manager.
+The Theme Manager uses the screenshot for the theme preview.
 
----
+## Complete Theme Structure
 
-# Complete Theme Structure
-
-Example:
+A practical theme may use the following structure:
 
 ```text
 academic/
@@ -374,34 +374,45 @@ academic/
 ├── page.php
 ├── section.php
 ├── search.php
-│
-├── screenshot.jpg
+├── screenshot.png
 │
 ├── partials/
+│   ├── head.php
 │   ├── header.php
-│   ├── footer.php
-│   └── menu.php
+│   ├── menu.php
+│   └── footer.php
 │
 └── assets/
     ├── css/
     │   └── style.css
     ├── js/
+    │   └── main.js
     ├── images/
     └── fonts/
 ```
 
----
+Not every file or directory is mandatory. Add only the templates, partials, and assets your theme needs.
 
-# Install Through Theme Manager
+## Step 9: Package the Theme
 
-Package the theme:
+Create a ZIP archive containing the theme directory.
+
+Expected package structure:
 
 ```text
 academic.zip
 └── academic/
+    ├── theme.json
+    ├── layout.php
+    ├── home.php
+    └── ...
 ```
 
-Upload the ZIP file using:
+The theme directory must be included at the root of the ZIP package.
+
+## Step 10: Install Through Theme Manager
+
+Sign in to the Emun dashboard and open:
 
 ```text
 Dashboard
@@ -411,25 +422,24 @@ Themes
 Install Theme
 ```
 
-Emun will:
+Upload the theme ZIP package.
 
-```text
-Validate ZIP
-        ↓
-Validate theme.json
-        ↓
-Validate layout.php
-        ↓
-Install Theme
-```
+The installer:
 
-If validation succeeds, the theme becomes available in Theme Manager.
+1. Checks that the uploaded file is a valid ZIP.
+2. Locates a theme directory containing `theme.json`.
+3. Validates the JSON metadata.
+4. Checks the required `name` and `version` fields.
+5. Validates the theme slug.
+6. Extracts the theme into `app/Views/themes/`.
 
----
+An installation fails if a theme with the same slug already exists.
 
-# Activate the Theme
+After successful installation, the theme appears in the Theme Manager.
 
-Open:
+## Step 11: Activate the Theme
+
+Open the Theme Manager:
 
 ```text
 Dashboard
@@ -437,90 +447,68 @@ Dashboard
 Themes
 ```
 
-Click:
+Find your installed theme and click **Activate**.
+
+During activation, Emun:
+
+1. Validates the theme slug and installed directory.
+2. Validates `theme.json`.
+3. Publishes the theme's assets if an `assets/` directory exists.
+4. Removes published asset directories belonging to inactive themes.
+5. Saves the active theme setting.
+
+The selected theme is then used by the public repository.
+
+## Theme Template Resolution
+
+Emun resolves frontend templates using the active theme.
+
+The `theme_view()` helper first checks whether the requested template exists inside the active theme.
+
+If the requested template does not exist, it checks for the active theme's `layout.php`.
+
+If neither file exists, it throws a `RuntimeException`.
+
+**Important:** Emun does not automatically fall back to the equivalent template inside the `default` theme.
+
+For this reason, implement the public page templates your theme needs and provide a valid layout.
+
+See [Theme Functions](theme-functions.md) for the exact helper behavior.
+
+## Recommended Development Workflow
+
+A practical development workflow is:
 
 ```text
-Activate
-```
-
-Theme activation performs:
-
-```text
-Publish Assets
+Create Theme Directory
         ↓
-Remove Assets From Inactive Themes
+Add theme.json
         ↓
-Save Active Theme
-```
-
-The theme is immediately available on the public repository.
-
----
-
-# Theme Fallback Behavior
-
-Themes do not need to implement every template.
-
-Example:
-
-```text
-academic/
-├── layout.php
-└── home.php
-```
-
-Default theme:
-
-```text
-default/
-├── page.php
-├── section.php
-└── search.php
-```
-
-Result:
-
-```text
-home.php    → academic/home.php
-page.php    → default/page.php
-section.php → default/section.php
-search.php  → default/search.php
-```
-
-This allows themes to start small and grow over time.
-
----
-
-# Recommended Development Workflow
-
-A practical workflow is:
-
-```text
-Create Theme
+Create layout.php
         ↓
-Test Locally
+Create Page Templates
         ↓
-Add Screenshot
+Add Partials and Assets
+        ↓
+Test Templates Locally
+        ↓
+Create Screenshot
         ↓
 Package ZIP
         ↓
 Install Through Theme Manager
         ↓
-Activate
+Activate Theme
         ↓
-Verify Public Pages
+Verify Public Pages and Assets
 ```
 
-This workflow closely matches how end users will install and use your theme.
+## Next Steps
 
----
+Continue with these guides to understand the theme system in more detail:
 
-# Next Steps
-
-After creating your first theme, continue with:
-
-1. screenshots.md
-2. asset-publishing.md
-3. installer.md
-
-These guides explain how screenshots, assets, and theme packages work in more detail.
+1. [Template Variables](template-variables.md)
+2. [Template Partials](template-partials.md)
+3. [Theme Functions](theme-functions.md)
+4. [Theme Assets](theme-assets.md)
+5. [Asset Publishing](asset-publishing.md)
