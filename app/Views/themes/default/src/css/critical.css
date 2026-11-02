@@ -1,0 +1,22 @@
+/**
+ * Critical CSS
+ *
+ * Entry point for above-the-fold styles loaded inline in the document head.
+ *
+ * Used by:
+ * - All Pages (Global)
+ *
+ * Dependents:
+ * - page.css
+ * - single.css
+ *
+ * Include Order:
+ * 1. Base / Reset (html, body)
+ * 2. Layouts (container, site header)
+ * 3. Components (primary navigation)
+ * 4. Templates (hero section)
+ *
+ * @package emun
+ * @since 0.5.0
+ * @author Fauzan My
+ */

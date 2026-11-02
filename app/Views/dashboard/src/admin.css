@@ -1,0 +1,23 @@
+/**
+ * Admin CSS
+ *
+ * Entry point for all dashboard styles, loaded on admin pages.
+ *
+ * Used by:
+ * - Dashboard Overview
+ * - Collection Management
+ * - Item Management
+ * - File Management
+ * - Theme Manager
+ * - Settings
+ *
+ * Include Order:
+ * 1. Base / Reset (html, body)
+ * 2. Layouts (dashboard, sidebar, topbar)
+ * 3. Components (navigation, buttons, forms, tables, alerts)
+ * 4. Templates (dashboard overview, management pages)
+ *
+ * @package emun dashboard
+ * @since 0.5.0
+ * @author Fauzan My
+ */

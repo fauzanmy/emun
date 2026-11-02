@@ -1,0 +1,26 @@
+/**
+ * Component: Header
+ * Site header layout and masthead styles.
+ * Emun default theme HTML
+ */
+ 
+@layer components {
+	.site-header {
+		@apply sticky top-0 z-40 bg-white/50 backdrop-blur-md border border-blaga-100/20 shadow-sm dark:bg-blaga-950/90 dark:border-blaga-800/80;
+	}
+
+	.site-branding .site-logo {
+		@apply shrink-0;
+	}
+
+	.site-branding .site-logo img {
+		@apply block size-8.5 rounded-full;
+	}
+
+	.site-title {
+		@apply text-xl font-bold;
+	}
+
+	/* .site-description {} */
+
+}

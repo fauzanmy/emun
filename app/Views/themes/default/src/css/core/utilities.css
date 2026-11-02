@@ -1,0 +1,23 @@
+/**
+ * Utilities CSS
+ *
+ * Defines custom utility classes using Tailwind CSS utility layer.
+ *
+ * Used by:
+ * - All Pages (Global)
+ *
+ * Includes:
+ * - Custom utility classes
+ * - Reusable styling helpers
+ * - Additional utility rules not provided by Tailwind CSS
+ *
+ * Layer:
+ * - @layer utilities
+ *
+ * Dependencies:
+ * - Tailwind CSS
+ *
+ * @package emun
+ * @since 0.5.0
+ * @author Fauzan My
+ */

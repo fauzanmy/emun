@@ -1,0 +1,26 @@
+/**
+ * Page CSS
+ *
+ * Entry point for styles used by public pages, loaded conditionally
+ * based on the current page template.
+ *
+ * Used by:
+ * - Homepage
+ * - Collections
+ * - Collection Detail
+ * - Items Archive
+ * - Search Results
+ * - Static Pages
+ *
+ * Dependencies:
+ * - critical.css
+ *
+ * Include Order:
+ * 1. Components (cards, buttons, pagination)
+ * 2. Sections (collection grid, item listing)
+ * 3. Templates (homepage, archive, static pages)
+ *
+ * @package emun
+ * @since 0.5.0
+ * @author Fauzan My
+ */

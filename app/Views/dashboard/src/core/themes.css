@@ -1,0 +1,25 @@
+/**
+ * Theme CSS
+ *
+ * Defines theme-specific visual styles and design elements.
+ *
+ * Used by:
+ * - All Pages (Global)
+ *
+ * Includes:
+ * - Theme colors and visual styles
+ * - Typography styles
+ * - Background and border treatments
+ * - Theme-specific design elements
+ *
+ * Layer:
+ * - @layer theme
+ *
+ * Dependencies:
+ * - Tailwind CSS
+ * - Custom theme configuration
+ *
+ * @package emun dashboard
+ * @since 0.5.0
+ * @author Fauzan My
+ */

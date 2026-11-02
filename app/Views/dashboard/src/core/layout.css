@@ -1,0 +1,24 @@
+/**
+ * Layout CSS
+ *
+ * Defines reusable layout styles using Tailwind CSS layout layer.
+ *
+ * Used by:
+ * - All Pages (Global)
+ *
+ * Includes:
+ * - Container layouts
+ * - Grid and flex layouts
+ * - Section spacing
+ * - Responsive layout structures
+ *
+ * Layer:
+ * - @layer components
+ *
+ * Dependencies:
+ * - Tailwind CSS
+ *
+ * @package emun dashboard
+ * @since 0.5.0
+ * @author Fauzan My
+ */

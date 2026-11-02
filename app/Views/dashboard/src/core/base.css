@@ -1,0 +1,24 @@
+/**
+ * Base CSS
+ *
+ * Defines global base styles using Tailwind CSS base layer.
+ *
+ * Used by:
+ * - All Pages (Global)
+ *
+ * Includes:
+ * - Smooth scrolling behavior
+ * - Global link hover styles
+ * - Horizontal rule styling
+ *
+ * Layer:
+ * - @layer base
+ *
+ * Dependencies:
+ * - Tailwind CSS
+ * - Custom theme colors (blawu, blaga-500)
+ *
+ * @package emun dashboard
+ * @since 0.5.0
+ * @author Fauzan My
+ */
