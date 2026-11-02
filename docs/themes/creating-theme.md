@@ -28,6 +28,44 @@ academic/
 └── home.php
 ```
 
+### Optional Assets
+
+Themes can include static assets such as CSS, JavaScript, images, and other files.
+
+The `assets/` directory is optional. A theme does not need it to be detected, installed, or activated.
+
+When a theme includes assets, use the following structure:
+
+```text
+academic/
+├── assets/
+│   ├── css/
+│   │   └── style.css
+│   ├── js/
+│   │   └── main.js
+│   └── images/
+│       └── favicon.png
+├── theme.json
+├── layout.php
+└── home.php
+```
+
+During theme activation, the contents of the theme's `assets/` directory are copied to:
+
+```text
+public/themes/academic/
+├── css/
+│   └── style.css
+├── js/
+│   └── main.js
+└── images/
+    └── favicon.png
+```
+
+The `assets/` directory itself is not copied. Its contents are published directly under `public/themes/{slug}/`.
+
+The `assets/` directory is optional. Themes without it remain valid and can be detected, installed, and activated normally.
+
 The ZIP installer validates `theme.json` and its required metadata. It does not explicitly validate the existence of `layout.php`.
 
 ## Step 1: Create the Theme Directory
