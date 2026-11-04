@@ -4,13 +4,35 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build:dashboard": "tailwindcss -i ./app/Views/dashboard/src/admin.css -o ./app/Views/dashboard/assets/css/admin.css --minify",
+
+    "build:frontend:critical": "tailwindcss -i ./app/Views/themes/dev/src/css/critical.css -o ./app/Views/themes/dev/assets/css/critical.css --minify",
+    "build:frontend:home": "tailwindcss -i ./app/Views/themes/dev/src/css/home.css -o ./app/Views/themes/dev/assets/css/home.css --minify",
+    "build:frontend:page": "tailwindcss -i ./app/Views/themes/dev/src/css/page.css -o ./app/Views/themes/dev/assets/css/page.css --minify",
+
+    "build:frontend": "pnpm build:frontend:critical && pnpm build:frontend:home && pnpm build:frontend:page",
+
+    "build": "pnpm build:dashboard && pnpm build:frontend",
+
+    "devdash": "tailwindcss -i ./app/Views/dashboard/src/admin.css -o ./app/Views/dashboard/assets/css/admin.css --watch",
+
+    "dev:critical": "tailwindcss -i ./app/Views/themes/dev/src/css/critical.css -o ./public/themes/dev/css/critical.css --watch",
+    "dev:home": "tailwindcss -i ./app/Views/themes/dev/src/css/home.css -o ./public/themes/dev/css/home.css --watch",
+    "dev:page": "tailwindcss -i ./app/Views/themes/dev/src/css/page.css -o ./public/themes/dev/css/page.css --watch",
+
+    "dev": "pnpm exec concurrently \"pnpm dev:critical\" \"pnpm dev:home\" \"pnpm dev:page\"",
+
+    "build:dev:js": "esbuild app/Views/themes/dev/src/js/main-module.js --bundle --minify --format=esm --splitting --chunk-names=chunks/[name]-[hash] --outdir=app/Views/themes/dev/assets/js",
+    "watch:dev:js": "esbuild app/Views/themes/dev/src/js/main-module.js --bundle --format=esm --splitting --chunk-names=chunks/[name]-[hash] --outdir=app/Views/themes/dev/assets/js --watch"
+
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "devDependencies": {
     "@tailwindcss/cli": "^4.3.3",
+    "concurrently": "^10.0.6",
+    "esbuild": "^0.28.2",
     "tailwindcss": "^4.3.3"
   }
 }
