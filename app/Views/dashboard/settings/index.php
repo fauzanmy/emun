@@ -8,6 +8,7 @@
  * @var string $siteDesc
  * @var string $siteLogo
  * @var string $siteFavicon 
+ * @var int $recentItems 
  */
 
 ?>
@@ -69,6 +70,27 @@
 			name="siteFavicon"
 			value="<?= old('siteFavicon', $siteFavicon) ?>"
 		>
+	</div>
+
+	<div>
+		<label for="recentItems">
+			Number of Recent Items
+		</label>
+
+		<input
+			type="number"
+			id="recentItems"
+			name="recentItems"
+			min="1"
+			max="50"
+			value="<?= old('recentItems', $recentItems) ?>"
+			required
+		>
+
+		<p>
+			Maximum number of recent items displayed on the homepage.
+			Allowed range: 1-50.
+		</p>
 	</div>
 
 		<button type="submit">

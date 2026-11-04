@@ -62,6 +62,7 @@ The variable is available to the layout and included partials as well as the mai
 |---|---|---|
 | `$pageTitle` | `null` | Page title |
 | `$collections` | `array` | List of public collections |
+| `$recentItems` | `array` | Latest published items from public collections |
 
 ### `$collections`
 
@@ -114,6 +115,55 @@ Each record contains the collection fields, including:
 ```
 
 The homepage only receives public collections. The item count includes published items.
+
+### `$recentItems`
+
+An array of recently added published items from public collections.
+
+The number of items is controlled by the Site.recentItems setting in the dashboard. The default value is 6.
+
+Items are ordered by items.created_at in descending order.
+
+Each record contains:
+
+| Field | Description |
+|---|---|
+| id | Item ID |
+| ulid | Unique ULID identifier |
+| slug | Item URL identifier |
+| title | Item title |
+| creator | Item creator |
+| item_type | Item type |
+| item_date | Original item date |
+| created_at | Date the item was added |
+| collection_name | Parent collection name |
+| collection_slug | Parent collection slug |
+
+Example:
+
+```php
+<?php foreach ($recentItems as $item) : ?>
+
+    <article>
+        <h2>
+            <a href="<?= url_to(
+                'emun.items.show',
+                $item['slug'] ?: $item['ulid']
+            ) ?>">
+                <?= esc($item['title']) ?>
+            </a>
+        </h2>
+
+        <p><?= esc($item['collection_name']) ?></p>
+
+        <?php if (! empty($item['creator'])) : ?>
+            <p><?= esc($item['creator']) ?></p>
+        <?php endif ?>
+
+    </article>
+
+<?php endforeach ?>
+```
 
 ---
 

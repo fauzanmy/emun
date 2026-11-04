@@ -4,6 +4,7 @@
  *
  * @var array<int, array<string, mixed>> $collections
  * @var array<string, mixed> $collection
+ * @var array<int, array<string, mixed>> $recentItems
  */
 ?>
 
@@ -70,5 +71,64 @@
 
 		<?php endif ?>
 	</div>
+
+		<section>
+
+		<h2>Recent Items</h2>
+
+		<?php if ($recentItems === []) : ?>
+
+			<p>No recent items available.</p>
+
+		<?php else : ?>
+
+			<ul>
+
+				<?php foreach ($recentItems as $item) : ?>
+
+					<li>
+
+						<h3>
+							<a href="<?= url_to(
+								'emun.items.show',
+								$item['slug'] ?: $item['ulid']
+							) ?>">
+								<?= esc($item['title']) ?>
+							</a>
+						</h3>
+
+						<?php if (! empty($item['creator'])) : ?>
+							<p><?= esc($item['creator']) ?></p>
+						<?php endif ?>
+
+						<p>
+							Collection:
+							<a href="<?= url_to(
+								'emun.collections.show',
+								$item['collection_slug']
+							) ?>">
+								<?= esc($item['collection_name']) ?>
+							</a>
+						</p>
+
+						<?php if (! empty($item['created_at'])) : ?>
+							<p>
+								Added:
+								<?= esc(date(
+									'M j, Y',
+									strtotime($item['created_at'])
+								)) ?>
+							</p>
+						<?php endif ?>
+
+					</li>
+
+				<?php endforeach ?>
+
+			</ul>
+
+		<?php endif ?>
+
+	</section>
 
 <?= $this->endSection() ?>

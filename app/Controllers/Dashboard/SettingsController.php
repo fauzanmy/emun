@@ -17,6 +17,8 @@ class SettingsController extends BaseController
 			'siteDesc'     => setting('Site.siteDesc'),
 			'siteLogo'     => setting('Site.siteLogo'),
 			'siteFavicon'  => setting('Site.siteFavicon'),
+
+			'recentItems'  => (int) (setting('Site.recentItems') ?? 6),
 		]);
 	}
 
@@ -28,6 +30,7 @@ class SettingsController extends BaseController
 			'siteDesc'     => 'permit_empty|max_length[500]',
 			'siteLogo'     => 'permit_empty',
 			'siteFavicon'  => 'permit_empty',
+			'recentItems'  => 'required|is_natural_no_zero|less_than_equal_to[50]',
 		];
 
 		if (! $this->validate($rules)) {
@@ -43,6 +46,8 @@ class SettingsController extends BaseController
 			'Site.siteDesc'     => $this->request->getPost('siteDesc'),
 			'Site.siteLogo'     => $this->request->getPost('siteLogo'),
 			'Site.siteFavicon'  => $this->request->getPost('siteFavicon'),
+
+			'Site.recentItems'  => (int) $this->request->getPost('recentItems'),
 		]);
 
 		return redirect()
