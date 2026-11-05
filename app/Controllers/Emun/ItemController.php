@@ -56,8 +56,17 @@ class ItemController extends BaseController
 			);
 		}
 
+		// Get the latest thumbnail for this item.
+		$thumbnail = $fileModel
+			->where('item_id', $item['id'])
+			->where('kind', 'thumbnail')
+			->orderBy('id', 'DESC')
+			->first();
+
+		// Get downloadable files, excluding thumbnails.
 		$files = $fileModel
 			->where('item_id', $item['id'])
+			->where('kind !=', 'thumbnail')
 			->orderBy('id', 'ASC')
 			->findAll();
 
@@ -78,6 +87,7 @@ class ItemController extends BaseController
 			'pageTitle' => $item['title'],
 			'item'       => $item,
 			'collection' => $collection,
+			'thumbnail'  => $thumbnail,
 			'files'      => $files,
 			'counter'    => $counter,
 		]);

@@ -5,6 +5,7 @@ namespace App\Controllers\Emun;
 use App\Controllers\BaseController;
 use App\Models\CollectionModel;
 use App\Models\ItemModel;
+use App\Models\ItemFileModel;
 
 class HomeController extends BaseController
 {
@@ -51,13 +52,41 @@ class HomeController extends BaseController
 			)
 			->where('collections.deleted_at', null);
 
-		$itemModel->scopePublic($builder);
+			$itemModel->scopePublic($builder);
 
-		$recentItems = $builder
-			->orderBy('items.created_at', 'DESC')
-			->findAll($recentItemsLimit);
+			$recentItems = $builder
+				->orderBy('items.created_at', 'DESC')
+				->findAll($recentItemsLimit);
 
-		helper('theme');
+			// Get thumbnails for recent items in one query.
+			if ($recentItems !== []) {
+				$itemIds = array_column($recentItems, 'id');
+
+				$thumbnailFiles = (new ItemFileModel())
+					->whereIn('item_id', $itemIds)
+					->where('kind', 'thumbnail')
+					->orderBy('id', 'DESC')
+					->findAll();
+
+				$thumbnails = [];
+
+				foreach ($thumbnailFiles as $thumbnail) {
+					$itemId = (int) $thumbnail['item_id'];
+
+					// Keep the latest thumbnail for each item.
+					if (! isset($thumbnails[$itemId])) {
+						$thumbnails[$itemId] = $thumbnail;
+					}
+				}
+
+				foreach ($recentItems as &$item) {
+					$item['thumbnail'] = $thumbnails[(int) $item['id']] ?? null;
+				}
+
+				unset($item);
+			}
+
+			helper('theme');
 
 		return view(theme_view('home'), [
 			'pageTitle'   => null,

@@ -88,6 +88,18 @@
 
 					<li>
 
+						<?php if (! empty($item['thumbnail'])) : ?>
+
+							<div class="item-thumbnail">
+								<img
+									src="<?= url_to('emun.items.thumbnail', $item['id']) ?>"
+									alt="<?= esc($item['title']) ?>"
+									loading="lazy"
+								>
+							</div>
+
+						<?php endif ?>
+
 						<h3>
 							<a href="<?= url_to(
 								'emun.items.show',

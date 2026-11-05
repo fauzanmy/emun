@@ -1,11 +1,12 @@
 <?php
-    /**
-     * @file app/Views/theme/default/page.php
-     * 
-     * @var array<string, mixed> $item
-     * @var array<string, mixed> $collection
-     * @var array<int, array<string, mixed>> $files
-     */
+	/**
+	 * @file app/Views/theme/default/page.php
+	 * 
+	 * @var array<string, mixed> $item
+	 * @var array<string, mixed> $collection
+	 * @var array<int, array<string, mixed>> $files
+	 * @var array<int, array<string, mixed>> $thumbnail
+	 */
 ?>
 
 <?= $this->extend(theme_view('layout')) ?>
@@ -13,8 +14,8 @@
 <?= $this->section('content') ?>
 
 <div>
-    
-    <p>
+	
+	<p>
 		<a href="<?= url_to(
 			'emun.collections.show',
 			$collection['slug']
@@ -24,6 +25,24 @@
 	</p>
 
 	<h1><?= esc($item['title']) ?></h1>
+
+	<?php if ($thumbnail !== null) : ?>
+
+		<div class="item-thumbnail">
+			<img
+				src="<?= url_to('emun.items.thumbnail', $item['id']) ?>"
+				alt="<?= esc($item['title']) ?>"
+				loading="lazy"
+			>
+		</div>
+
+	<?php else : ?>
+
+		<div class="item-thumbnail-placeholder">
+			<p>No preview available.</p>
+		</div>
+
+	<?php endif ?>
 
 	<table>
 
