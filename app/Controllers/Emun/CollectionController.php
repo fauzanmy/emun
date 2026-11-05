@@ -7,6 +7,7 @@ use CodeIgniter\HTTP\ResponseInterface;
 
 use App\Models\CollectionModel;
 use App\Models\ItemModel;
+use App\Models\ItemFileModel;
 
 use CodeIgniter\Exceptions\PageNotFoundException;
 
@@ -48,6 +49,34 @@ class CollectionController extends BaseController
 			->orderBy('item_date', 'DESC')
 			->orderBy('title', 'ASC')
 			->findAll();
+		
+		// Get thumbnails for collection items in one query.
+		if ($items !== []) {
+			$itemIds = array_column($items, 'id');
+
+			$thumbnailFiles = (new ItemFileModel())
+				->whereIn('item_id', $itemIds)
+				->where('kind', 'thumbnail')
+				->orderBy('id', 'DESC')
+				->findAll();
+
+			$thumbnails = [];
+
+			foreach ($thumbnailFiles as $thumbnail) {
+				$itemId = (int) $thumbnail['item_id'];
+
+				// Keep the latest thumbnail for each item.
+				if (! isset($thumbnails[$itemId])) {
+					$thumbnails[$itemId] = $thumbnail;
+				}
+			}
+
+			foreach ($items as &$item) {
+				$item['thumbnail'] = $thumbnails[(int) $item['id']] ?? null;
+			}
+
+			unset($item);
+		}
 
 		// Load theme helper for view rendering
 		helper('theme');

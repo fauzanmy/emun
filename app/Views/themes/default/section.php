@@ -38,6 +38,17 @@
 		<?php foreach ($items as $item) : ?>
 
 			<li>
+				<?php if (! empty($item['thumbnail'])) : ?>
+
+					<div class="item-thumbnail">
+						<img
+							src="<?= url_to('emun.items.thumbnail', $item['id']) ?>"
+							alt="<?= esc($item['title']) ?>"
+							loading="lazy"
+						>
+					</div>
+
+				<?php endif ?>
 
 				<a href="<?= url_to('emun.items.show', $item['slug'] ?: $item['ulid']) ?>">
 					<?= esc($item['title']) ?>
