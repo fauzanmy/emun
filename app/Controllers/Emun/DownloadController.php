@@ -79,11 +79,20 @@ class DownloadController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
+		// Manual cover has priority over automatic thumbnail.
 		$thumbnail = $fileModel
 			->where('item_id', $itemId)
-			->where('kind', 'thumbnail')
+			->where('kind', 'preview')
 			->orderBy('id', 'DESC')
 			->first();
+
+		if ($thumbnail === null) {
+			$thumbnail = $fileModel
+				->where('item_id', $itemId)
+				->where('kind', 'thumbnail')
+				->orderBy('id', 'DESC')
+				->first();
+		}
 
 		if ($thumbnail === null) {
 			throw PageNotFoundException::forPageNotFound();

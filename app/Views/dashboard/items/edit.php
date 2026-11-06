@@ -42,7 +42,8 @@ if (! array_key_exists($selectedSchema, $itemTypes)) {
 
 	<form
 		action="<?= url_to('dashboard.items.update', $item['id']) ?>"
-		method="post">
+		method="post" enctype="multipart/form-data">
+
 		<?= csrf_field() ?>
 
 		<p>
@@ -82,6 +83,48 @@ if (! array_key_exists($selectedSchema, $itemTypes)) {
 				type="text"
 				name="creator"
 				value="<?= old('creator', $item['creator']) ?>">
+		</p>
+
+		<p>
+			<label>Manual Cover</label><br>
+
+			<?php if (! empty($manualCover)) : ?>
+
+				<img
+					src="<?= url_to('emun.items.thumbnail', $item['id']) ?>"
+					alt="<?= esc($item['title']) ?>"
+					style="max-width: 240px; height: auto;"
+				>
+
+				<br>
+
+				<label>
+					<input
+						type="checkbox"
+						name="remove_cover"
+						value="1"
+					>
+					Remove manual cover
+				</label>
+
+			<?php else : ?>
+
+				<p>No manual cover uploaded.</p>
+
+			<?php endif ?>
+
+			<br>
+
+			<input
+				type="file"
+				name="cover"
+				accept="image/jpeg,image/png,image/webp"
+			>
+
+			<small>
+				JPEG, PNG, or WebP. Maximum size: 10 MB.
+				Upload a new image to replace the current cover.
+			</small>
 		</p>
 
 		<p>

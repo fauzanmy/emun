@@ -14,6 +14,8 @@ use App\Models\ItemCounterModel;
 use App\Models\CollectionModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
+use CodeIgniter\HTTP\Files\UploadedFile;
+
 use Config\ItemTypes;
 
 class ItemController extends BaseController
@@ -83,6 +85,123 @@ class ItemController extends BaseController
 		return $metadata;
 	}
 
+	/**
+	 * Validate an optional manual cover upload.
+	 */
+	private function validateCover(): bool
+	{
+		$cover = $this->request->getFile('cover');
+
+		if ($cover === null || $cover->getError() === UPLOAD_ERR_NO_FILE) {
+			return true;
+		}
+
+		return $this->validate([
+			'cover' => [
+				'rules' => 'uploaded[cover]|is_image[cover]|mime_in[cover,image/jpeg,image/png,image/webp]|max_size[cover,10240]',
+				'errors' => [
+					'uploaded' => 'Please select a cover image.',
+					'is_image' => 'The cover must be a valid image.',
+					'mime_in'  => 'Cover must be JPEG, PNG, or WebP.',
+					'max_size' => 'Cover image must not exceed 10 MB.',
+				],
+			],
+		]);
+	}
+
+	/**
+	 * Store a manual cover and replace previous manual covers.
+	 */
+	private function storeManualCover(
+		int $itemId,
+		UploadedFile $cover
+	): bool {
+		$mimeType = $cover->getMimeType();
+
+		$extensions = [
+			'image/jpeg' => 'jpg',
+			'image/png'  => 'png',
+			'image/webp' => 'webp',
+		];
+
+		if (! isset($extensions[$mimeType])) {
+			return false;
+		}
+
+		$directory = 'repository/' . date('Y/m') . '/covers';
+
+		$destination = WRITEPATH . 'uploads/' . $directory;
+
+		if (
+			! is_dir($destination)
+			&& ! mkdir($destination, 0755, true)
+			&& ! is_dir($destination)
+		) {
+			return false;
+		}
+
+		$storedName = bin2hex(random_bytes(16))
+			. '.'
+			. $extensions[$mimeType];
+
+		try {
+			$cover->move($destination, $storedName);
+
+			$fullPath = $destination . '/' . $storedName;
+
+			$fileModel = new ItemFileModel();
+
+			$coverId = $fileModel->insert([
+				'item_id'       => $itemId,
+				'kind'          => 'preview',
+				'original_name' => $cover->getClientName(),
+				'stored_name'   => $storedName,
+				'is_primary'    => false,
+				'disk'          => 'local',
+				'path'          => $directory . '/' . $storedName,
+				'mime_type'     => $mimeType,
+				'extension'     => $extensions[$mimeType],
+				'file_size'     => filesize($fullPath),
+				'checksum'      => hash_file('sha256', $fullPath),
+			]);
+
+			if ($coverId === false) {
+				@unlink($fullPath);
+
+				return false;
+			}
+
+			// Remove previous manual covers only after the new one is saved.
+			$oldCovers = $fileModel
+				->where('item_id', $itemId)
+				->where('kind', 'preview')
+				->where('id !=', $coverId)
+				->findAll();
+
+			foreach ($oldCovers as $oldCover) {
+				$oldPath = WRITEPATH . 'uploads/' . $oldCover['path'];
+
+				$fileModel->delete($oldCover['id']);
+
+				if (is_file($oldPath)) {
+					@unlink($oldPath);
+				}
+			}
+
+			return true;
+		} catch (\Throwable $e) {
+			log_message(
+				'error',
+				'Manual cover upload failed for item {itemId}: {message}',
+				[
+					'itemId'  => $itemId,
+					'message' => $e->getMessage(),
+				]
+			);
+
+			return false;
+		}
+	}
 
 	// Index
 	public function index(): string
@@ -238,6 +357,13 @@ class ItemController extends BaseController
 			$this->request->getPost('metadata_schema')
 		);
 
+		if (! $this->validateCover()) {
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', $this->validator->getErrors());
+		}
+
 		$metadata = $this->collectMetadata(
 			$selectedSchema
 		);
@@ -264,6 +390,20 @@ class ItemController extends BaseController
 				->withInput()
 				->with('errors', $this->itemModel->errors());
 		}
+
+		$itemId = (int) $this->itemModel->getInsertID();
+
+		$cover = $this->request->getFile('cover');
+
+		if (
+			$cover !== null
+			&& $cover->isValid()
+			&& ! $this->storeManualCover($itemId, $cover)
+		) {
+			return redirect()
+				->route('dashboard.items.edit', [$itemId])
+				->with('warning', 'Item created, but cover upload failed.');
+		}		
 
 		return redirect()
 			->route('dashboard.items.index')
@@ -314,6 +454,14 @@ class ItemController extends BaseController
 
 		$fileModel = new ItemFileModel();
 
+		$manualCover = $fileModel
+			->where('item_id', $id)
+			->where('kind', 'preview')
+			->orderBy('id', 'DESC')
+			->first();
+
+		$fileModel = new ItemFileModel();
+
 		$files = $fileModel
 			->where('item_id', $id)
 			->orderBy('id', 'DESC')
@@ -330,6 +478,7 @@ class ItemController extends BaseController
 			'item'    => $item,
 			'files'   => $files,
 			'counter' => $counter,
+			'manualCover' => $manualCover,
 		]);
 	}
 
@@ -345,6 +494,13 @@ class ItemController extends BaseController
 		$selectedSchema = $this->resolveItemType(
 			$this->request->getPost('metadata_schema')
 		);
+
+		if (! $this->validateCover()) {
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', $this->validator->getErrors());
+		}
 
 		$metadata = $this->collectMetadata(
 			$selectedSchema
@@ -369,6 +525,33 @@ class ItemController extends BaseController
 				->back()
 				->withInput()
 				->with('errors', $this->itemModel->errors());
+		}
+
+		$cover = $this->request->getFile('cover');
+
+		if ($cover !== null && $cover->isValid()) {
+			if (! $this->storeManualCover($id, $cover)) {
+				return redirect()
+					->back()
+					->with('warning', 'Item updated, but cover replacement failed.');
+			}
+		} elseif ($this->request->getPost('remove_cover') === '1') {
+			$fileModel = new ItemFileModel();
+
+			$oldCovers = $fileModel
+				->where('item_id', $id)
+				->where('kind', 'preview')
+				->findAll();
+
+			foreach ($oldCovers as $oldCover) {
+				$oldPath = WRITEPATH . 'uploads/' . $oldCover['path'];
+
+				$fileModel->delete($oldCover['id']);
+
+				if (is_file($oldPath)) {
+					@unlink($oldPath);
+				}
+			}
 		}
 
 		return redirect()

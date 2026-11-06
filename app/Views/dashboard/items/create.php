@@ -35,7 +35,8 @@ if (! array_key_exists($selectedSchema, $itemTypes)) {
 
 	<form
 		action="<?= url_to('dashboard.items.store') ?>"
-		method="post">
+		method="post" enctype="multipart/form-data">
+
 		<?= csrf_field() ?>
 
 		<p>
@@ -75,6 +76,20 @@ if (! array_key_exists($selectedSchema, $itemTypes)) {
 				type="text"
 				name="creator"
 				value="<?= old('creator') ?>">
+		</p>
+
+		<p>
+			<label>Cover Image (Optional)</label><br>
+
+			<input
+				type="file"
+				name="cover"
+				accept="image/jpeg,image/png,image/webp"
+			>
+
+			<small>
+				JPEG, PNG, or WebP. Maximum size: 10 MB.
+			</small>
 		</p>
 
 		<p>
