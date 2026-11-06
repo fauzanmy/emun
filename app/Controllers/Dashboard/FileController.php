@@ -11,6 +11,41 @@ use CodeIgniter\Exceptions\PageNotFoundException;
 
 class FileController extends BaseController
 {
+	private const ALLOWED_UPLOAD_MIME_TYPES = [
+		'image/jpeg',
+		'image/png',
+		'image/gif',
+		'image/webp',
+		'application/pdf',
+		'application/zip',
+		'text/plain',
+		'audio/mpeg',
+		'audio/ogg',
+		'audio/wav',
+		'video/mp4',
+		'video/webm',
+
+		// Microsoft Office (modern)
+		'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+		'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+		'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+
+		// Microsoft Office (legacy)
+		'application/msword',
+		'application/vnd.ms-excel',
+		'application/vnd.ms-powerpoint',
+
+		// LibreOffice / OpenDocument
+		'application/vnd.oasis.opendocument.text',
+		'application/vnd.oasis.opendocument.spreadsheet',
+		'application/vnd.oasis.opendocument.presentation',
+
+		// Other document formats
+		'application/rtf',
+		'text/rtf',
+		'text/csv',
+	];
+
 	protected ItemFileModel $fileModel;
 
 	protected ItemModel $itemModel;
@@ -99,10 +134,36 @@ class FileController extends BaseController
 
 		$uploadedFile = $this->request->getFile('file');
 
-		$originalName = $uploadedFile->getClientName();
-		$mimeType     = $uploadedFile->getClientMimeType();
-		$extension    = $uploadedFile->getClientExtension();
-		$fileSize     = $uploadedFile->getSize();
+		$mimeType = $this->detectMimeType($uploadedFile->getTempName());
+
+		if (
+			$mimeType === null
+			|| ! in_array($mimeType, self::ALLOWED_UPLOAD_MIME_TYPES, true)
+		) {
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', [
+					'file' => 'This file type is not allowed.',
+				]);
+		}
+
+		if ($uploadedFile->getSize() <= 0) {
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', [
+					'file' => 'Empty files are not allowed.',
+				]);
+		}
+
+		$originalName = $this->sanitizeFilename(
+			$uploadedFile->getClientName()
+		);
+
+		$extension = $this->extensionForMimeType($mimeType);
+		$fileSize  = $uploadedFile->getSize();
+
 		$storedName   = $uploadedFile->getRandomName();
 		$kind         = $this->request->getPost('kind');
 
@@ -277,7 +338,6 @@ class FileController extends BaseController
 	/**
 	 * View file.
 	 */
-	
 	public function view(int $id)
 	{
 		$file = $this->fileModel->find($id);
@@ -292,24 +352,41 @@ class FileController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
+		$mimeType = $this->detectMimeType($fullPath)
+			?? 'application/octet-stream';
+
+		$filename = $this->sanitizeFilename(
+			$file['original_name']
+		);
+
+		// Only allow safe raster images and PDF to be displayed inline.
+		$inlineTypes = [
+			'image/jpeg',
+			'image/png',
+			'image/gif',
+			'image/webp',
+			'application/pdf',
+		];
+
 		$this->counterModel->incrementView(
 			(int) $file['item_id']
 		);
 
+		if (! in_array($mimeType, $inlineTypes, true)) {
+			return $this->response
+				->download($fullPath, null)
+				->setFileName($filename)
+				->setHeader('X-Content-Type-Options', 'nosniff');
+		}
+
 		return $this->response
-			->setHeader(
-				'Content-Type',
-				$file['mime_type']
-			)
+			->setHeader('Content-Type', $mimeType)
 			->setHeader(
 				'Content-Disposition',
-				'inline; filename="' .
-				$file['original_name'] .
-				'"'
+				$this->contentDisposition($filename, 'inline')
 			)
-			->setBody(
-				file_get_contents($fullPath)
-			);
+			->setHeader('X-Content-Type-Options', 'nosniff')
+			->setBody(file_get_contents($fullPath));
 	}
 
 	/**
@@ -333,9 +410,15 @@ class FileController extends BaseController
 			(int) $file['item_id']
 		);
 
+		$filename = $this->sanitizeFilename(
+			$file['original_name']
+		);
+
 		return $this->response
 			->download($fullPath, null)
-			->setFileName($file['original_name']);
+			->setFileName($filename)
+			->setHeader('X-Content-Type-Options', 'nosniff');
+
 	}
 
 	/**
@@ -360,5 +443,119 @@ class FileController extends BaseController
 		return redirect()
 			->route('dashboard.files.index', [$file['item_id']])
 			->with('success', 'File deleted successfully.');
+	}
+
+	/**
+	 * Detect MIME type from actual file content.
+	 */
+	private function detectMimeType(string $path): ?string
+	{
+		if (! function_exists('finfo_open')) {
+			return null;
+		}
+
+		$finfo = finfo_open(FILEINFO_MIME_TYPE);
+
+		if ($finfo === false) {
+			return null;
+		}
+
+		try {
+			$mimeType = finfo_file($finfo, $path);
+
+			if (! is_string($mimeType) || $mimeType === '') {
+				return null;
+			}
+
+			return strtolower(trim($mimeType));
+		} finally {
+			finfo_close($finfo);
+		}
+	}
+
+	/**
+	 * Get a safe extension from detected MIME type.
+	 */
+	private function extensionForMimeType(string $mimeType): string
+	{
+		$extensions = [
+			'image/jpeg' => 'jpg',
+			'image/png'  => 'png',
+			'image/gif'  => 'gif',
+			'image/webp' => 'webp',
+			'application/pdf' => 'pdf',
+			'application/zip' => 'zip',
+			'text/plain' => 'txt',
+			'audio/mpeg' => 'mp3',
+			'audio/ogg'  => 'ogg',
+			'audio/wav'  => 'wav',
+			'video/mp4'  => 'mp4',
+			'video/webm' => 'webm',
+			// Microsoft Office
+			'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => 'docx',
+			'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => 'xlsx',
+			'application/vnd.openxmlformats-officedocument.presentationml.presentation' => 'pptx',
+
+			'application/msword' => 'doc',
+			'application/vnd.ms-excel' => 'xls',
+			'application/vnd.ms-powerpoint' => 'ppt',
+
+			// LibreOffice / OpenDocument
+			'application/vnd.oasis.opendocument.text' => 'odt',
+			'application/vnd.oasis.opendocument.spreadsheet' => 'ods',
+			'application/vnd.oasis.opendocument.presentation' => 'odp',
+
+			// Other document formats
+			'application/rtf' => 'rtf',
+			'text/rtf' => 'rtf',
+			'text/csv' => 'csv',
+		];
+
+		return $extensions[$mimeType] ?? 'bin';
+	}
+
+	/**
+	 * Sanitize a filename for storage and HTTP headers.
+	 */
+	private function sanitizeFilename(string $filename): string
+	{
+		$filename = str_replace('\\', '/', $filename);
+		$filename = basename($filename);
+
+		$filename = preg_replace(
+			'/[\x00-\x1F\x7F]/',
+			'',
+			$filename
+		) ?? '';
+
+		$filename = trim($filename);
+
+		return $filename !== '' ? $filename : 'file';
+	}
+
+	/**
+	 * Build a safe Content-Disposition header.
+	 */
+	private function contentDisposition(
+		string $filename,
+		string $disposition
+	): string {
+		$asciiFilename = preg_replace(
+			'/[^\x20-\x7E]/',
+			'_',
+			$filename
+		) ?? 'file';
+
+		$asciiFilename = str_replace(
+			['\\', '"'],
+			'_',
+			$asciiFilename
+		);
+
+		return $disposition
+			. '; filename="'
+			. $asciiFilename
+			. '"; filename*=UTF-8\'\''
+			. rawurlencode($filename);
 	}
 }
