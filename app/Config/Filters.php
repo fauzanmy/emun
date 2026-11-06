@@ -90,7 +90,7 @@ class Filters extends BaseFilters
     public array $globals = [
         'before' => [
 			'install',
-            // 'csrf',
+            'csrf',
             // 'invalidchars',
         ],
         'after' => [

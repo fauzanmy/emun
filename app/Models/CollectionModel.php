@@ -27,8 +27,11 @@ class CollectionModel extends Model
 	];
 
 	protected $validationRules = [
-		'name'       => 'required|max_length[200]',
+		'parent_id'   => 'permit_empty|is_natural_no_zero',
+		'name'        => 'required|max_length[200]',
+		'description' => 'permit_empty',
 		'visibility' => 'required|in_list[private,internal,public]',
+		'sort_order'  => 'permit_empty|integer|greater_than_equal_to[0]',
 	];
 
 	public function generateUniqueSlug(string $name): string
