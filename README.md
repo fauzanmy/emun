@@ -62,9 +62,9 @@ Supported groups:
 
 - `superadmin`
 - `admin`
-- `developer`
+- `editor`
+- `author`
 - `user`
-- `beta`
 
 ### Theme System
 
