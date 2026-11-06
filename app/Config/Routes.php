@@ -75,7 +75,7 @@ $routes->group('dash', ['filter' => 'auth'], static function ($routes) {
 // Admin Routes
 // --------------------------------------------------------------------
 
-$routes->group('dash', ['filter' => 'group:admin'], static function ($routes) {
++$routes->group('dash', ['filter' => ['auth', 'group:admin']], static function ($routes) {
 
 	/**
 	 * Settings Routes
