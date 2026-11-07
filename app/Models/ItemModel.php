@@ -66,6 +66,8 @@ class ItemModel extends Model
 	{
 		return $builder
 			->where('items.status', 'published')
+			->where('items.deleted_at', null)
+			->where('collections.deleted_at', null)
 			->where('collections.visibility', 'public');
 	}
 
@@ -81,6 +83,8 @@ class ItemModel extends Model
 	{
 		return $builder
 			->where('items.status', 'published')
+			->where('items.deleted_at', null)
+			->where('collections.deleted_at', null)
 			->whereIn('collections.visibility', [
 				'public',
 				'internal',
