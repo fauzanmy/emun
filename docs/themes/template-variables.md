@@ -210,6 +210,7 @@ Each record contains the item fields:
 | `collection_id` | Parent collection ID |
 | `uploaded_by` | User ID of the uploader |
 | `title` | Item title |
+| `description` | Short item description; nullable, up to 200 characters |
 | `slug` | Item URL identifier |
 | `item_type` | Item type |
 | `item_date` | Item date |
@@ -278,6 +279,7 @@ Contains the item's database fields:
 - `collection_id`
 - `uploaded_by`
 - `title`
+- `description`
 - `slug`
 - `item_type`
 - `item_date`
@@ -289,6 +291,9 @@ Contains the item's database fields:
 - `created_at`
 - `updated_at`
 - `deleted_at`
+
+The `description` field contains an optional short description of the item.
+It can be used to provide a concise summary on the public item page.
 
 The `metadata` field stores the item's JSON metadata. Its structure depends on the metadata schema used by the item.
 
@@ -350,6 +355,10 @@ The controller increments the view count before passing the counter to the templ
 
 ```php
 <h1><?= esc($item['title']) ?></h1>
+
+<?php if (! empty($item['description'])) : ?>
+    <p><?= esc($item['description']) ?></p>
+<?php endif ?>
 
 <p>
     Collection:

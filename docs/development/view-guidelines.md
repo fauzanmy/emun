@@ -457,6 +457,7 @@ Structure:
     'ulid',
     'collection_id',
     'title',
+     'description',
     'slug',
     'status',
     'metadata',

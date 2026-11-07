@@ -353,6 +353,9 @@ Item structure:
     'collection_id' => int,
 
     'title' => string,
+    
+    'description' => ?string,
+    
     'slug' => string,
 
     'status' => string,

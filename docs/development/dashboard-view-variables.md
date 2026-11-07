@@ -429,6 +429,8 @@ Structure:
 
         'title' => string,
 
+        'description' => ?string,
+
         'slug' => string,
 
         'status' => string,
@@ -463,6 +465,8 @@ Structure:
     'collection_id' => int,
 
     'title' => string,
+
+    'description' => ?string,
 
     'slug' => string,
 
