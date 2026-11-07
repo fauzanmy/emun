@@ -56,16 +56,17 @@ class ItemController extends BaseController
 	}
 
 	/**
-	 * Keep only metadata fields allowed by the selected item type.
+	 * Collect validated metadata fields for the selected schema.
 	 *
-	 * @return array<string, mixed>
+	 * @return array<string, string>
 	 */
 	private function collectMetadata(string $itemType): array
 	{
 		$config = config(ItemTypes::class);
-		$submittedMetadata = $this->request->getPost('metadata') ?? [];
 
-		if (! is_array($submittedMetadata)) {
+		$submitted = $this->request->getPost('metadata') ?? [];
+
+		if (! is_array($submitted)) {
 			return [];
 		}
 
@@ -73,9 +74,23 @@ class ItemController extends BaseController
 		$metadata = [];
 
 		foreach ($fields as $field) {
-			$value = $submittedMetadata[$field] ?? null;
+			$value = $submitted[$field] ?? null;
 
 			if ($value === null || $value === '') {
+				continue;
+			}
+
+			if (! is_string($value)) {
+				continue;
+			}
+
+			$value = trim($value);
+
+			if ($value === '') {
+				continue;
+			}
+
+			if (mb_strlen($value) > 2000) {
 				continue;
 			}
 

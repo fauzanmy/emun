@@ -9,6 +9,7 @@ use CodeIgniter\Model;
 class ItemModel extends Model
 {
 	protected $table            = 'items';
+
 	protected $primaryKey       = 'id';
 
 	protected $useSoftDeletes   = true;
@@ -39,14 +40,13 @@ class ItemModel extends Model
 	|--------------------------------------------------------------------------
 	*/
 	protected $validationRules = [
-		'title'           => 'required|max_length[500]',
-		'description'     => 'permit_empty|max_length[200]',
+		'title'           => 'required|string|max_length[500]',
+		'description'     => 'permit_empty|string|max_length[255]',
 		'collection_id'   => 'required|is_natural_no_zero',
-		'item_type'       => 'required|max_length[50]',
-		'metadata_schema' => 'permit_empty|max_length[100]',
+		'item_type'       => 'required|in_list[general,document,thesis,book,photo,video,dataset]',
+		'metadata_schema' => 'permit_empty|in_list[general,document,thesis,book,photo,video,dataset]',
 		'status'          => 'required|in_list[draft,published,archived]',
 	];
-
 
 	/*
 	|--------------------------------------------------------------------------
@@ -102,4 +102,37 @@ class ItemModel extends Model
 	{
 		return $builder;
 	}
+
+	/**
+	 * Generate a unique item slug.
+	 */
+	public function generateUniqueSlug(
+		string $title,
+		?int $ignoreId = null
+	): string {
+		$original = url_title($title, '-', true);
+
+		if ($original === '') {
+			$original = 'item';
+		}
+
+		$slug = $original;
+		$counter = 1;
+
+		while (true) {
+			$builder = $this->db->table($this->table)
+				->where('slug', $slug);
+
+			if ($ignoreId !== null) {
+				$builder->where('id !=', $ignoreId);
+			}
+
+			if ($builder->countAllResults() === 0) {
+				return $slug;
+			}
+
+			$slug = $original . '-' . $counter;
+			$counter++;
+		}
+	}	
 }
