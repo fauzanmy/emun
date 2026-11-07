@@ -45,6 +45,12 @@ class Items extends BaseMigration
 				'null'       => false,
 			],
 
+			'description' => [
+				'type'       => 'VARCHAR',
+				'constraint' => 255,
+				'null'       => true,
+			],
+
 			'slug' => [
 				'type'		=> 'VARCHAR',
 				'constraint'=> 255,

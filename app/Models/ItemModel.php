@@ -22,6 +22,7 @@ class ItemModel extends Model
 		'collection_id',
 		'uploaded_by',
 		'title',
+	    'description',
 		'slug',
 		'item_type',
 		'item_date',
@@ -39,6 +40,7 @@ class ItemModel extends Model
 	*/
 	protected $validationRules = [
 		'title'           => 'required|max_length[500]',
+		'description'     => 'permit_empty|max_length[200]',
 		'collection_id'   => 'required|is_natural_no_zero',
 		'item_type'       => 'required|max_length[50]',
 		'metadata_schema' => 'permit_empty|max_length[100]',
