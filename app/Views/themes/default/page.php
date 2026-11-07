@@ -26,6 +26,10 @@
 
 	<h1><?= esc($item['title']) ?></h1>
 
+	<?php if (! empty($item['description'])) : ?>
+    	<p><?= esc($item['description']) ?></p>
+	<?php endif ?>
+
 	<?php if ($thumbnail !== null) : ?>
 
 		<div class="item-thumbnail">

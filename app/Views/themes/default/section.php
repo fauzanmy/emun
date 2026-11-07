@@ -54,6 +54,10 @@
 					<?= esc($item['title']) ?>
 				</a>
 
+				<?php if (! empty($item['description'])) : ?>
+					<p><?= esc($item['description']) ?></p>
+				<?php endif ?>
+
 				
 				<?php if (! empty($item['item_date'])) : ?>
 					(<?= esc($item['item_date']) ?>)
