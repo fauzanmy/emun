@@ -42,9 +42,9 @@ class ItemController extends BaseController
 	}
 
 	// Resolve item Type
-	private function resolveItemType(?string $type, string $fallback = 'general'): string
+	private function resolveItemType(mixed $type, string $fallback = 'general'): string
 	{
-		if ($type !== null && array_key_exists($type, $this->availableItemTypes)) {
+		if (is_string($type) && array_key_exists($type, $this->availableItemTypes)) {
 			return $type;
 		}
 
@@ -53,6 +53,16 @@ class ItemController extends BaseController
 		}
 
 		return 'general';
+	}
+
+	/**
+	 * Read a POST field as a trimmed string. Non-string input becomes ''.
+	 */
+	private function postString(string $key): string
+	{
+		$value = $this->request->getPost($key);
+
+		return is_string($value) ? trim($value) : '';
 	}
 
 	/**
@@ -221,11 +231,16 @@ class ItemController extends BaseController
 	// Index
 	public function index(): string
 	{
-		$keyword      = trim((string) $this->request->getGet('q'));
-		$collectionId = (int) $this->request->getGet('collection');
-		$status       = trim((string) $this->request->getGet('status'));
-		$sort         = trim((string) $this->request->getGet('sort'));
-		$view         = trim((string) $this->request->getGet('view'));
+		$getString = static function (mixed $value): string {
+			return is_string($value) ? trim($value) : '';
+		};
+
+		$keyword      = $getString($this->request->getGet('q'));
+		$collectionId = (int) $getString($this->request->getGet('collection'));
+		$status       = $getString($this->request->getGet('status'));
+		$sort         = $getString($this->request->getGet('sort'));
+		$view         = $getString($this->request->getGet('view'));
+
 		$isTrashView  = $view === 'trash';
 
 		/*
@@ -383,9 +398,9 @@ class ItemController extends BaseController
 			$selectedSchema
 		);
 
-		$title = trim((string) $this->request->getPost('title'));
+		$title = $this->postString('title');
 
-		$description = trim((string) $this->request->getPost('description'));
+		$description = $this->postString('description');
 
 		$data = [
 			'ulid'             => generate_ulid(),
@@ -393,7 +408,7 @@ class ItemController extends BaseController
 			'uploaded_by'      => auth()->id(),
 			'title'            => $title,
 			'description'	   => $description !== '' ? $description : null,
-			'slug'             => url_title($title, '-', true),
+			'slug'             => $this->itemModel->generateUniqueSlug($title),
 			'item_type'        => $this->request->getPost('item_type'),
 			'item_date'        => $this->request->getPost('item_date'),
 			'status'           => $this->request->getPost('status'),
@@ -524,15 +539,15 @@ class ItemController extends BaseController
 			$selectedSchema
 		);
 
-		$title = trim((string) $this->request->getPost('title'));
+		$title = $this->postString('title');
 
-		$description = trim((string) $this->request->getPost('description'));
+		$description = $this->postString('description');
 
 		$data = [
 			'collection_id' => $this->request->getPost('collection_id'),
 			'title'         => $title,
 			'description'   => $description !== '' ? $description : null,
-			'slug'          => url_title($title, '-', true),
+			'slug'          => $this->itemModel->generateUniqueSlug($title, $id),
 			'item_type'     => $this->request->getPost('item_type'),
 			'item_date'     => $this->request->getPost('item_date'),
 			'status'        => $this->request->getPost('status'),

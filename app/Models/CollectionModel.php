@@ -36,12 +36,13 @@ class CollectionModel extends Model
 
 	public function generateUniqueSlug(string $name): string
 	{
-		$slug = url_title($name, '-', true);
+		$original = url_title($name, '-', true);
+		$original = $original !== '' ? $original : 'collection';
 
-		$original = $slug;
+		$slug    = $original;
 		$counter = 1;
 
-		while ($this->where('slug', $slug)->countAllResults() > 0) {
+		while ($this->withDeleted()->where('slug', $slug)->countAllResults() > 0) {
 			$slug = $original . '-' . $counter;
 			$counter++;
 		}

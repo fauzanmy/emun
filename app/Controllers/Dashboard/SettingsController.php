@@ -25,11 +25,11 @@ class SettingsController extends BaseController
 	public function save()
 	{
 		$rules = [
-			'siteTitle'    => 'required|min_length[3]',
-			'siteTagline'  => 'permit_empty|max_length[255]',
-			'siteDesc'     => 'permit_empty|max_length[500]',
-			'siteLogo'     => 'permit_empty',
-			'siteFavicon'  => 'permit_empty',
+			'siteTitle'    => 'required|string|min_length[3]|max_length[100]',
+			'siteTagline'  => 'permit_empty|string|max_length[255]',
+			'siteDesc'     => 'permit_empty|string|max_length[500]',
+			'siteLogo'     => 'permit_empty|string|max_length[500]|valid_url_strict[https]',
+			'siteFavicon'  => 'permit_empty|string|max_length[500]|valid_url_strict[https]',
 			'recentItems'  => 'required|is_natural_no_zero|less_than_equal_to[50]',
 		];
 
@@ -40,14 +40,16 @@ class SettingsController extends BaseController
 				->with('errors', $this->validator->getErrors());
 		}
 
-		setting()->setMany([
-			'Site.siteTitle'    => $this->request->getPost('siteTitle'),
-			'Site.siteTagline'  => $this->request->getPost('siteTagline'),
-			'Site.siteDesc'     => $this->request->getPost('siteDesc'),
-			'Site.siteLogo'     => $this->request->getPost('siteLogo'),
-			'Site.siteFavicon'  => $this->request->getPost('siteFavicon'),
+		$data = $this->validator->getValidated();
 
-			'Site.recentItems'  => (int) $this->request->getPost('recentItems'),
+		setting()->setMany([
+			'Site.siteTitle'    => trim($data['siteTitle']),
+			'Site.siteTagline'  => trim($data['siteTagline'] ?? ''),
+			'Site.siteDesc'     => trim($data['siteDesc'] ?? ''),
+			'Site.siteLogo'     => trim($data['siteLogo'] ?? ''),
+			'Site.siteFavicon'  => trim($data['siteFavicon'] ?? ''),
+
+			'Site.recentItems'  => (int) $data['recentItems'],
 		]);
 
 		return redirect()

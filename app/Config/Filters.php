@@ -45,6 +45,7 @@ class Filters extends BaseFilters
         // Shield filters
         'auth'          => SessionAuth::class,
         'auth-token'    => TokenAuth::class,
+        'auth-rates'    => \CodeIgniter\Shield\Filters\AuthRates::class,
         'chainauth'     => ChainAuth::class,
         'group'         => GroupFilter::class,
         'permission'    => PermissionFilter::class,
@@ -91,11 +92,11 @@ class Filters extends BaseFilters
         'before' => [
 			'install',
             'csrf',
-            // 'invalidchars',
+            'invalidchars',
         ],
         'after' => [
             // 'honeypot',
-            // 'secureheaders',
+            'secureheaders',
         ],
     ];
 
@@ -123,5 +124,9 @@ class Filters extends BaseFilters
      *
      * @var array<string, array<string, list<string>>>
      */
-    public array $filters = [];
+    public array $filters = [
+        'auth-rates' => [
+            'before' => ['login*', 'register', 'auth/*'],
+        ],
+    ];
 }

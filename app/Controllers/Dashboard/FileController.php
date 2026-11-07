@@ -164,7 +164,7 @@ class FileController extends BaseController
 		$extension = $this->extensionForMimeType($mimeType);
 		$fileSize  = $uploadedFile->getSize();
 
-		$storedName   = $uploadedFile->getRandomName();
+		$storedName   = bin2hex(random_bytes(16)) . '.' . $extension;
 		$kind         = $this->request->getPost('kind');
 
 		$directory = 'repository/' . date('Y/m');
@@ -190,8 +190,19 @@ class FileController extends BaseController
 			'checksum'      => hash_file('sha256', $fullPath),
 		]);
 
+		if ($fileId === false) {
+			@unlink($fullPath);
+
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', $this->fileModel->errors() ?: [
+					'file' => 'Failed to save file.',
+				]);
+		}
+
 		// Generate an automatic thumbnail for the selected original image.
-		if ($kind === 'original' && $fileId !== false) {
+		if ($kind === 'original') {
 			$generatedPath = null;
 
 			try {

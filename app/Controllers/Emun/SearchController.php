@@ -10,9 +10,14 @@ class SearchController extends BaseController
 {
 	public function index()
 	{
-		$keyword      = trim((string) $this->request->getGet('q'));
-		$collectionId = (int) $this->request->getGet('collection');
-		$sort         = trim((string) $this->request->getGet('sort'));
+		$q    = $this->request->getGet('q');
+		$sort = $this->request->getGet('sort');
+
+		$keyword      = is_string($q) ? mb_substr(trim($q), 0, 100) : '';
+		$collectionId = (int) (is_string($this->request->getGet('collection'))
+			? $this->request->getGet('collection')
+			: 0);
+		$sort         = is_string($sort) ? trim($sort) : '';
 
 		$itemModel = new ItemModel();
 
@@ -139,7 +144,10 @@ class SearchController extends BaseController
 			'collectionId' => $collectionId,
 			'sort'         => $sort,
 
-			'collections'  => $collectionModel->findAll(),
+			'collections'  => $collectionModel
+				->where('visibility', 'public')
+				->orderBy('name', 'ASC')
+				->findAll(),
 
 			'items'        => $items,
 			'pager'        => $itemModel->pager,
