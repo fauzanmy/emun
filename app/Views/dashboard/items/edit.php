@@ -77,6 +77,22 @@ if (! array_key_exists($selectedSchema, $itemTypes)) {
 		</p>
 
 		<p>
+			<label>Description</label><br>
+
+			<textarea
+				name="description"
+				rows="3"
+				maxlength="200"
+			><?= old('description', $item['description'] ?? '') ?></textarea>
+
+			<br>
+
+			<small>
+				Short description. Maximum 200 characters.
+			</small>
+		</p>
+
+		<p>
 			<label>Creator</label><br>
 
 			<input

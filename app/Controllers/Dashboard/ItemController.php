@@ -370,11 +370,14 @@ class ItemController extends BaseController
 
 		$title = trim((string) $this->request->getPost('title'));
 
+		$description = trim((string) $this->request->getPost('description'));
+
 		$data = [
 			'ulid'             => generate_ulid(),
 			'collection_id'    => $this->request->getPost('collection_id'),
 			'uploaded_by'      => auth()->id(),
 			'title'            => $title,
+			'description'	   => $description !== '' ? $description : null,
 			'slug'             => url_title($title, '-', true),
 			'item_type'        => $this->request->getPost('item_type'),
 			'item_date'        => $this->request->getPost('item_date'),
@@ -508,9 +511,12 @@ class ItemController extends BaseController
 
 		$title = trim((string) $this->request->getPost('title'));
 
+		$description = trim((string) $this->request->getPost('description'));
+
 		$data = [
 			'collection_id' => $this->request->getPost('collection_id'),
 			'title'         => $title,
+			'description'   => $description !== '' ? $description : null,
 			'slug'          => url_title($title, '-', true),
 			'item_type'     => $this->request->getPost('item_type'),
 			'item_date'     => $this->request->getPost('item_date'),
