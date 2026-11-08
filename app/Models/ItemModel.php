@@ -42,7 +42,9 @@ class ItemModel extends Model
 	protected $validationRules = [
 		'title'           => 'required|string|max_length[500]',
 		'description'     => 'permit_empty|string|max_length[255]',
-		'collection_id'   => 'required|is_natural_no_zero',
+		'collection_id'   => 'required|is_natural_no_zero|is_not_unique[collections.id]',
+		'item_date'       => 'permit_empty|valid_date[Y-m-d]',
+		'creator'         => 'permit_empty|string|max_length[255]',
 		'item_type'       => 'required|in_list[general,document,thesis,book,photo,video,dataset]',
 		'metadata_schema' => 'permit_empty|in_list[general,document,thesis,book,photo,video,dataset]',
 		'status'          => 'required|in_list[draft,published,archived]',

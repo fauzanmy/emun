@@ -66,6 +66,70 @@ class ItemController extends BaseController
 	}
 
 	/**
+	 * Return the posted collection ID only when that collection exists
+	 * and is not soft-deleted.
+	 */
+	private function resolveCollectionId(): ?int
+	{
+		$value = $this->postString('collection_id');
+
+		if ($value === '' || ! ctype_digit($value) || (int) $value < 1) {
+			return null;
+		}
+
+		return $this->collectionModel->find((int) $value) !== null
+			? (int) $value
+			: null;
+	}
+
+	/**
+	 * Permanently delete a trashed item together with its file records,
+	 * counters, and physical files. Returns false if the item does not
+	 * exist or is not in the trash.
+	 */
+	private function purgeItem(int $id): bool
+	{
+		$model = new ItemModel();
+
+		$item = $model->withDeleted()->find($id);
+
+		if ($item === null || $item['deleted_at'] === null) {
+			return false;
+		}
+
+		$fileModel = new ItemFileModel();
+
+		$paths = array_column(
+			$fileModel->where('item_id', $id)->findAll(),
+			'path'
+		);
+
+		$db = \Config\Database::connect();
+		$db->transStart();
+
+		$fileModel->where('item_id', $id)->delete();
+		(new ItemCounterModel())->where('item_id', $id)->delete();
+		$model->delete($id, true);
+
+		$db->transComplete();
+
+		if ($db->transStatus() === false) {
+			return false;
+		}
+
+		// Remove physical files only after the database commit succeeded.
+		foreach ($paths as $path) {
+			$fullPath = WRITEPATH . 'uploads/' . $path;
+
+			if (is_file($fullPath)) {
+				@unlink($fullPath);
+			}
+		}
+
+		return true;
+	}
+
+	/**
 	 * Collect validated metadata fields for the selected schema.
 	 *
 	 * @return array<string, string>
@@ -394,6 +458,17 @@ class ItemController extends BaseController
 				->with('errors', $this->validator->getErrors());
 		}
 
+		$collectionId = $this->resolveCollectionId();
+
+		if ($collectionId === null) {
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', [
+					'collection_id' => 'Please select a valid collection.',
+				]);
+		}
+
 		$metadata = $this->collectMetadata(
 			$selectedSchema
 		);
@@ -402,17 +477,20 @@ class ItemController extends BaseController
 
 		$description = $this->postString('description');
 
+		$itemDate = $this->postString('item_date');
+		$creator  = $this->postString('creator');
+
 		$data = [
 			'ulid'             => generate_ulid(),
-			'collection_id'    => $this->request->getPost('collection_id'),
+			'collection_id'    => $collectionId,
 			'uploaded_by'      => auth()->id(),
 			'title'            => $title,
 			'description'	   => $description !== '' ? $description : null,
 			'slug'             => $this->itemModel->generateUniqueSlug($title),
-			'item_type'        => $this->request->getPost('item_type'),
-			'item_date'        => $this->request->getPost('item_date'),
-			'status'           => $this->request->getPost('status'),
-			'creator'          => $this->request->getPost('creator'),
+			'item_type'        => $this->postString('item_type'),
+			'item_date'        => $itemDate !== '' ? $itemDate : null,
+			'status'           => $this->postString('status'),
+			'creator'          => $creator !== '' ? $creator : null,
 			'metadata_schema'  => $selectedSchema,
 			'metadata'         => json_encode($metadata, JSON_UNESCAPED_UNICODE),
 		];
@@ -535,6 +613,17 @@ class ItemController extends BaseController
 				->with('errors', $this->validator->getErrors());
 		}
 
+		$collectionId = $this->resolveCollectionId();
+
+		if ($collectionId === null) {
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', [
+					'collection_id' => 'Please select a valid collection.',
+				]);
+		}
+
 		$metadata = $this->collectMetadata(
 			$selectedSchema
 		);
@@ -543,15 +632,18 @@ class ItemController extends BaseController
 
 		$description = $this->postString('description');
 
+		$itemDate = $this->postString('item_date');
+		$creator  = $this->postString('creator');
+
 		$data = [
-			'collection_id' => $this->request->getPost('collection_id'),
+			'collection_id' => $collectionId,
 			'title'         => $title,
 			'description'   => $description !== '' ? $description : null,
 			'slug'          => $this->itemModel->generateUniqueSlug($title, $id),
-			'item_type'     => $this->request->getPost('item_type'),
-			'item_date'     => $this->request->getPost('item_date'),
-			'status'        => $this->request->getPost('status'),
-			'creator'       => $this->request->getPost('creator'),
+			'item_type'     => $this->postString('item_type'),
+			'item_date'     => $itemDate !== '' ? $itemDate : null,
+			'status'        => $this->postString('status'),
+			'creator'       => $creator !== '' ? $creator : null,
 			'metadata_schema' => $selectedSchema,
 			'metadata'      => json_encode($metadata, JSON_UNESCAPED_UNICODE),
 		];
@@ -727,21 +819,17 @@ class ItemController extends BaseController
 			// Permanently delete selected items
 			case 'force_delete':
 
-			$model = new ItemModel();
+				$deleted = 0;
 
-			foreach ($itemIds as $id) {
+				foreach ($itemIds as $id) {
+					if ($this->purgeItem($id)) {
+						$deleted++;
+					}
+				}
 
-				$model
-					->withDeleted()
-					->delete(
-						$id,
-						true
-					);
-			}
+				$message = $deleted . ' item(s) permanently deleted.';
 
-			$message = 'Items permanently deleted.';
-
-			break;
+				break;
 
 			// Restore selected items from trash
 			default:
@@ -765,22 +853,15 @@ class ItemController extends BaseController
 	// Force Delete
 	public function forceDelete(int $id): RedirectResponse
 	{
-		$model = new ItemModel();
-
-		$item = $model->withDeleted()->find($id);
-
-		if ($item === null) {
-			throw PageNotFoundException::forPageNotFound();
+		if (! $this->purgeItem($id)) {
+			return redirect()
+				->back()
+				->with('error', 'Item not found in trash.');
 		}
-
-		$model->withDeleted()->delete($id, true);
 
 		return redirect()
 			->back()
-			->with(
-				'success',
-				'Item permanently deleted'
-			);
+			->with('success', 'Item permanently deleted.');
 	}
 
 }

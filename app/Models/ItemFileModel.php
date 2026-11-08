@@ -8,6 +8,12 @@ use CodeIgniter\Model;
 
 class ItemFileModel extends Model
 {
+	/**
+	 * File kinds that may be downloaded from the public site.
+	 * Previews/thumbnails are served via the thumbnail endpoint only.
+	 */
+	public const PUBLIC_KINDS = ['original', 'attachment'];
+
 	protected $table = 'item_files';
 
 	protected $primaryKey = 'id';

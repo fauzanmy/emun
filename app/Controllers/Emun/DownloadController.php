@@ -18,7 +18,10 @@ class DownloadController extends BaseController
 		$itemModel     = new ItemModel();
 		$collectionModel = new CollectionModel();
 
-		$file = $fileModel->find($fileId);
+		$file = $fileModel
+			->where('id', $fileId)
+			->whereIn('kind', ItemFileModel::PUBLIC_KINDS)
+			->first();
 
 		if ($file === null) {
 			throw PageNotFoundException::forPageNotFound();

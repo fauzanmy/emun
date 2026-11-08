@@ -46,6 +46,17 @@ class FileController extends BaseController
 		'text/csv',
 	];
 
+	/**
+	 * Kinds served as images on the public site must be real raster images.
+	 */
+	private const IMAGE_ONLY_KINDS = ['preview', 'thumbnail'];
+
+	private const IMAGE_MIME_TYPES = [
+		'image/jpeg',
+		'image/png',
+		'image/webp',
+	];
+
 	protected ItemFileModel $fileModel;
 
 	protected ItemModel $itemModel;
@@ -154,6 +165,18 @@ class FileController extends BaseController
 				->withInput()
 				->with('errors', [
 					'file' => 'Empty files are not allowed.',
+				]);
+		}
+
+		if (
+			in_array($this->request->getPost('kind'), self::IMAGE_ONLY_KINDS, true)
+			&& ! in_array($mimeType, self::IMAGE_MIME_TYPES, true)
+		) {
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', [
+					'file' => 'Preview and thumbnail files must be JPEG, PNG, or WebP images.',
 				]);
 		}
 
@@ -336,8 +359,22 @@ class FileController extends BaseController
 				->with('errors', $this->validator->getErrors());
 		}
 
+		$newKind = $this->request->getPost('kind');
+
+		if (
+			in_array($newKind, self::IMAGE_ONLY_KINDS, true)
+			&& ! in_array($file['mime_type'], self::IMAGE_MIME_TYPES, true)
+		) {
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', [
+					'kind' => 'Only JPEG, PNG, or WebP images can be used as preview or thumbnail.',
+				]);
+		}
+
 		$this->fileModel->update($id, [
-			'kind'       => $this->request->getPost('kind'),
+			'kind'       => $newKind,
 			'is_primary' => (bool) $this->request->getPost('is_primary'),
 		]);
 

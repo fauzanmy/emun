@@ -27,7 +27,7 @@ class CollectionModel extends Model
 	];
 
 	protected $validationRules = [
-		'parent_id'   => 'permit_empty|is_natural_no_zero',
+		'parent_id'   => 'permit_empty|is_natural_no_zero|is_not_unique[collections.id]',
 		'name'        => 'required|max_length[200]',
 		'description' => 'permit_empty',
 		'visibility' => 'required|in_list[private,internal,public]',

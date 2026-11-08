@@ -63,10 +63,10 @@ class ItemController extends BaseController
 			->orderBy('id', 'DESC')
 			->first();
 
-		// Get downloadable files, excluding thumbnails.
+		// Get publicly downloadable files only.
 		$files = $fileModel
 			->where('item_id', $item['id'])
-			->where('kind !=', 'thumbnail')
+			->whereIn('kind', ItemFileModel::PUBLIC_KINDS)
 			->orderBy('id', 'ASC')
 			->findAll();
 
