@@ -30,7 +30,7 @@ class Items extends BaseMigration
 			'collection_id' => [
 				'type'     => 'BIGINT',
 				'unsigned' => true,
-				'null'     => false,
+				'null'     => true,
 			],
 
 			'uploaded_by' => [
