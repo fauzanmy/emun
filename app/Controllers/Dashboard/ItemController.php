@@ -121,8 +121,19 @@ class ItemController extends BaseController
 		foreach ($paths as $path) {
 			$fullPath = WRITEPATH . 'uploads/' . $path;
 
-			if (is_file($fullPath)) {
-				@unlink($fullPath);
+			if (! is_file($fullPath)) {
+				continue;
+			}
+
+			if (! @unlink($fullPath)) {
+				log_message(
+					'error',
+					'Failed to permanently delete item file: {path} (item ID: {itemId})',
+					[
+						'path'   => $fullPath,
+						'itemId' => $id,
+					]
+				);
 			}
 		}
 

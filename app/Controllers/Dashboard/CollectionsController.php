@@ -13,50 +13,87 @@ class CollectionsController extends BaseController
 {
 	protected CollectionModel $model;
 
+	private const MAX_HIERARCHY_DEPTH = 4;
+
 	public function __construct()
 	{
 		$this->model = new CollectionModel();
 	}
 
 	/**
-	 * Read parent_id from POST. Anything that is not a positive integer
-	 * string is treated as "no parent".
+	 * Read and validate parent_id from POST.
+	 *
+	 * An empty value means root collection.
+	 *
+	 * @return array{valid: bool, id: ?int}
 	 */
-	private function postParentId(): ?int
+	private function postParentId(): array
 	{
 		$value = $this->request->getPost('parent_id');
 
-		if (is_string($value) && ctype_digit($value) && (int) $value > 0) {
-			return (int) $value;
+		if ($value === null || (is_string($value) && trim($value) === '')) {
+			return [
+				'valid' => true,
+				'id'    => null,
+			];
 		}
 
-		return null;
+		if (! is_string($value) || ! ctype_digit($value)) {
+			return [
+				'valid' => false,
+				'id'    => null,
+			];
+		}
+
+		$parentId = filter_var($value, FILTER_VALIDATE_INT);
+
+		if ($parentId === false || $parentId < 1) {
+			return [
+				'valid' => false,
+				'id'    => null,
+			];
+		}
+
+		return [
+			'valid' => true,
+			'id'    => $parentId,
+		];
 	}
 
 	/**
-	 * A parent is valid when it exists (not soft-deleted) and the chain of
-	 * ancestors never loops back to $selfId.
+	 * A parent is valid when it exists (not soft-deleted),
+	 * does not create a circular hierarchy, and stays within
+	 * the maximum hierarchy depth.
 	 */
 	private function isValidParent(int $parentId, ?int $selfId): bool
 	{
 		$seen    = [];
 		$current = $parentId;
-		$depth   = 0;
+		$depth   = 1;
 
 		while ($current !== null) {
-			if ($current === $selfId || isset($seen[$current]) || ++$depth > 20) {
+
+			if (
+				$current === $selfId
+				|| isset($seen[$current])
+				|| ++$depth > self::MAX_HIERARCHY_DEPTH
+			) {
 				return false;
 			}
 
 			$seen[$current] = true;
 
-			$row = $this->model->select('id, parent_id')->find($current);
+			$row = $this->model
+				->select('id, parent_id')
+				->find($current);
 
 			if ($row === null) {
 				return false;
 			}
 
-			$current = $row['parent_id'] !== null ? (int) $row['parent_id'] : null;
+			$current = $row['parent_id'] !== null
+				? (int) $row['parent_id']
+				: null;
 		}
 
 		return true;
@@ -94,7 +131,18 @@ class CollectionsController extends BaseController
 
 		$name = trim($name);
 
-		$parentId = $this->postParentId();
+		$parent = $this->postParentId();
+
+		if (! $parent['valid']) {
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', [
+					'parent_id' => 'Invalid parent collection.',
+				]);
+		}
+
+		$parentId = $parent['id'];
 
 		if ($parentId !== null && ! $this->isValidParent($parentId, null)) {
 			return redirect()
@@ -151,7 +199,18 @@ class CollectionsController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$parentId = $this->postParentId();
+		$parent = $this->postParentId();
+
+		if (! $parent['valid']) {
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', [
+					'parent_id' => 'Invalid parent collection.',
+				]);
+		}
+
+		$parentId = $parent['id'];
 
 		if ($parentId !== null && ! $this->isValidParent($parentId, $id)) {
 			return redirect()
