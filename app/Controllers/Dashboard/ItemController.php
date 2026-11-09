@@ -332,7 +332,11 @@ class ItemController extends BaseController
 
 		$builder = $model
 			->select('items.*, collections.name AS collection_name')
-			->join('collections', 'collections.id = items.collection_id');
+			->join(
+				'collections',
+				'collections.id = items.collection_id',
+				'left'
+			);
 
 		/*
 		|--------------------------------------------------------------------------
@@ -566,7 +570,8 @@ class ItemController extends BaseController
 			->select('items.*, collections.name AS collection_name')
 			->join(
 				'collections',
-				'collections.id = items.collection_id'
+				'collections.id = items.collection_id',
+				'left'
 			)
 			->find($id);
 
@@ -624,14 +629,27 @@ class ItemController extends BaseController
 				->with('errors', $this->validator->getErrors());
 		}
 
-		$collectionId = $this->resolveCollectionId();
+		$collectionValue = $this->postString('collection_id');
+		$collectionId    = $this->resolveCollectionId();
+		$status          = $this->postString('status');
 
-		if ($collectionId === null) {
+		// Reject an invalid non-empty Collection value.
+		if ($collectionValue !== '' && $collectionId === null) {
 			return redirect()
 				->back()
 				->withInput()
 				->with('errors', [
 					'collection_id' => 'Please select a valid collection.',
+				]);
+		}
+
+		// Only Draft items may be saved without a Collection.
+		if ($status !== 'draft' && $collectionId === null) {
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', [
+					'collection_id' => 'A valid collection is required.',
 				]);
 		}
 
@@ -653,7 +671,7 @@ class ItemController extends BaseController
 			'slug'          => $this->itemModel->generateUniqueSlug($title, $id),
 			'item_type'     => $this->postString('item_type'),
 			'item_date'     => $itemDate !== '' ? $itemDate : null,
-			'status'        => $this->postString('status'),
+			'status' 	    => $status,
 			'creator'       => $creator !== '' ? $creator : null,
 			'metadata_schema' => $selectedSchema,
 			'metadata'      => json_encode($metadata, JSON_UNESCAPED_UNICODE),

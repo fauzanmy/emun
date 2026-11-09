@@ -61,11 +61,14 @@
 
 <?php if (! $isTrashView) : ?>
 
-	<p>
-		<a href="<?= url_to('dashboard.items.create') ?>">
-			Create Item
-		</a>
-	</p>
+	<ul>
+		<li>
+			<a href="<?= url_to('dashboard.items.create') ?>">Create Item</a>
+		</li>
+		<li>
+			<a href="<?= url_to('dashboard.items.upload') ?>">Upload Files</a>
+		</li>
+	</ul>
 
 <?php endif ?>
 
@@ -275,7 +278,7 @@
 
 					<td><?= esc($item['title']) ?></td>
 
-					<td><?= esc($item['collection_name']) ?></td>
+					<td><?= esc($item['collection_name'] ?? '-') ?></td>
 
 					<td><?= esc($item['item_type']) ?></td>
 

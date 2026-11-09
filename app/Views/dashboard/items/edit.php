@@ -49,7 +49,7 @@ if (! array_key_exists($selectedSchema, $itemTypes)) {
 		<p>
 			<label>Collection</label><br>
 
-			<select name="collection_id" required>
+			<select name="collection_id">
 				<option value="">
 					Select Collection
 				</option>
@@ -57,7 +57,7 @@ if (! array_key_exists($selectedSchema, $itemTypes)) {
 				<?php foreach ($collections as $collection): ?>
 					<option
 						value="<?= esc($collection['id']) ?>"
-						<?= (int) old('collection_id', $item['collection_id']) === (int) $collection['id']
+						<?= (int) old('collection_id', $item['collection_id'] ?? 0) === (int) $collection['id']
 							? 'selected'
 							: '' ?>>
 						<?= esc($collection['name']) ?>
