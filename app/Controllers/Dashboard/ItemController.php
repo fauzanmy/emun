@@ -212,6 +212,52 @@ class ItemController extends BaseController
 		]);
 	}
 
+	/**
+	 * Find the manually uploaded cover.
+	 */
+	private function findManualCover(int $itemId): ?array
+	{
+		return (new ItemFileModel())
+			->where('item_id', $itemId)
+			->where('kind', 'preview')
+			->orderBy('id', 'DESC')
+			->first();
+	}
+
+	/**
+	 * Find the best available image for the dashboard cover.
+	 *
+	 * Priority:
+	 * 1. Generated thumbnail from manual cover.
+	 * 2. Original manual cover.
+	 * 3. Generated thumbnail from original file.
+	 */
+	private function findCoverImage(int $itemId): ?array
+	{
+		$coverThumbnail = (new ItemFileModel())
+			->where('item_id', $itemId)
+			->where('kind', 'thumbnail')
+			->like('original_name', 'Cover Thumbnail - ', 'after')
+			->orderBy('id', 'DESC')
+			->first();
+
+		if ($coverThumbnail !== null) {
+			return $coverThumbnail;
+		}
+
+		$manualCover = $this->findManualCover($itemId);
+
+		if ($manualCover !== null) {
+			return $manualCover;
+		}
+
+		return (new ItemFileModel())
+			->where('item_id', $itemId)
+			->where('kind', 'thumbnail')
+			->like('original_name', 'Thumbnail - ', 'after')
+			->orderBy('id', 'DESC')
+			->first();
+	}
 
 	// Index
 	public function index(): string
@@ -467,28 +513,39 @@ class ItemController extends BaseController
 	public function edit(int $id): string
 	{
 		$item = $this->itemModel->find($id);
-
-		$config = config(ItemTypes::class);
+		$manualCover = $this->findManualCover($id);
+		$coverImage  = $this->findCoverImage($id);
 
 		if (! $item) {
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$selectedType = $this->request->getGet('type');
+		$config = config(ItemTypes::class);
 
 		$selectedSchema = $this->resolveItemType(
 			$this->request->getGet('schema'),
 			$item['metadata_schema'] ?? ($item['item_type'] ?? 'general')
 		);
 
+		$fileModel = new ItemFileModel();
+
+		$manualCover = $fileModel
+			->where('item_id', $id)
+			->where('kind', 'preview')
+			->orderBy('id', 'DESC')
+			->first();
+
 		return view('dashboard/items/edit', [
-			'item'				=> $item,
-			'collections'		=> $this->collectionModel->findAll(),
-			'itemTypes'			=> $this->availableItemTypes,
-			'metadataFields'	=> $config->schemas,
-			'selectedSchema' 	=> $selectedSchema,
+			'item'           => $item,
+			'collections'    => $this->collectionModel->findAll(),
+			'itemTypes'       => $this->availableItemTypes,
+			'metadataFields' => $config->schemas,
+			'selectedSchema' => $selectedSchema,
+			'manualCover'    => $manualCover,
+			'coverImage'     => $coverImage,
 		]);
 	}
+
 
 	// Show
 	public function show(int $id): string
@@ -506,13 +563,8 @@ class ItemController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$fileModel = new ItemFileModel();
-
-		$manualCover = $fileModel
-			->where('item_id', $id)
-			->where('kind', 'preview')
-			->orderBy('id', 'DESC')
-			->first();
+		$manualCover = $this->findManualCover($id);
+		$coverImage  = $this->findCoverImage($id);
 
 		$fileModel = new ItemFileModel();
 
@@ -529,10 +581,11 @@ class ItemController extends BaseController
 		];
 
 		return view('dashboard/items/show', [
-			'item'    => $item,
-			'files'   => $files,
-			'counter' => $counter,
+			'item'        => $item,
+			'files'       => $files,
+			'counter'     => $counter,
 			'manualCover' => $manualCover,
+			'coverImage'  => $coverImage,
 		]);
 	}
 
@@ -645,6 +698,52 @@ class ItemController extends BaseController
 		return redirect()
 			->route('dashboard.items.index')
 			->with('success', 'Item updated.');
+	}
+
+	/**
+	 * Display the best available cover image in the dashboard.
+	 */
+	public function thumbnail(int $id)
+	{
+		$item = $this->itemModel->find($id);
+
+		if ($item === null) {
+			throw PageNotFoundException::forPageNotFound();
+		}
+
+		$coverImage = $this->findCoverImage($id);
+
+		if ($coverImage === null) {
+			throw PageNotFoundException::forPageNotFound();
+		}
+
+		$allowedMimeTypes = [
+			'image/jpeg',
+			'image/png',
+			'image/webp',
+		];
+
+		if (! in_array($coverImage['mime_type'], $allowedMimeTypes, true)) {
+			throw PageNotFoundException::forPageNotFound();
+		}
+
+		$fullPath = WRITEPATH . 'uploads/' . $coverImage['path'];
+
+		if (! is_file($fullPath) || ! is_readable($fullPath)) {
+			throw PageNotFoundException::forPageNotFound();
+		}
+
+		$image = file_get_contents($fullPath);
+
+		if ($image === false) {
+			throw PageNotFoundException::forPageNotFound();
+		}
+
+		return $this->response
+			->setHeader('Content-Type', $coverImage['mime_type'])
+			->setHeader('X-Content-Type-Options', 'nosniff')
+			->setHeader('Cache-Control', 'private, no-store')
+			->setBody($image);
 	}
 
 	// Delete

@@ -162,6 +162,13 @@ $routes->group('dash', ['filter' => ['auth', 'group:admin']], static function ($
 		'as' => 'dashboard.items.edit',
 	]);
 
+
+	// Dashboard item thumbnail
+	$routes->get('items/(:num)/thumbnail', 'Dashboard\\ItemController::thumbnail/$1',[
+		'as' => 'dashboard.items.thumbnail',
+	]);
+
+
 	// Update
 	$routes->post('items/(:num)', 'Dashboard\ItemController::update/$1', [
 		'as' => 'dashboard.items.update',

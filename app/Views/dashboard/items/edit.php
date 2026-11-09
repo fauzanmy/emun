@@ -101,41 +101,71 @@ if (! array_key_exists($selectedSchema, $itemTypes)) {
 				value="<?= old('creator', $item['creator']) ?>">
 		</p>
 
-		<p>
-			<label>Manual Cover</label><br>
 
-			<?php if (! empty($manualCover)) : ?>
+		<p>
+			<label>Cover Image</label><br>
+
+			<?php if (! empty($coverImage)) : ?>
 
 				<img
-					src="<?= url_to('emun.items.thumbnail', $item['id']) ?>"
+					src="<?= url_to('dashboard.items.thumbnail', $item['id']) ?>"
 					alt="<?= esc($item['title']) ?>"
 					style="max-width: 240px; height: auto;"
 				>
 
 				<br>
 
-				<label>
-					<input
-						type="checkbox"
-						name="remove_cover"
-						value="1"
-					>
-					Remove manual cover
-				</label>
+				<small>
+					<?= esc($coverImage['original_name']) ?>
+				</small>
+
+				<?php if (! empty($manualCover)) : ?>
+
+					<br>
+
+					<label>
+						<input
+							type="checkbox"
+							name="remove_cover"
+							value="1"
+						>
+						Remove manual cover
+					</label>
+
+				<?php else : ?>
+
+					<br>
+
+					<small>
+						Automatically generated from the original image.
+					</small>
+
+				<?php endif ?>
 
 			<?php else : ?>
 
-				<p>No manual cover uploaded.</p>
+				<p>No cover image available.</p>
 
 			<?php endif ?>
 
 			<br>
 
+			<label for="cover-upload">
+				<?= ! empty($manualCover)
+					? 'Replace Cover'
+					: 'Upload Cover' ?>
+			</label>
+
+			<br>
+
 			<input
 				type="file"
+				id="cover-upload"
 				name="cover"
 				accept="image/jpeg,image/png,image/webp"
 			>
+
+			<br>
 
 			<small>
 				JPEG, PNG, or WebP. Maximum size: 10 MB.
@@ -234,6 +264,40 @@ if (! array_key_exists($selectedSchema, $itemTypes)) {
 </section>
 
 <script>
+
+	(function () {
+		const input = document.querySelector('[data-cover-input]');
+		const preview = document.querySelector('[data-cover-preview]');
+		const empty = document.querySelector('[data-cover-empty]');
+
+		if (!input || !preview) {
+			return;
+		}
+
+		let previewUrl = null;
+
+		input.addEventListener('change', function () {
+			const file = input.files[0];
+
+			if (!file) {
+				return;
+			}
+
+			if (previewUrl) {
+				URL.revokeObjectURL(previewUrl);
+			}
+
+			previewUrl = URL.createObjectURL(file);
+
+			preview.src = previewUrl;
+			preview.style.display = 'block';
+
+			if (empty) {
+				empty.style.display = 'none';
+			}
+		});
+	}());
+
 	(function() {
 		const typeSelect = document.querySelector('[data-item-schema]');
 		const groups = document.querySelectorAll('[data-metadata-group]');
