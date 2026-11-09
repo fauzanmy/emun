@@ -14,9 +14,7 @@ use App\Models\ItemCounterModel;
 use App\Models\CollectionModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
-use CodeIgniter\HTTP\Files\UploadedFile;
-
-use App\Libraries\ThumbnailGenerator;
+use App\Libraries\ItemFileUploader;
 
 use Config\ItemTypes;
 
@@ -25,6 +23,8 @@ class ItemController extends BaseController
 
 	protected ItemModel $itemModel;
 	protected CollectionModel $collectionModel;
+
+	protected ItemFileUploader $fileUploader;
 
 	protected array $availableItemTypes = [
 		'general'  => 'General',
@@ -41,6 +41,7 @@ class ItemController extends BaseController
 	{
 		$this->itemModel = new ItemModel();
 		$this->collectionModel = new CollectionModel();
+		$this->fileUploader = new ItemFileUploader();
 	}
 
 	// Resolve item Type
@@ -211,171 +212,6 @@ class ItemController extends BaseController
 		]);
 	}
 
-	/**
-	 * Store a manual cover and replace previous manual covers.
-	 */
-	private function storeManualCover(
-		int $itemId,
-		UploadedFile $cover
-	): bool {
-		$mimeType = $cover->getMimeType();
-
-		$extensions = [
-			'image/jpeg' => 'jpg',
-			'image/png'  => 'png',
-			'image/webp' => 'webp',
-		];
-
-		if (! isset($extensions[$mimeType])) {
-			return false;
-		}
-
-		$directory = 'repository/' . date('Y/m') . '/covers';
-
-		$destination = WRITEPATH . 'uploads/' . $directory;
-
-		if (
-			! is_dir($destination)
-			&& ! mkdir($destination, 0755, true)
-			&& ! is_dir($destination)
-		) {
-			return false;
-		}
-
-		$storedName = bin2hex(random_bytes(16))
-			. '.'
-			. $extensions[$mimeType];
-
-		try {
-			$cover->move($destination, $storedName);
-
-			$fullPath = $destination . '/' . $storedName;
-
-			$fileModel = new ItemFileModel();
-
-			$coverId = $fileModel->insert([
-				'item_id'       => $itemId,
-				'kind'          => 'preview',
-				'original_name' => $cover->getClientName(),
-				'stored_name'   => $storedName,
-				'is_primary'    => false,
-				'disk'          => 'local',
-				'path'          => $directory . '/' . $storedName,
-				'mime_type'     => $mimeType,
-				'extension'     => $extensions[$mimeType],
-				'file_size'     => filesize($fullPath),
-				'checksum'      => hash_file('sha256', $fullPath),
-			]);
-
-			if ($coverId === false) {
-				@unlink($fullPath);
-
-				return false;
-			}
-
-			// Generate an optimized thumbnail for the manual cover.
-			// Thumbnail failure must not invalidate the cover upload.
-			$generatedPath = null;
-
-			try {
-				$thumbnailDirectory = $directory . '/thumbnails';
-
-				$generated = (new ThumbnailGenerator())->generate(
-					$fullPath,
-					WRITEPATH . 'uploads/' . $thumbnailDirectory
-				);
-
-				if ($generated !== null) {
-					$generatedPath = $generated['full_path'];
-
-					$thumbnailId = $fileModel->insert([
-						'item_id'       => $itemId,
-						'kind'          => 'thumbnail',
-						'original_name' => 'Cover Thumbnail - ' . $cover->getClientName(),
-						'stored_name'   => $generated['stored_name'],
-						'is_primary'    => false,
-						'disk'          => 'local',
-						'path'          => $thumbnailDirectory . '/' . $generated['stored_name'],
-						'mime_type'     => $generated['mime_type'],
-						'extension'     => $generated['extension'],
-						'file_size'     => $generated['file_size'],
-						'checksum'      => hash_file('sha256', $generatedPath),
-					]);
-
-					if ($thumbnailId === false) {
-						@unlink($generatedPath);
-
-						log_message(
-							'warning',
-							'Failed to save cover thumbnail record for item {itemId}.',
-							['itemId' => $itemId]
-						);
-					}
-				}
-			} catch (\Throwable $e) {
-				if ($generatedPath !== null && is_file($generatedPath)) {
-					@unlink($generatedPath);
-				}
-
-				log_message(
-					'warning',
-					'Cover thumbnail generation failed for item {itemId}: {message}',
-					[
-						'itemId'  => $itemId,
-						'message' => $e->getMessage(),
-					]
-				);
-			}			
-
-			// Remove previous manual covers only after the new one is saved.
-			$oldCovers = $fileModel
-				->where('item_id', $itemId)
-				->where('kind', 'preview')
-				->where('id !=', $coverId)
-				->findAll();
-
-			foreach ($oldCovers as $oldCover) {
-				$oldPath = WRITEPATH . 'uploads/' . $oldCover['path'];
-
-				$fileModel->delete($oldCover['id']);
-
-				if (is_file($oldPath)) {
-					@unlink($oldPath);
-				}
-			}
-
-			// Remove previous generated cover thumbnails.
-			$oldThumbnails = $fileModel
-				->where('item_id', $itemId)
-				->where('kind', 'thumbnail')
-				->like('original_name', 'Cover Thumbnail -', 'after')
-				->findAll();
-
-			foreach ($oldThumbnails as $oldThumbnail) {
-				$oldPath = WRITEPATH . 'uploads/' . $oldThumbnail['path'];
-
-				$fileModel->delete($oldThumbnail['id']);
-
-				if (is_file($oldPath)) {
-					@unlink($oldPath);
-				}
-			}
-
-			return true;
-
-		} catch (\Throwable $e) {
-			log_message(
-				'error',
-				'Manual cover upload failed for item {itemId}: {message}',
-				[
-					'itemId'  => $itemId,
-					'message' => $e->getMessage(),
-				]
-			);
-
-			return false;
-		}
-	}
 
 	// Index
 	public function index(): string
@@ -598,11 +434,28 @@ class ItemController extends BaseController
 		if (
 			$cover !== null
 			&& $cover->isValid()
-			&& ! $this->storeManualCover($itemId, $cover)
+			&& $cover->getError() !== UPLOAD_ERR_NO_FILE
 		) {
-			return redirect()
-				->route('dashboard.items.edit', [$itemId])
-				->with('warning', 'Item created, but cover upload failed.');
+			try {
+				$this->fileUploader->upload(
+					$itemId,
+					$cover,
+					'preview'
+				);
+			} catch (\Throwable $e) {
+				log_message(
+					'error',
+					'Cover upload failed for item {itemId}: {message}',
+					[
+						'itemId'  => $itemId,
+						'message' => $e->getMessage(),
+					]
+				);
+
+				return redirect()
+					->route('dashboard.items.edit', [$itemId])
+					->with('warning', 'Item created, but cover upload failed.');
+			}
 		}		
 
 		return redirect()
@@ -760,29 +613,33 @@ class ItemController extends BaseController
 
 		$cover = $this->request->getFile('cover');
 
-		if ($cover !== null && $cover->isValid()) {
-			if (! $this->storeManualCover($id, $cover)) {
+		if (
+			$cover !== null
+			&& $cover->isValid()
+			&& $cover->getError() !== UPLOAD_ERR_NO_FILE
+		) {
+			try {
+				$this->fileUploader->upload(
+					$id,
+					$cover,
+					'preview'
+				);
+			} catch (\Throwable $e) {
+				log_message(
+					'error',
+					'Cover replacement failed for item {itemId}: {message}',
+					[
+						'itemId'  => $id,
+						'message' => $e->getMessage(),
+					]
+				);
+
 				return redirect()
 					->back()
 					->with('warning', 'Item updated, but cover replacement failed.');
 			}
 		} elseif ($this->request->getPost('remove_cover') === '1') {
-			$fileModel = new ItemFileModel();
-
-			$oldCovers = $fileModel
-				->where('item_id', $id)
-				->where('kind', 'preview')
-				->findAll();
-
-			foreach ($oldCovers as $oldCover) {
-				$oldPath = WRITEPATH . 'uploads/' . $oldCover['path'];
-
-				$fileModel->delete($oldCover['id']);
-
-				if (is_file($oldPath)) {
-					@unlink($oldPath);
-				}
-			}
+			$this->fileUploader->removeManualCover($id);
 		}
 
 		return redirect()
