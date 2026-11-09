@@ -82,10 +82,11 @@ class DownloadController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		// Manual cover has priority over automatic thumbnail.
+		// Serve the most recently registered preview or thumbnail.
+		// This keeps the displayed image consistent with the latest upload.
 		$thumbnail = $fileModel
 			->where('item_id', $itemId)
-			->where('kind', 'preview')
+			->whereIn('kind', ['preview', 'thumbnail'])
 			->orderBy('id', 'DESC')
 			->first();
 

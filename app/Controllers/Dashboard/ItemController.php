@@ -16,6 +16,8 @@ use CodeIgniter\Exceptions\PageNotFoundException;
 
 use CodeIgniter\HTTP\Files\UploadedFile;
 
+use App\Libraries\ThumbnailGenerator;
+
 use Config\ItemTypes;
 
 class ItemController extends BaseController
@@ -271,6 +273,60 @@ class ItemController extends BaseController
 				return false;
 			}
 
+			// Generate an optimized thumbnail for the manual cover.
+			// Thumbnail failure must not invalidate the cover upload.
+			$generatedPath = null;
+
+			try {
+				$thumbnailDirectory = $directory . '/thumbnails';
+
+				$generated = (new ThumbnailGenerator())->generate(
+					$fullPath,
+					WRITEPATH . 'uploads/' . $thumbnailDirectory
+				);
+
+				if ($generated !== null) {
+					$generatedPath = $generated['full_path'];
+
+					$thumbnailId = $fileModel->insert([
+						'item_id'       => $itemId,
+						'kind'          => 'thumbnail',
+						'original_name' => 'Cover Thumbnail - ' . $cover->getClientName(),
+						'stored_name'   => $generated['stored_name'],
+						'is_primary'    => false,
+						'disk'          => 'local',
+						'path'          => $thumbnailDirectory . '/' . $generated['stored_name'],
+						'mime_type'     => $generated['mime_type'],
+						'extension'     => $generated['extension'],
+						'file_size'     => $generated['file_size'],
+						'checksum'      => hash_file('sha256', $generatedPath),
+					]);
+
+					if ($thumbnailId === false) {
+						@unlink($generatedPath);
+
+						log_message(
+							'warning',
+							'Failed to save cover thumbnail record for item {itemId}.',
+							['itemId' => $itemId]
+						);
+					}
+				}
+			} catch (\Throwable $e) {
+				if ($generatedPath !== null && is_file($generatedPath)) {
+					@unlink($generatedPath);
+				}
+
+				log_message(
+					'warning',
+					'Cover thumbnail generation failed for item {itemId}: {message}',
+					[
+						'itemId'  => $itemId,
+						'message' => $e->getMessage(),
+					]
+				);
+			}			
+
 			// Remove previous manual covers only after the new one is saved.
 			$oldCovers = $fileModel
 				->where('item_id', $itemId)
@@ -288,7 +344,25 @@ class ItemController extends BaseController
 				}
 			}
 
+			// Remove previous generated cover thumbnails.
+			$oldThumbnails = $fileModel
+				->where('item_id', $itemId)
+				->where('kind', 'thumbnail')
+				->like('original_name', 'Cover Thumbnail -', 'after')
+				->findAll();
+
+			foreach ($oldThumbnails as $oldThumbnail) {
+				$oldPath = WRITEPATH . 'uploads/' . $oldThumbnail['path'];
+
+				$fileModel->delete($oldThumbnail['id']);
+
+				if (is_file($oldPath)) {
+					@unlink($oldPath);
+				}
+			}
+
 			return true;
+
 		} catch (\Throwable $e) {
 			log_message(
 				'error',
