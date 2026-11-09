@@ -136,6 +136,11 @@ Run migrations:
 ```bash
 php spark migrate --all
 ```
+Load demo data:
+
+```bash
+php spark db:seed DatabaseSeeder
+```
 
 Start development server:
 
