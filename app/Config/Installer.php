@@ -8,6 +8,8 @@ class Installer extends BaseConfig
 {
 	/**
 	 * Core tables required before Emun can run.
+	 *
+	 * Used for backward compatibility with existing installations.
 	 */
 	public array $requiredTables = [
 		'collections',
@@ -15,9 +17,18 @@ class Installer extends BaseConfig
 	];
 
 	/**
-	 * Future installation lock file.
-	 *
-	 * Reserved for v1.0 installer.
+	 * Permanent installation marker.
 	 */
-	public string $lockFile = WRITEPATH . 'install.lock';
+	public string $lockFile = WRITEPATH . 'installed.lock';
+
+	/**
+	 * Indicates that installation has started
+	 * but has not yet completed.
+	 */
+	public string $progressFile = WRITEPATH . '.installing';
+
+	/**
+	 * Prevents concurrent installation operations.
+	 */
+	public string $processLockFile = WRITEPATH . '.install-process.lock';
 }
