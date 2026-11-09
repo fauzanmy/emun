@@ -133,6 +133,15 @@ $routes->group('dash', ['filter' => ['auth', 'group:admin']], static function ($
 		'as' => 'dashboard.items.index',
 	]);
 
+	// Batch Draft Upload
+	$routes->get('items/upload', 'Dashboard\FileController::uploadBatch', [
+		'as' => 'dashboard.items.upload',
+	]);
+
+	$routes->post('items/upload', 'Dashboard\FileController::storeBatch', [
+		'as' => 'dashboard.items.upload.store',
+	]);
+
 	// Create
 	$routes->get('items/create', 'Dashboard\ItemController::create', [
 		'as' => 'dashboard.items.create',

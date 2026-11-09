@@ -8,6 +8,7 @@ use App\Models\ItemModel;
 use App\Libraries\ThumbnailGenerator;
 use App\Models\ItemCounterModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
+use CodeIgniter\HTTP\Files\UploadedFile;
 
 class FileController extends BaseController
 {
@@ -56,6 +57,9 @@ class FileController extends BaseController
 		'image/png',
 		'image/webp',
 	];
+
+	private const MAX_BATCH_FILES = 20;
+	private const MAX_UPLOAD_SIZE = 104857600; // 100 MiB
 
 	protected ItemFileModel $fileModel;
 
@@ -317,6 +321,359 @@ class FileController extends BaseController
 			->with('success', 'File uploaded successfully.');
 	}
 
+	/**
+	 * Display the batch upload form.
+	 */
+	public function uploadBatch(): string
+	{
+		return view('dashboard/items/upload', [
+			'title' => 'Upload Files',
+		]);
+	}
+
+	/**
+	 * Process multiple files independently.
+	 */
+	public function storeBatch()
+	{
+		$files = $this->request->getFileMultiple('files') ?? [];
+
+		if ($files === []) {
+			return redirect()
+				->back()
+				->with('errors', ['files' => 'Please select at least one file.']);
+		}
+
+		if (count($files) > self::MAX_BATCH_FILES) {
+			return redirect()
+				->back()
+				->with('errors', [
+					'files' => 'You can upload a maximum of 20 files per batch.',
+				]);
+		}
+
+		$results = [];
+
+		foreach ($files as $file) {
+			if (! $file instanceof UploadedFile) {
+				$results[] = [
+					'success' => false,
+					'name'    => 'Unknown file',
+					'message' => 'Invalid upload data.',
+				];
+
+				continue;
+			}
+
+			$originalName = $this->sanitizeFilename(
+				$file->getClientName()
+			);
+
+			try {
+				$itemId = $this->createDraftFromUpload($file);
+
+				$item = $this->itemModel->find($itemId);
+
+				$results[] = [
+					'success' => true,
+					'name'    => $originalName,
+					'item'    => $item,
+				];
+			} catch (\Throwable $e) {
+				log_message(
+					'error',
+					'Draft upload failed for {filename}: {message}',
+					[
+						'filename' => $originalName,
+						'message'  => $e->getMessage(),
+					]
+				);
+
+				$results[] = [
+					'success' => false,
+					'name'    => $originalName,
+					'message' => 'File could not be processed.',
+				];
+			}
+		}
+
+		return view('dashboard/items/upload-result', [
+			'title'   => 'Upload Results',
+			'results' => $results,
+		]);
+	}
+
+	/**
+	 * Store one uploaded file and create its Draft Item.
+	 *
+	 * @throws \RuntimeException
+	 */
+	private function createDraftFromUpload(UploadedFile $file): int
+	{
+		if (
+			! $file->isValid()
+			|| $file->hasMoved()
+			|| $file->getError() !== UPLOAD_ERR_OK
+		) {
+			throw new \RuntimeException('Invalid uploaded file.');
+		}
+
+		$fileSize = $file->getSize();
+
+		if ($fileSize <= 0 || $fileSize > self::MAX_UPLOAD_SIZE) {
+			throw new \RuntimeException('Invalid file size.');
+		}
+
+		$mimeType = $this->detectMimeType($file->getTempName());
+
+		if (
+			$mimeType === null
+			|| ! in_array($mimeType, self::ALLOWED_UPLOAD_MIME_TYPES, true)
+		) {
+			throw new \RuntimeException('Unsupported MIME type.');
+		}
+
+		$originalName = $this->sanitizeFilename(
+			$file->getClientName()
+		);
+
+		$extension = $this->extensionForMimeType($mimeType);
+
+		$clientExtension = strtolower(
+			pathinfo($originalName, PATHINFO_EXTENSION)
+		);
+
+		// JPEG commonly uses either .jpg or .jpeg.
+		$extensionMatches = $clientExtension === $extension
+			|| (
+				$mimeType === 'image/jpeg'
+				&& $clientExtension === 'jpeg'
+			);
+
+		if (! $extensionMatches) {
+			throw new \RuntimeException('File extension does not match its MIME type.');
+		}
+
+		$title = pathinfo($originalName, PATHINFO_FILENAME);
+
+		$title = preg_replace('/[\s_]+/u', ' ', $title) ?? '';
+		$title = trim($title);
+
+		if ($title === '') {
+			$title = 'Untitled Item';
+		}
+
+		$title = mb_substr($title, 0, 500);
+
+		$itemType = $this->resolveUploadedItemType($mimeType);
+
+		$directory = 'repository/' . date('Y/m');
+		$destination = WRITEPATH . 'uploads/' . $directory;
+
+		if (
+			! is_dir($destination)
+			&& ! mkdir($destination, 0755, true)
+			&& ! is_dir($destination)
+		) {
+			throw new \RuntimeException('Unable to create upload directory.');
+		}
+
+		$storedName = bin2hex(random_bytes(16)) . '.' . $extension;
+		$fullPath = $destination . '/' . $storedName;
+
+		$moved = false;
+		$transactionStarted = false;
+
+		$db = \Config\Database::connect();
+
+		try {
+			$file->move($destination, $storedName);
+			$moved = true;
+
+			if (! is_file($fullPath) || ! is_readable($fullPath)) {
+				throw new \RuntimeException('Stored file is unavailable.');
+			}
+
+			$checksum = hash_file('sha256', $fullPath);
+
+			if (! is_string($checksum)) {
+				throw new \RuntimeException('Unable to calculate file checksum.');
+			}
+
+			$db->transBegin();
+			$transactionStarted = true;
+
+			$itemId = $this->itemModel->insert([
+				'ulid'            => generate_ulid(),
+				'collection_id'   => null,
+				'uploaded_by'     => (int) auth()->id(),
+				'title'           => $title,
+				'slug'            => $this->itemModel->generateUniqueSlug($title),
+				'item_type'       => $itemType,
+				'item_date'       => null,
+				'creator'         => null,
+				'metadata_schema' => null,
+				'metadata'        => null,
+				'status'          => 'draft',
+			]);
+
+			if ($itemId === false) {
+				throw new \RuntimeException(
+					'Item creation failed: ' . json_encode($this->itemModel->errors())
+				);
+			}
+
+			$itemId = (int) $itemId;
+
+			$fileId = $this->fileModel->insert([
+				'item_id'       => $itemId,
+				'kind'          => 'original',
+				'original_name' => $originalName,
+				'stored_name'   => $storedName,
+				'is_primary'    => true,
+				'disk'          => 'local',
+				'path'          => $directory . '/' . $storedName,
+				'mime_type'     => $mimeType,
+				'extension'     => $extension,
+				'file_size'     => $fileSize,
+				'checksum'      => $checksum,
+			]);
+
+			if ($fileId === false) {
+				throw new \RuntimeException(
+					'File record creation failed: ' . json_encode($this->fileModel->errors())
+				);
+			}
+
+			if ($db->transStatus() === false) {
+				throw new \RuntimeException('Database transaction failed.');
+			}
+
+			$db->transCommit();
+			$transactionStarted = false;
+
+			// Thumbnail generation is optional and only applies to supported images.
+			if (in_array($mimeType, self::IMAGE_MIME_TYPES, true)) {
+				$this->generateDraftThumbnail(
+					$itemId,
+					$originalName,
+					$fullPath,
+					$directory
+				);
+			}
+
+			return $itemId;
+		} catch (\Throwable $e) {
+			if ($transactionStarted) {
+				$db->transRollback();
+			}
+
+			if ($moved && is_file($fullPath)) {
+				@unlink($fullPath);
+			}
+
+			throw $e;
+		}
+	}
+
+	/**
+	 * Determine a conservative Item Type from the detected MIME type.
+	 */
+	private function resolveUploadedItemType(string $mimeType): string
+	{
+		if (str_starts_with($mimeType, 'image/')) {
+			return 'photo';
+		}
+
+		if (str_starts_with($mimeType, 'video/')) {
+			return 'video';
+		}
+
+		if (
+			$mimeType === 'text/csv'
+			|| in_array($mimeType, [
+				'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+				'application/vnd.ms-excel',
+				'application/vnd.oasis.opendocument.spreadsheet',
+			], true)
+		) {
+			return 'dataset';
+		}
+
+		if (
+			str_starts_with($mimeType, 'application/')
+			|| str_starts_with($mimeType, 'text/')
+		) {
+			return 'document';
+		}
+
+		return 'general';
+	}
+
+	/**
+	 * Generate and register an automatic thumbnail.
+	 * Failure must not invalidate the original upload.
+	 */
+	private function generateDraftThumbnail(
+		int $itemId,
+		string $originalName,
+		string $sourcePath,
+		string $directory
+	): void {
+		$generatedPath = null;
+
+		try {
+			$thumbnailDirectory = $directory . '/thumbnails';
+
+			$generated = (new ThumbnailGenerator())->generate(
+				$sourcePath,
+				WRITEPATH . 'uploads/' . $thumbnailDirectory
+			);
+
+			if ($generated === null) {
+				return;
+			}
+
+			$generatedPath = $generated['full_path'];
+
+			$thumbnailId = $this->fileModel->insert([
+				'item_id'       => $itemId,
+				'kind'          => 'thumbnail',
+				'original_name' => 'Thumbnail - ' . $originalName,
+				'stored_name'   => $generated['stored_name'],
+				'is_primary'    => false,
+				'disk'          => 'local',
+				'path'          => $thumbnailDirectory . '/' . $generated['stored_name'],
+				'mime_type'     => $generated['mime_type'],
+				'extension'     => $generated['extension'],
+				'file_size'     => $generated['file_size'],
+				'checksum'      => hash_file('sha256', $generatedPath),
+			]);
+
+			if ($thumbnailId === false) {
+				@unlink($generatedPath);
+
+				log_message(
+					'warning',
+					'Failed to save thumbnail record for item {itemId}.',
+					['itemId' => $itemId]
+				);
+			}
+		} catch (\Throwable $e) {
+			if ($generatedPath !== null && is_file($generatedPath)) {
+				@unlink($generatedPath);
+			}
+
+			log_message(
+				'warning',
+				'Draft thumbnail generation failed for item {itemId}: {message}',
+				[
+					'itemId'  => $itemId,
+					'message' => $e->getMessage(),
+				]
+			);
+		}
+	}
 
 	/**
 	 * Show edit form.
