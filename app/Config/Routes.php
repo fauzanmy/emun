@@ -36,11 +36,11 @@ $routes->get('download/(:num)', 'Emun\DownloadController::download/$1',
 
 // Display item thumbnail (public).
 $routes->get(
-    'items/(:num)/thumbnail',
-    'Emun\DownloadController::thumbnail/$1',
-    [
-        'as' => 'emun.items.thumbnail',
-    ]
+	'items/(:num)/thumbnail',
+	'Emun\DownloadController::thumbnail/$1',
+	[
+		'as' => 'emun.items.thumbnail',
+	]
 );
 
 // Search page (public)
@@ -290,6 +290,52 @@ $routes->group('dash', ['filter' => ['auth', 'group:admin']], static function ($
 	// Statistics
 	// Logs
 });
+
+// --------------------------------------------------------------------
+// Installation Routes
+// --------------------------------------------------------------------
+
+$routes->group('setup', static function ($routes) {
+
+	// Welcome
+	$routes->get('/', 'SetupController::welcome', [
+		'as' => 'setup.welcome',
+	]);
+
+	// Requirements
+	$routes->get('requirements', 'SetupController::requirements', [
+		'as' => 'setup.requirements',
+	]);
+
+	// Database configuration
+	$routes->get('database', 'SetupController::database', [
+		'as' => 'setup.database',
+	]);
+
+	$routes->post('database', 'SetupController::saveDatabase', [
+		'as' => 'setup.database.save',
+	]);
+
+	// Migration
+	$routes->get('migration', 'SetupController::migration', [
+		'as' => 'setup.migration',
+	]);
+
+	// Administrator
+	$routes->get('administrator', 'SetupController::administrator', [
+		'as' => 'setup.administrator',
+	]);
+
+	$routes->post('administrator', 'SetupController::createAdministrator', [
+		'as' => 'setup.administrator.create',
+	]);
+
+	// Complete
+	$routes->get('complete', 'SetupController::complete', [
+		'as' => 'setup.complete',
+	]);
+});
+
 
 // --------------------------------------------------------------------
 // Authentication Routes (CodeIgniter Shield)

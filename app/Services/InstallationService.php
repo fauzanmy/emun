@@ -68,10 +68,35 @@ class InstallationService
 	}
 
 	/**
+	 * Check legacy installation.
+	 *
+	 * Used only when no installation marker exists.
+	 */
+	protected function hasLegacyInstallation(): bool
+	{
+		try {
+			$db = Database::connect();
+			$db->initialize();
+
+			foreach ($this->config->requiredTables as $table) {
+				if (! $db->tableExists($table)) {
+					return false;
+				}
+			}
+
+			return true;
+		} catch (Throwable $e) {
+			return false;
+		}
+	}
+
+	/**
 	 * Overall installation status.
 	 *
-	 * The database check is retained for backward
-	 * compatibility with existing Emun installations.
+	 * Priority:
+	 * 1. Permanent installation marker.
+	 * 2. Installation progress marker.
+	 * 3. Legacy database detection.
 	 */
 	public function isInstalled(): bool
 	{
@@ -83,21 +108,26 @@ class InstallationService
 			return false;
 		}
 
-		return $this->databaseConnected()
-			&& $this->tablesInstalled();
+		return $this->hasLegacyInstallation();
 	}
 
 	/**
 	 * Mark installation as started.
+	 *
+	 * Safe to call multiple times.
 	 */
 	public function beginInstallation(): bool
 	{
-		if ($this->isInstalled()) {
+		if ($this->hasLockFile()) {
 			return false;
 		}
 
 		if ($this->isInstallationInProgress()) {
 			return true;
+		}
+
+		if ($this->hasLegacyInstallation()) {
+			return false;
 		}
 
 		$handle = @fopen($this->config->progressFile, 'x');
@@ -112,13 +142,19 @@ class InstallationService
 				'started_at' => date(DATE_ATOM),
 			], JSON_THROW_ON_ERROR);
 
-			if (fwrite($handle, $data . PHP_EOL) === false) {
+			$content = $data . PHP_EOL;
+
+			if (fwrite($handle, $content) !== strlen($content)) {
 				throw new RuntimeException(
 					'Unable to write installation progress.'
 				);
 			}
 
-			fflush($handle);
+			if (! fflush($handle)) {
+				throw new RuntimeException(
+					'Unable to flush installation progress.'
+				);
+			}
 
 			return true;
 		} catch (Throwable $e) {
@@ -133,9 +169,8 @@ class InstallationService
 	/**
 	 * Mark installation as completed.
 	 *
-	 * This must only be called after all installation
-	 * steps, including Super Administrator creation,
-	 * have completed successfully.
+	 * Must only be called after all installation
+	 * steps have completed successfully.
 	 */
 	public function markInstalled(): bool
 	{
@@ -149,34 +184,17 @@ class InstallationService
 			);
 		}
 
-		$handle = @fopen($this->config->lockFile, 'x');
+		$data = json_encode([
+			'status'       => 'installed',
+			'installed_at' => date(DATE_ATOM),
+		], JSON_THROW_ON_ERROR);
 
-		if ($handle === false) {
-			return $this->hasLockFile();
-		}
+		$this->writeAtomicFile(
+			$this->config->lockFile,
+			$data . PHP_EOL
+		);
 
-		try {
-			$data = json_encode([
-				'status'       => 'installed',
-				'installed_at' => date(DATE_ATOM),
-			], JSON_THROW_ON_ERROR);
-
-			if (fwrite($handle, $data . PHP_EOL) === false) {
-				throw new RuntimeException(
-					'Unable to write installation lock.'
-				);
-			}
-
-			fflush($handle);
-		} catch (Throwable $e) {
-			@unlink($this->config->lockFile);
-
-			throw $e;
-		} finally {
-			fclose($handle);
-		}
-
-		// Permanent lock takes priority.
+		// Permanent marker takes priority.
 		// Removing progress marker is now safe.
 		@unlink($this->config->progressFile);
 
@@ -184,9 +202,61 @@ class InstallationService
 	}
 
 	/**
+	 * Write a file atomically.
+	 *
+	 * Temporary file is created in the same directory
+	 * to ensure rename() remains atomic.
+	 */
+	protected function writeAtomicFile(
+		string $target,
+		string $content
+	): void {
+		$directory = dirname($target);
+
+		if (! is_dir($directory) || ! is_writable($directory)) {
+			throw new RuntimeException(
+				'Installation directory is not writable.'
+			);
+		}
+
+		$temporaryFile = tempnam($directory, '.emun-install-');
+
+		if ($temporaryFile === false) {
+			throw new RuntimeException(
+				'Unable to create temporary installation file.'
+			);
+		}
+
+		try {
+			$written = file_put_contents(
+				$temporaryFile,
+				$content,
+				LOCK_EX
+			);
+
+			if ($written !== strlen($content)) {
+				throw new RuntimeException(
+					'Unable to write installation file.'
+				);
+			}
+
+			if (! @rename($temporaryFile, $target)) {
+				throw new RuntimeException(
+					'Unable to finalize installation file.'
+				);
+			}
+		} finally {
+			if (is_file($temporaryFile)) {
+				@unlink($temporaryFile);
+			}
+		}
+	}
+
+	/**
 	 * Execute an operation exclusively.
 	 *
-	 * Prevents concurrent installation operations.
+	 * Wrap the complete installation operation
+	 * using this method.
 	 */
 	public function withInstallationLock(callable $callback): mixed
 	{
@@ -207,10 +277,8 @@ class InstallationService
 
 			return $callback();
 		} finally {
-			if (is_resource($handle)) {
-				flock($handle, LOCK_UN);
-				fclose($handle);
-			}
+			flock($handle, LOCK_UN);
+			fclose($handle);
 		}
 	}
 }

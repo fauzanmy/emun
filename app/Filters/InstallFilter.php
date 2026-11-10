@@ -9,49 +9,53 @@ use CodeIgniter\HTTP\ResponseInterface;
 
 class InstallFilter implements FilterInterface
 {
-    /**
-     * Do whatever processing this filter needs to do.
-     * By default it should not return anything during
-     * normal execution. However, when an abnormal state
-     * is found, it should return an instance of
-     * CodeIgniter\HTTP\Response. If it does, script
-     * execution will end and that Response will be
-     * sent back to the client, allowing for error pages,
-     * redirects, etc.
-     *
-     * @param RequestInterface $request
-     * @param array|null       $arguments
-     *
-     * @return RequestInterface|ResponseInterface|string|void
-     */
-    public function before(RequestInterface $request, $arguments = null)
-    {
-		$installer = new InstallationService();
+	public function before(RequestInterface $request, $arguments = null)
+	{
+		$installation = new InstallationService();
 
-		if (! $installer->isInstalled()) {
-			echo view('errors/install_required', [
-				'databaseConnected' => $installer->databaseConnected(),
-				'tablesInstalled'   => $installer->tablesInstalled(),
-			]);
+		$path = trim($request->getUri()->getPath(), '/');
 
-			exit;
+		// Normalize path for subdirectory installations.
+		$basePath = trim(
+			(string) parse_url(config('App')->baseURL, PHP_URL_PATH),
+			'/'
+		);
+
+		if (
+			$basePath !== ''
+			&& ($path === $basePath || str_starts_with($path, $basePath . '/'))
+		) {
+			$path = ltrim(substr($path, strlen($basePath)), '/');
 		}
-    }
 
-    /**
-     * Allows After filters to inspect and modify the response
-     * object as needed. This method does not allow any way
-     * to stop execution of other after filters, short of
-     * throwing an Exception or Error.
-     *
-     * @param RequestInterface  $request
-     * @param ResponseInterface $response
-     * @param array|null        $arguments
-     *
-     * @return ResponseInterface|void
-     */
-    public function after(RequestInterface $request, ResponseInterface $response, $arguments = null)
-    {
-        //
-    }
+		$isSetupRoute = $path === 'setup'
+			|| str_starts_with($path, 'setup/');
+
+		if ($installation->isInstalled()) {
+			// Allow the completion page after installation.
+			if ($path === 'setup/complete') {
+				return null;
+			}
+
+			if ($isSetupRoute) {
+				return redirect()->to(site_url('/'));
+			}
+
+			return null;
+		}
+
+		if (! $isSetupRoute) {
+			return redirect()->to(site_url('setup'));
+		}
+
+		return null;
+	}
+
+	public function after(
+		RequestInterface $request,
+		ResponseInterface $response,
+		$arguments = null
+	) {
+		// No post-processing required.
+	}
 }
