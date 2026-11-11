@@ -1,3 +1,4 @@
+
 <?php
 
 use CodeIgniter\Router\RouteCollection;
@@ -11,284 +12,322 @@ use CodeIgniter\Router\RouteCollection;
 // --------------------------------------------------------------------
 
 // Render home page (Public)
-$routes->get('/', 'Emun\HomeController::index',
-[
+$routes->get('/', 'Emun\HomeController::index', [
 	'as' => 'emun.home',
 ]);
 
-// Render single colecction page (Public)
-$routes->get('collections/(:segment)', 'Emun\CollectionController::show/$1',
-[
+// Render single collection page (Public)
+$routes->get('collections/(:segment)', 'Emun\CollectionController::show/$1', [
 	'as' => 'emun.collections.show',
 ]);
 
-// Render single item page (public)
-$routes->get('items/(:segment)', 'Emun\ItemController::show/$1',
-[
+// Render single item page (Public)
+$routes->get('items/(:segment)', 'Emun\ItemController::show/$1', [
 	'as' => 'emun.items.show',
 ]);
 
-// Render download page (public)
-$routes->get('download/(:num)', 'Emun\DownloadController::download/$1',
-[
+// Render download page (Public)
+$routes->get('download/(:num)', 'Emun\DownloadController::download/$1', [
 	'as' => 'emun.download',
 ]);
 
-// Display item thumbnail (public).
-$routes->get(
-	'items/(:num)/thumbnail',
-	'Emun\DownloadController::thumbnail/$1',
-	[
-		'as' => 'emun.items.thumbnail',
-	]
-);
+// Display item thumbnail (Public)
+$routes->get('items/(:num)/thumbnail', 'Emun\DownloadController::thumbnail/$1', [
+	'as' => 'emun.items.thumbnail',
+]);
 
-// Search page (public)
-$routes->get('search', 'Emun\SearchController::index',
-[
+// Search page (Public)
+$routes->get('search', 'Emun\SearchController::index', [
 	'as' => 'emun.search',
 ]);
 
 
 // --------------------------------------------------------------------
-// Dashboard Routes (All Authenticated Users)
+// Dashboard Routes
+// All authenticated users
 // --------------------------------------------------------------------
 
 $routes->group('dash', ['filter' => 'auth'], static function ($routes) {
 
+	// ------------------------------------------------------------
 	// Dashboard Home
+	// ------------------------------------------------------------
+
 	$routes->get('/', 'Dashboard\DashboardController::index', [
-		'as' => 'dashboard',
+		'as'     => 'dashboard',
+		'filter' => 'permission:dashboard.access',
 	]);
 
+
+	// ------------------------------------------------------------
 	// Profile
+	// ------------------------------------------------------------
+
+	// View Profile
 	$routes->get('profile', 'Dashboard\ProfileController::index', [
-		'as' => 'dashboard.profile.index',
+		'as'     => 'dashboard.profile.index',
+		'filter' => 'permission:profile.view',
 	]);
 
+	// Update Profile
 	$routes->post('profile', 'Dashboard\ProfileController::update', [
-		'as' => 'dashboard.profile.update',
+		'as'     => 'dashboard.profile.update',
+		'filter' => 'permission:profile.edit',
+	]);
+
+	// Update Password
+	$routes->post('profile/password', 'Dashboard\ProfileController::updatePassword', [
+		'as'     => 'dashboard.profile.password',
+		'filter' => 'permission:profile.password',
 	]);
 });
 
+
 // --------------------------------------------------------------------
-// Admin Routes
+// Dashboard Module Routes
+// Permission Protected
 // --------------------------------------------------------------------
 
-$routes->group('dash', ['filter' => ['auth', 'group:admin,superadmin']], static function ($routes) {
-	/**
-	 * Settings Routes
-	 */
+$routes->group('dash', ['filter' => 'auth'], static function ($routes) {
 
+	// ------------------------------------------------------------
+	// Settings
+	// ------------------------------------------------------------
+
+	// Index
 	$routes->get('settings', 'Dashboard\SettingsController::index', [
-		'as' => 'dashboard.settings.index',
+		'as'     => 'dashboard.settings.index',
+		'filter' => 'permission:settings.general',
 	]);
 
+	// Save
 	$routes->post('settings', 'Dashboard\SettingsController::save', [
-		'as' => 'dashboard.settings.save',
+		'as'     => 'dashboard.settings.save',
+		'filter' => 'permission:settings.general',
 	]);
 
 
-	/**
-	 * Collections Routes
-	 */
+	// ------------------------------------------------------------
+	// Collections
+	// ------------------------------------------------------------
 
 	// Index
 	$routes->get('collections', 'Dashboard\CollectionsController::index', [
-		'as' => 'dashboard.collections.index',
+		'as'     => 'dashboard.collections.index',
+		'filter' => 'permission:collections.view',
 	]);
 
 	// Create
 	$routes->get('collections/create', 'Dashboard\CollectionsController::create', [
-		'as' => 'dashboard.collections.create',
+		'as'     => 'dashboard.collections.create',
+		'filter' => 'permission:collections.create',
 	]);
 
 	// Store
 	$routes->post('collections', 'Dashboard\CollectionsController::store', [
-		'as' => 'dashboard.collections.store',
+		'as'     => 'dashboard.collections.store',
+		'filter' => 'permission:collections.create',
 	]);
 
 	// Edit
 	$routes->get('collections/(:num)/edit', 'Dashboard\CollectionsController::edit/$1', [
-		'as' => 'dashboard.collections.edit',
+		'as'     => 'dashboard.collections.edit',
+		'filter' => 'permission:collections.edit',
 	]);
 
 	// Update
 	$routes->post('collections/(:num)', 'Dashboard\CollectionsController::update/$1', [
-		'as' => 'dashboard.collections.update',
+		'as'     => 'dashboard.collections.update',
+		'filter' => 'permission:collections.edit',
 	]);
 
 	// Delete
 	$routes->post('collections/(:num)/delete', 'Dashboard\CollectionsController::delete/$1', [
-		'as' => 'dashboard.collections.delete',
+		'as'     => 'dashboard.collections.delete',
+		'filter' => 'permission:collections.delete',
 	]);
 
-	/**
-	 * Items Routes
-	 */
+
+	// ------------------------------------------------------------
+	// Items
+	// ------------------------------------------------------------
 
 	// Index
 	$routes->get('items', 'Dashboard\ItemController::index', [
-		'as' => 'dashboard.items.index',
+		'as'     => 'dashboard.items.index',
+		'filter' => 'permission:items.view.all',
 	]);
 
 	// Batch Draft Upload
 	$routes->get('items/upload', 'Dashboard\FileController::uploadBatch', [
-		'as' => 'dashboard.items.upload',
+		'as'     => 'dashboard.items.upload',
+		'filter' => 'permission:files.upload.batch',
 	]);
 
+	// Store Batch Upload
 	$routes->post('items/upload', 'Dashboard\FileController::storeBatch', [
-		'as' => 'dashboard.items.upload.store',
+		'as'     => 'dashboard.items.upload.store',
+		'filter' => 'permission:files.upload.batch',
 	]);
 
 	// Create
 	$routes->get('items/create', 'Dashboard\ItemController::create', [
-		'as' => 'dashboard.items.create',
+		'as'     => 'dashboard.items.create',
+		'filter' => 'permission:items.create',
 	]);
 
 	// Store
 	$routes->post('items', 'Dashboard\ItemController::store', [
-		'as' => 'dashboard.items.store',
+		'as'     => 'dashboard.items.store',
+		'filter' => 'permission:items.create',
 	]);
 
 	// Show
-	$routes->get('items/(:num)','Dashboard\ItemController::show/$1',[
-		'as' => 'dashboard.items.show',
+	$routes->get('items/(:num)', 'Dashboard\ItemController::show/$1', [
+		'as'     => 'dashboard.items.show',
+		'filter' => 'permission:items.view.all',
 	]);
 
 	// Edit
 	$routes->get('items/(:num)/edit', 'Dashboard\ItemController::edit/$1', [
-		'as' => 'dashboard.items.edit',
+		'as'     => 'dashboard.items.edit',
+		'filter' => 'permission:items.edit.all',
 	]);
 
-
-	// Dashboard item thumbnail
-	$routes->get('items/(:num)/thumbnail', 'Dashboard\\ItemController::thumbnail/$1',[
-		'as' => 'dashboard.items.thumbnail',
+	// Dashboard Item Thumbnail
+	$routes->get('items/(:num)/thumbnail', 'Dashboard\ItemController::thumbnail/$1', [
+		'as'     => 'dashboard.items.thumbnail',
+		'filter' => 'permission:items.view.all',
 	]);
-
 
 	// Update
 	$routes->post('items/(:num)', 'Dashboard\ItemController::update/$1', [
-		'as' => 'dashboard.items.update',
+		'as'     => 'dashboard.items.update',
+		'filter' => 'permission:items.edit.all',
 	]);
 
 	// Delete
 	$routes->post('items/(:num)/delete', 'Dashboard\ItemController::delete/$1', [
-		'as' => 'dashboard.items.delete',
+		'as'     => 'dashboard.items.delete',
+		'filter' => 'permission:items.delete',
 	]);
 
-	// restore
+	// Restore
 	$routes->post('items/(:num)/restore', 'Dashboard\ItemController::restore/$1', [
-		'as' => 'dashboard.items.restore',
+		'as'     => 'dashboard.items.restore',
+		'filter' => 'permission:items.restore',
 	]);
 
 	// Bulk
 	$routes->post('items/bulk', 'Dashboard\ItemController::bulk', [
-		'as' => 'dashboard.items.bulk',
+		'as'     => 'dashboard.items.bulk',
+		'filter' => 'permission:items.bulk',
 	]);
 
+	// Force Delete
+	$routes->post('items/(:num)/force-delete', 'Dashboard\ItemController::forceDelete/$1', [
+		'as'     => 'dashboard.items.force-delete',
+		'filter' => 'permission:items.force_delete',
+	]);
+
+
+	// ------------------------------------------------------------
+	// Files
+	// ------------------------------------------------------------
+
 	// Index
-	$routes->get('items/(:num)/files', 'Dashboard\FileController::index/$1',[
-		'as' => 'dashboard.files.index',
+	$routes->get('items/(:num)/files', 'Dashboard\FileController::index/$1', [
+		'as'     => 'dashboard.files.index',
+		'filter' => 'permission:files.manage.all',
 	]);
 
 	// Create
 	$routes->get('items/(:num)/files/create', 'Dashboard\FileController::create/$1', [
-		'as' => 'dashboard.files.create',
+		'as'     => 'dashboard.files.create',
+		'filter' => 'permission:files.manage.all',
 	]);
 
 	// Store
 	$routes->post('items/(:num)/files', 'Dashboard\FileController::store/$1', [
-		'as' => 'dashboard.files.store',
+		'as'     => 'dashboard.files.store',
+		'filter' => 'permission:files.manage.all',
 	]);
 
-	// Force delete
-	$routes->post('items/(:num)/force-delete', 'Dashboard\ItemController::forceDelete/$1', [
-		'as' => 'dashboard.items.force-delete',
-	]);
-
-	/**
-	 * Theme manager
-	 */
-	// Themes
-	$routes->get('themes', 'Dashboard\ThemeController::index', [
-		'as' => 'themes.index',
-	]);
-
-	// Themes activated
-	$routes->post('themes/activate/(:segment)', 'Dashboard\ThemeController::activate/$1', [
-		'as' => 'themes.activate',
-	]);
-
-	// Themes Install
-	$routes->post('themes/install','Dashboard\ThemeController::install', [
-		'as' => 'themes.install',
-	]);
-
-	/**
-	 * --------------------------------------------------------------------------
-	 * Theme Manager Routes
-	 * --------------------------------------------------------------------------
-	 *
-	 * Theme activation, installation and deletion.
-	 */
-	$routes->post(
-		'themes/delete/(:segment)',
-		'Dashboard\ThemeController::delete/$1',
-		[
-			'as' => 'themes.delete',
-		]
-	);
-
-	/**
-	 * --------------------------------------------------------------------------
-	 * Theme Screenshot Preview
-	 * --------------------------------------------------------------------------
-	 *
-	 * Screenshot preview
-	 */
-	$routes->get(
-		'themes/screenshot/(:segment)',
-		'Dashboard\ThemeController::screenshot/$1',
-		[
-			'as' => 'themes.screenshot',
-		]
-	);
-
-	/**
-	 * Files Routes
-	 */
-
-	// Show
-	$routes->get('files/(:num)/view','Dashboard\FileController::view/$1', [
-		'as' => 'dashboard.files.view',
+	// View
+	$routes->get('files/(:num)/view', 'Dashboard\FileController::view/$1', [
+		'as'     => 'dashboard.files.view',
+		'filter' => 'permission:files.manage.all',
 	]);
 
 	// Download
-	$routes->get('files/(:num)/download','Dashboard\FileController::download/$1', [
-		'as' => 'dashboard.files.download',
+	$routes->get('files/(:num)/download', 'Dashboard\FileController::download/$1', [
+		'as'     => 'dashboard.files.download',
+		'filter' => 'permission:files.manage.all',
 	]);
 
 	// Edit
 	$routes->get('files/(:num)/edit', 'Dashboard\FileController::edit/$1', [
-		'as' => 'dashboard.files.edit',
+		'as'     => 'dashboard.files.edit',
+		'filter' => 'permission:files.manage.all',
 	]);
 
 	// Update
 	$routes->post('files/(:num)', 'Dashboard\FileController::update/$1', [
-		'as' => 'dashboard.files.update',
+		'as'     => 'dashboard.files.update',
+		'filter' => 'permission:files.manage.all',
 	]);
 
 	// Delete
-	$routes->post('files/(:num)/delete', 'Dashboard\FileController::delete/$1',	[
-		'as' => 'dashboard.files.delete',
+	$routes->post('files/(:num)/delete', 'Dashboard\FileController::delete/$1', [
+		'as'     => 'dashboard.files.delete',
+		'filter' => 'permission:files.manage.all',
 	]);
+
+
+	// ------------------------------------------------------------
+	// Themes
+	// ------------------------------------------------------------
+
+	// Index
+	$routes->get('themes', 'Dashboard\ThemeController::index', [
+		'as'     => 'themes.index',
+		'filter' => 'permission:themes.manage',
+	]);
+
+	// Activate
+	$routes->post('themes/activate/(:segment)', 'Dashboard\ThemeController::activate/$1', [
+		'as'     => 'themes.activate',
+		'filter' => 'permission:themes.manage',
+	]);
+
+	// Install
+	$routes->post('themes/install', 'Dashboard\ThemeController::install', [
+		'as'     => 'themes.install',
+		'filter' => 'permission:themes.manage',
+	]);
+
+	// Delete
+	$routes->post('themes/delete/(:segment)', 'Dashboard\ThemeController::delete/$1', [
+		'as'     => 'themes.delete',
+		'filter' => 'permission:themes.manage',
+	]);
+
+	// Screenshot
+	$routes->get('themes/screenshot/(:segment)', 'Dashboard\ThemeController::screenshot/$1', [
+		'as'     => 'themes.screenshot',
+		'filter' => 'permission:themes.manage',
+	]);
+
+
+	// ------------------------------------------------------------
+	// Future Modules
+	// ------------------------------------------------------------
 
 	// Users
 	// Statistics
 	// Logs
 });
+
 
 // --------------------------------------------------------------------
 // Installation Routes
@@ -306,7 +345,7 @@ $routes->group('setup', static function ($routes) {
 		'as' => 'setup.requirements',
 	]);
 
-	// Database configuration
+	// Database Configuration
 	$routes->get('database', 'SetupController::database', [
 		'as' => 'setup.database',
 	]);
@@ -339,9 +378,5 @@ $routes->group('setup', static function ($routes) {
 // --------------------------------------------------------------------
 // Authentication Routes (CodeIgniter Shield)
 // --------------------------------------------------------------------
-
-// Register all authentication routes provided by CodeIgniter Shield.
-// This automatically enables routes such as:
-// /login, /register, /logout, /forgot-password, etc.
 
 service('auth')->routes($routes);

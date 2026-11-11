@@ -2,7 +2,10 @@
 
 /**
  * @file app/Views/dashboard/partials/menu.php
+ * 
  */
+
+	$user = auth()->user();
 ?>
 
 <ul>
@@ -23,27 +26,50 @@
 		<a href="<?= url_to('emun.home') ?>">Home</a>
 	</li>
 
-	<li class="menu-item hidden">
-		<a href="<?= url_to('dashboard') ?>">Dashboard</a>
-	</li>
+	<?php if ($user?->can('dashboard.access')) : ?>
+		<li class="menu-item hidden">
+			<a href="<?= url_to('dashboard') ?>">Dashboard</a>
+		</li>
+	<?php endif ?>
 
-	<li class="menu-item hidden">
-		<a href="<?= url_to('dashboard.collections.index') ?>">Collections</a>
-	</li>
-
-	<li class="menu-item hidden">
-		<a href="<?= url_to('dashboard.items.index') ?>">Items</a>
-	</li>
+	<?php if ($user?->can('profile.view')) : ?>
+		<li class="menu-item hidden">
+			<a href="<?= url_to('dashboard.profile.index') ?>">
+				Profile
+			</a>
+		</li>
+	<?php endif ?>	
 
 	<?php if (
-			auth()->user()?->inGroup('admin')
-			|| auth()->user()?->inGroup('superadmin')
-		) : ?>
+		$user?->can('items.view.all')
+		|| $user?->can('items.create')
+	) : ?>
+		<li class="menu-item hidden">
+			<a href="<?= $user->can('items.view.all')
+				? url_to('dashboard.items.index')
+				: url_to('dashboard.items.create') ?>">
+				Items
+			</a>
+		</li>
+	<?php endif ?>
+
+	<?php if ($user?->can('collections.view')) : ?>
+		<li class="menu-item hidden">
+			<a href="<?= url_to('dashboard.collections.index') ?>">
+				Collections
+			</a>
+		</li>
+	<?php endif; ?>
+
+	<?php if ($user?->can('settings.general')) : ?>
 		<li class="menu-item hidden">
 			<a href="<?= url_to('dashboard.settings.index') ?>">
 				Settings
 			</a>
 		</li>
+	<?php endif ?>
+
+	<?php if ($user?->can('themes.manage')) : ?>
 		<li class="menu-item hidden">
 			<a href="<?= url_to('themes.index') ?>">
 				Themes
