@@ -35,7 +35,10 @@
 		<a href="<?= url_to('dashboard.items.index') ?>">Items</a>
 	</li>
 
-	<?php if (auth()->user()?->inGroup('admin')) : ?>
+	<?php if (
+			auth()->user()?->inGroup('admin')
+			|| auth()->user()?->inGroup('superadmin')
+		) : ?>
 		<li class="menu-item hidden">
 			<a href="<?= url_to('dashboard.settings.index') ?>">
 				Settings
