@@ -17,7 +17,7 @@
     </div>
 <?php endif ?>
 
-<form action="<?= site_url('setup/administrator') ?>" method="post">
+<form action="<?= installer_url('setup/administrator') ?>" method="post">
     <?= csrf_field() ?>
 
     <div class="form-group">
@@ -67,7 +67,7 @@
     </div>
 
     <div class="form-actions">
-        <a href="<?= site_url('setup/migration') ?>" class="button-secondary">
+        <a href="<?= installer_url('setup/migration') ?>" class="button-secondary">
             &larr; Back
         </a>
 

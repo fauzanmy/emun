@@ -17,8 +17,9 @@ class EnvironmentWriter
 		$this->templateFile = $templateFile ?? ROOTPATH . 'env';
 	}
 
+
 	/**
-	 * Write database configuration to .env.
+	 * Write application and database configuration to .env.
 	 *
 	 * @param array{
 	 *     hostname: string,
@@ -28,8 +29,10 @@ class EnvironmentWriter
 	 *     port: int|string
 	 * } $config
 	 */
-	public function writeDatabaseConfig(array $config): bool
-	{
+	public function writeDatabaseConfig(
+		array $config,
+		string $baseURL
+	): bool {
 		$required = ['hostname', 'database', 'username', 'password', 'port'];
 
 		foreach ($required as $key) {
@@ -56,13 +59,32 @@ class EnvironmentWriter
 			throw new RuntimeException('Invalid database port.');
 		}
 
+		// Validate application base URL.
+		$parsedURL = parse_url($baseURL);
+
+		if (
+			$parsedURL === false
+			|| ! isset($parsedURL['scheme'], $parsedURL['host'])
+			|| ! in_array($parsedURL['scheme'], ['http', 'https'], true)
+			|| isset($parsedURL['user'])
+			|| isset($parsedURL['pass'])
+			|| isset($parsedURL['query'])
+			|| isset($parsedURL['fragment'])
+		) {
+			throw new RuntimeException('Invalid application base URL.');
+		}
+
+		$baseURL = rtrim($baseURL, '/') . '/';
+
 		$values = [
-			'database.default.hostname' => (string) $config['hostname'],
-			'database.default.database' => (string) $config['database'],
-			'database.default.username' => (string) $config['username'],
-			'database.default.password' => (string) $config['password'],
-			'database.default.DBDriver' => 'MySQLi',
-			'database.default.port'     => (string) $port,
+			'CI_ENVIRONMENT'              => 'production',
+			'app.baseURL'                 => $baseURL,
+			'database.default.hostname'   => (string) $config['hostname'],
+			'database.default.database'   => (string) $config['database'],
+			'database.default.username'   => (string) $config['username'],
+			'database.default.password'   => (string) $config['password'],
+			'database.default.DBDriver'   => 'MySQLi',
+			'database.default.port'       => (string) $port,
 		];
 
 		$content = $this->readEnvironmentFile();
@@ -75,6 +97,7 @@ class EnvironmentWriter
 
 		return true;
 	}
+
 
 	/**
 	 * Read existing .env or use the project environment template.

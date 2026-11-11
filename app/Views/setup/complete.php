@@ -20,7 +20,7 @@
 </p>
 
 <p>
-    <a href="<?= site_url('login') ?>" class="button">
+    <a href="<?= installer_url('login') ?>" class="button">
         Go to Login &rarr;
     </a>
 </p>

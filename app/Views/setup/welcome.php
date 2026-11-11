@@ -29,7 +29,7 @@
 </p>
 
 <p>
-    <a href="<?= site_url('setup/requirements') ?>" class="button">
+    <a href="<?= installer_url('setup/requirements') ?>" class="button">
         Start Installation &rarr;
     </a>
 </p>

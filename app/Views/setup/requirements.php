@@ -50,7 +50,7 @@
 
 <?php if ($requirements['canContinue']): ?>
     <p>
-        <a href="<?= site_url('setup/database') ?>" class="button">
+        <a href="<?= installer_url('setup/database') ?>" class="button">
             Continue &rarr;
         </a>
     </p>
@@ -63,7 +63,7 @@
     </p>
 
     <p>
-        <a href="<?= site_url('setup/requirements') ?>" class="button">
+        <a href="<?= installer_url('setup/requirements') ?>" class="button">
             Check Again
         </a>
     </p>

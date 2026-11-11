@@ -21,7 +21,7 @@
     </p>
 
     <p>
-        <a href="<?= site_url('setup/migration') ?>" class="button">
+        <a href="<?= installer_url('setup/migration') ?>" class="button">
             Retry Migration &rarr;
         </a>
     </p>

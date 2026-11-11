@@ -2,14 +2,12 @@
 
 namespace App\Controllers;
 
-use App\Database\Seeds\SystemSeeder;
 use App\Services\AdministratorCreator;
 use App\Services\DatabaseConnectionTester;
 use App\Services\EnvironmentWriter;
 use App\Services\InstallationMigrationRunner;
 use App\Services\InstallationService;
 use App\Services\RequirementsChecker;
-use CodeIgniter\Database\Exceptions\DatabaseException;
 use Config\Database;
 use Throwable;
 
@@ -43,7 +41,7 @@ class SetupController extends BaseController
 		$installation = new InstallationService();
 
 		if ($installation->isInstallationInProgress()) {
-			return redirect()->to(site_url('setup/migration'));
+			return redirect()->to($this->appPath('setup/migration'));
 		}
 
 		return view('setup/database', [
@@ -101,7 +99,12 @@ class SetupController extends BaseController
 					}
 
 					// Save database configuration to .env.
-					if (! (new EnvironmentWriter())->writeDatabaseConfig($config)) {
+					$baseURL = $this->getApplicationBaseURL();
+
+					if (! (new EnvironmentWriter())->writeDatabaseConfig(
+						$config,
+						$baseURL
+					)) {
 						return [
 							'passed'  => false,
 							'message' => 'Unable to write database configuration.',
@@ -117,13 +120,13 @@ class SetupController extends BaseController
 
 			if (! $result['passed']) {
 				return redirect()
-					->to(site_url('setup/database'))
+					->to($this->appPath('setup/database'))
 					->with('setup_error', $result['message'])
 					->with('setup_old', $old);
 			}
 
 			// A new request is required to load the updated .env.
-			return redirect()->to(site_url('setup/migration'));
+			return redirect()->to($this->appPath('setup/migration'));
 
 		} catch (Throwable $e) {
 			log_message('error', '[Installer] Database setup failed: {message}', [
@@ -131,7 +134,7 @@ class SetupController extends BaseController
 			]);
 
 			return redirect()
-				->to(site_url('setup/database'))
+				->to($this->appPath('setup/database'))
 				->with('setup_error', 'Unable to save database configuration. Please try again.')
 				->with('setup_old', $old);
 		}
@@ -145,7 +148,7 @@ class SetupController extends BaseController
 		$installation = new InstallationService();
 
 		if (! $installation->isInstallationInProgress()) {
-			return redirect()->to(site_url('setup/database'));
+			return redirect()->to($this->appPath('setup/database'));
 		}
 
 		try {
@@ -174,7 +177,7 @@ class SetupController extends BaseController
 				]);
 			}
 
-			return redirect()->to(site_url('setup/administrator'));
+			return redirect()->to($this->appPath('setup/administrator'));
 
 		} catch (Throwable $e) {
 			log_message('error', '[Installer] Migration failed: {message}', [
@@ -195,11 +198,11 @@ class SetupController extends BaseController
 		$installation = new InstallationService();
 
 		if (! $installation->isInstallationInProgress()) {
-			return redirect()->to(site_url('setup/database'));
+			return redirect()->to($this->appPath('setup/database'));
 		}
 
 		if (! $installation->tablesInstalled()) {
-			return redirect()->to(site_url('setup/migration'));
+			return redirect()->to($this->appPath('setup/migration'));
 		}
 
 		return view('setup/administrator', [
@@ -285,12 +288,12 @@ class SetupController extends BaseController
 
 			if (! $result['passed']) {
 				return redirect()
-					->to(site_url('setup/administrator'))
+					->to($this->appPath('setup/administrator'))
 					->with('setup_error', $result['message'])
 					->with('setup_old', $old);
 			}
 
-			return redirect()->to(site_url('setup/complete'));
+			return redirect()->to($this->appPath('setup/complete'));
 
 		} catch (Throwable $e) {
 			log_message('error', '[Installer] Administrator creation failed: {message}', [
@@ -298,8 +301,11 @@ class SetupController extends BaseController
 			]);
 
 			return redirect()
-				->to(site_url('setup/administrator'))
-				->with('setup_error', $e->getMessage())
+				->to($this->appPath('setup/administrator'))
+				->with(
+					'setup_error',
+					'Unable to create administrator. Please check the server logs and try again.'
+				)
 				->with('setup_old', $old);
 		}
 	}
@@ -330,12 +336,108 @@ class SetupController extends BaseController
 
 		if (! $installation->isInstalled()) {
 			if ($installation->isInstallationInProgress()) {
-				return redirect()->to(site_url('setup/administrator'));
+				return redirect()->to($this->appPath('setup/administrator'));
 			}
 
-			return redirect()->to(site_url('setup'));
+			return redirect()->to($this->appPath('setup'));
 		}
 
 		return view('setup/complete');
 	}
+
+	/**
+	 * Detect application base URL from the current installation request.
+	 */
+	private function getApplicationBaseURL(): string
+	{
+		$host = $this->getRequestHost();
+
+		$https = $this->request->getServer('HTTPS');
+
+		$scheme = (
+			is_string($https)
+			&& $https !== ''
+			&& strtolower($https) !== 'off'
+		) ? 'https' : 'http';
+
+		$scriptName = $this->request->getServer('SCRIPT_NAME');
+		$directory = is_string($scriptName)
+			? dirname($scriptName)
+			: '';
+
+		$basePath = (
+			$directory === '.'
+			|| $directory === DIRECTORY_SEPARATOR
+		)
+			? ''
+			: '/' . trim(str_replace('\\', '/', $directory), '/');
+
+		return $scheme . '://' . $host . $basePath . '/';
+	}
+
+	/**
+	 * Build an application URL.
+	 */
+	private function appPath(string $path = ''): string
+	{
+		return $this->getApplicationBaseURL()
+			. ltrim($path, '/');
+	}
+
+	/**
+	 * Validate request hostname.
+	 */
+	private function getRequestHost(): string
+	{
+		$hostHeader = $this->request->getServer('HTTP_HOST');
+
+		if (! is_string($hostHeader) || $hostHeader === '') {
+			throw new \RuntimeException(
+				'Unable to determine application hostname.'
+			);
+		}
+
+		$hostParts = parse_url('http://' . $hostHeader);
+
+		if (
+			$hostParts === false
+			|| empty($hostParts['host'])
+			|| isset($hostParts['user'])
+			|| isset($hostParts['pass'])
+			|| isset($hostParts['path'])
+			|| isset($hostParts['query'])
+			|| isset($hostParts['fragment'])
+		) {
+			throw new \RuntimeException(
+				'Invalid application hostname.'
+			);
+		}
+
+		$host = trim($hostParts['host'], '[]');
+
+		$isValidHost = filter_var($host, FILTER_VALIDATE_IP)
+			|| filter_var(
+				$host,
+				FILTER_VALIDATE_DOMAIN,
+				FILTER_FLAG_HOSTNAME
+			)
+			|| strtolower($host) === 'localhost';
+
+		if (! $isValidHost) {
+			throw new \RuntimeException(
+				'Invalid application hostname.'
+			);
+		}
+
+		$authority = str_contains($host, ':')
+			? '[' . $host . ']'
+			: $host;
+
+		if (isset($hostParts['port'])) {
+			$authority .= ':' . $hostParts['port'];
+		}
+
+		return $authority;
+	}
+
 }
