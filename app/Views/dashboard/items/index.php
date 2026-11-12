@@ -1,8 +1,9 @@
+
 <?php
 
 /**
  * app/Views/dashboard/items/index.php
- * 
+ *
  * @var array<int, array<string, mixed>> $collections
  * @var array<int, array<string, mixed>> $items
  * @var \CodeIgniter\Pager\Pager $pager
@@ -15,6 +16,29 @@
  * @var int $allCount
  * @var int $trashCount
  */
+
+$user = auth()->user();
+
+// Item permissions
+$canCreate = $user->can('items.create');
+
+$canEdit = $user->can('items.edit.all')
+	|| $user->can('items.edit.own');
+
+$canDelete = $user->can('items.delete');
+$canPublish = $user->can('items.publish');
+$canArchive = $user->can('items.unpublish');
+
+$canRestore = $user->can('items.restore');
+$canForceDelete = $user->can('items.force_delete');
+$canBulk = $user->can('items.bulk');
+
+// File permissions
+$canManageFiles = $user->can('files.manage.all')
+	|| $user->can('files.manage.own');
+
+$canUploadBatch = $user->can('files.upload.batch');
+
 ?>
 
 <?= $this->extend('dashboard/baseof') ?>
@@ -25,53 +49,67 @@
 
 	<h1>Items</h1>
 
-<p>
+	<!-- Item Views -->
+	<p>
 
+		<?php if (! $isTrashView) : ?>
+
+			<strong>
+				All (<?= $allCount ?>)
+			</strong>
+
+		<?php else : ?>
+
+			<a href="<?= url_to('dashboard.items.index') ?>">
+				All (<?= $allCount ?>)
+			</a>
+
+		<?php endif ?>
+
+		|
+
+		<?php if ($isTrashView) : ?>
+
+			<strong>
+				Trash (<?= $trashCount ?>)
+			</strong>
+
+		<?php else : ?>
+
+			<a href="<?= url_to('dashboard.items.index') ?>?view=trash">
+				Trash (<?= $trashCount ?>)
+			</a>
+
+		<?php endif ?>
+
+	</p>
+
+	<!-- Create and Upload Actions -->
 	<?php if (! $isTrashView) : ?>
 
-		<strong>
-			All (<?= $allCount ?>)
-		</strong>
+		<ul>
 
-	<?php else : ?>
+			<?php if ($canCreate) : ?>
+				<li>
+					<a href="<?= url_to('dashboard.items.create') ?>">
+						Create Item
+					</a>
+				</li>
+			<?php endif ?>
 
-		<a href="<?= url_to('dashboard.items.index') ?>">
-			All (<?= $allCount ?>)
-		</a>
+			<?php if ($canUploadBatch) : ?>
+				<li>
+					<a href="<?= url_to('dashboard.items.upload') ?>">
+						Upload Files
+					</a>
+				</li>
+			<?php endif ?>
 
-	<?php endif ?>
-
-	|
-
-	<?php if ($isTrashView) : ?>
-
-		<strong>
-			Trash (<?= $trashCount ?>)
-		</strong>
-
-	<?php else : ?>
-
-		<a href="<?= url_to('dashboard.items.index') ?>?view=trash">
-			Trash (<?= $trashCount ?>)
-		</a>
+		</ul>
 
 	<?php endif ?>
 
-</p>
-
-<?php if (! $isTrashView) : ?>
-
-	<ul>
-		<li>
-			<a href="<?= url_to('dashboard.items.create') ?>">Create Item</a>
-		</li>
-		<li>
-			<a href="<?= url_to('dashboard.items.upload') ?>">Upload Files</a>
-		</li>
-	</ul>
-
-<?php endif ?>
-
+	<!-- Search and Filters -->
 	<form method="get" class="search-form">
 
 		<select name="collection">
@@ -83,7 +121,7 @@
 			<?php foreach ($collections as $collection) : ?>
 
 				<option
-					value="<?= $collection['id'] ?>"
+					value="<?= esc($collection['id']) ?>"
 					<?= (int) ($collectionId ?? 0) === (int) $collection['id']
 						? 'selected'
 						: '' ?>
@@ -150,6 +188,10 @@
 			placeholder="Search title or creator..."
 		>
 
+		<?php if ($isTrashView) : ?>
+			<input type="hidden" name="view" value="trash">
+		<?php endif ?>
+
 		<button type="submit">
 			Filter
 		</button>
@@ -161,7 +203,7 @@
 			|| ! empty($sort)
 		) : ?>
 
-			<a href="<?= url_to('dashboard.items.index') ?>">
+			<a href="<?= url_to('dashboard.items.index') ?><?= $isTrashView ? '?view=trash' : '' ?>">
 				Reset
 			</a>
 
@@ -177,72 +219,95 @@
 
 	<?php else : ?>
 
-		<form method="post"	action="<?= url_to('dashboard.items.bulk') ?>" id="bulk-form" style="display: none;">
-			<?= csrf_field() ?>
-		</form>
+		<!-- Bulk Action Form -->
+		<?php if ($canBulk) : ?>
 
-		<div class="bulk-action-container">
-
-			<select
-				name="action"
-				form="bulk-form"
-				required
+			<form
+				method="post"
+				action="<?= url_to('dashboard.items.bulk') ?>"
+				id="bulk-form"
+				style="display: none;"
 			>
+				<?= csrf_field() ?>
+			</form>
 
-				<option value="">
-					Bulk Action
-				</option>
+			<div class="bulk-action-container">
 
-<?php if ($isTrashView) : ?>
+				<select
+					name="action"
+					form="bulk-form"
+					required
+				>
 
-	<option value="restore">
-		Restore
-	</option>
+					<option value="">
+						Bulk Action
+					</option>
 
-	<option value="force_delete">
-		Delete Permanently
-	</option>
+					<?php if ($isTrashView) : ?>
 
-<?php else : ?>
+						<?php if ($canRestore) : ?>
+							<option value="restore">
+								Restore
+							</option>
+						<?php endif ?>
 
-	<option value="publish">
-		Publish
-	</option>
+						<?php if ($canForceDelete) : ?>
+							<option value="force_delete">
+								Delete Permanently
+							</option>
+						<?php endif ?>
 
-	<option value="archive">
-		Archive
-	</option>
+						<?php else : ?>
 
-	<option value="delete">
-		Delete
-	</option>
+							<?php if ($canPublish) : ?>
+								<option value="publish">
+									Publish
+								</option>
+							<?php endif ?>
 
-<?php endif ?>
+							<?php if ($canArchive) : ?>
+								<option value="archive">
+									Archive
+								</option>
+							<?php endif ?>
 
-			</select>
+							<?php if ($canDelete) : ?>
+								<option value="delete">
+									Delete
+								</option>
+							<?php endif ?>
 
-			<button
-				type="submit"
-				form="bulk-form"
-				onclick="return confirm('Apply bulk action to selected items?')"
-			>
-				Apply
-			</button>
+						<?php endif ?>
 
-		</div>
+				</select>
 
+				<button
+					type="submit"
+					form="bulk-form"
+					onclick="return confirm('Apply bulk action to selected items?')"
+				>
+					Apply
+				</button>
+
+			</div>
+
+		<?php endif ?>
+
+		<!-- Items Table -->
 		<table class="modern-table">
 
 			<thead>
 
 				<tr>
 
-					<th>
-						<input
-							type="checkbox"
-							id="select-all"
-						>
-					</th>
+					<?php if ($canBulk) : ?>
+						<th>
+							<input
+								type="checkbox"
+								id="select-all"
+							>
+						</th>
+					<?php endif ?>
 
 					<th>ID</th>
 					<th>Title</th>
@@ -258,128 +323,164 @@
 
 			<tbody>
 
-			<?php foreach ($items as $item) : ?>
+				<?php foreach ($items as $item) : ?>
 
-				<tr>
+					<tr>
 
-					<td>
-
-						<input
-							type="checkbox"
-							name="items[]"
-							value="<?= $item['id'] ?>"
-							class="item-checkbox"
-							form="bulk-form"
-						>
-
-					</td>
-
-					<td><?= esc($item['id']) ?></td>
-
-					<td><?= esc($item['title']) ?></td>
-
-					<td><?= esc($item['collection_name'] ?? '-') ?></td>
-
-					<td><?= esc($item['item_type']) ?></td>
-
-					<td><?= esc($item['status']) ?></td>
-
-					<td><?= esc($item['item_date'] ?? '-') ?></td>
-
-				<td class="action-cell">
-
-					<?php if ($isTrashView) : ?>
-
-						<form
-							action="<?= url_to(
-								'dashboard.items.restore',
-								$item['id']
-							) ?>"
-							method="post"
-							style="display:inline"
-						>
-
-							<?= csrf_field() ?>
-
-							<button
-								type="submit"
-								onclick="return confirm('Restore this item?')"
-							>
-								Restore
-							</button>
-
-						</form>
-
-						    <form
-								action="<?= url_to(
-									'dashboard.items.force-delete',
-									$item['id']
-								) ?>"
-								method="post"
-								style="display:inline"
-							>
-
-								<?= csrf_field() ?>
-
-								<button
-									type="submit"
-									onclick="return confirm('Permanently delete this item? This cannot be undone.')"
+						<?php if ($canBulk) : ?>
+							<td>
+								<input
+									type="checkbox"
+									name="items[]"
+									value="<?= esc($item['id']) ?>"
+									class="item-checkbox"
+									form="bulk-form"
 								>
-									Delete Permanently
-								</button>
+							</td>
+						<?php endif ?>
 
-							</form>
+						<td>
+							<?= esc($item['id']) ?>
+						</td>
 
-					<?php else : ?>
+						<td>
+							<?= esc($item['title']) ?>
+						</td>
 
-						<a href="<?= url_to(
-							'dashboard.items.show',
-							$item['id']
-						) ?>">
-							View
-						</a>
+						<td>
+							<?= esc($item['collection_name'] ?? '-') ?>
+						</td>
 
-						<a href="<?= url_to(
-							'dashboard.files.index',
-							$item['id']
-						) ?>">
-							Files
-						</a>
+						<td>
+							<?= esc($item['item_type']) ?>
+						</td>
 
-						<a href="<?= url_to(
-							'dashboard.items.edit',
-							$item['id']
-						) ?>">
-							Edit
-						</a>
+						<td>
+							<?= esc($item['status']) ?>
+						</td>
 
-						<form
-							action="<?= url_to(
-								'dashboard.items.delete',
-								$item['id']
-							) ?>"
-							method="post"
-							style="display:inline"
-						>
+						<td>
+							<?= esc($item['item_date'] ?? '-') ?>
+						</td>
 
-							<?= csrf_field() ?>
+						<td class="action-cell">
 
-							<button
-								type="submit"
-								onclick="return confirm('Delete this item?')"
-							>
-								Delete
-							</button>
+							<?php if ($isTrashView) : ?>
 
-						</form>
+								<?php if ($canRestore) : ?>
 
-					<?php endif ?>
+									<form
+										action="<?= url_to(
+											'dashboard.items.restore',
+											$item['id']
+										) ?>"
+										method="post"
+										style="display:inline"
+									>
 
-				</td>
+										<?= csrf_field() ?>
 
-				</tr>
+										<button
+											type="submit"
+											onclick="return confirm('Restore this item?')"
+										>
+											Restore
+										</button>
 
-			<?php endforeach ?>
+									</form>
+
+								<?php endif ?>
+
+								<?php if ($canForceDelete) : ?>
+
+									<form
+										action="<?= url_to(
+											'dashboard.items.force-delete',
+											$item['id']
+										) ?>"
+										method="post"
+										style="display:inline"
+									>
+
+										<?= csrf_field() ?>
+
+										<button
+											type="submit"
+											onclick="return confirm('Permanently delete this item? This cannot be undone.')"
+										>
+											Delete Permanently
+										</button>
+
+									</form>
+
+								<?php endif ?>
+
+								<?php if (! $canRestore && ! $canForceDelete) : ?>
+									-
+								<?php endif ?>
+
+							<?php else : ?>
+
+								<a href="<?= url_to(
+									'dashboard.items.show',
+									$item['id']
+								) ?>">
+									View
+								</a>
+
+								<?php if ($canManageFiles) : ?>
+
+									<a href="<?= url_to(
+										'dashboard.files.index',
+										$item['id']
+									) ?>">
+										Files
+									</a>
+
+								<?php endif ?>
+
+								<?php if ($canEdit) : ?>
+
+									<a href="<?= url_to(
+										'dashboard.items.edit',
+										$item['id']
+									) ?>">
+										Edit
+									</a>
+
+								<?php endif ?>
+
+								<?php if ($canDelete) : ?>
+
+									<form
+										action="<?= url_to(
+											'dashboard.items.delete',
+											$item['id']
+										) ?>"
+										method="post"
+										style="display:inline"
+									>
+
+										<?= csrf_field() ?>
+
+										<button
+											type="submit"
+											onclick="return confirm('Delete this item?')"
+										>
+											Delete
+										</button>
+
+									</form>
+
+								<?php endif ?>
+
+							<?php endif ?>
+
+						</td>
+
+					</tr>
+
+				<?php endforeach ?>
 
 			</tbody>
 
@@ -391,28 +492,24 @@
 
 </section>
 
-<script>
+<?php if ($canBulk) : ?>
 
-document
-	.getElementById('select-all')
-	?.addEventListener(
-		'change',
-		function () {
+	<script>
+		document
+			.getElementById('select-all')
+			?.addEventListener('change', function () {
 
-			document
-				.querySelectorAll('.item-checkbox')
-				.forEach(
-					function (checkbox) {
+				document
+					.querySelectorAll('.item-checkbox')
+					.forEach(function (checkbox) {
 
-						checkbox.checked =
-							document.getElementById(
-								'select-all'
-							).checked;
-					}
-				);
-		}
-	);
+						checkbox.checked = this.checked;
 
-</script>
+					}, this);
+
+			});
+	</script>
+
+<?php endif ?>
 
 <?= $this->endSection() ?>

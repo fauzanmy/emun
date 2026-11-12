@@ -155,7 +155,7 @@ $routes->group('dash', ['filter' => 'auth'], static function ($routes) {
 	// Index
 	$routes->get('items', 'Dashboard\ItemController::index', [
 		'as'     => 'dashboard.items.index',
-		'filter' => 'permission:items.view.all',
+		'filter' => 'permission:items.view.all,items.view.own',
 	]);
 
 	// Batch Draft Upload
@@ -185,25 +185,25 @@ $routes->group('dash', ['filter' => 'auth'], static function ($routes) {
 	// Show
 	$routes->get('items/(:num)', 'Dashboard\ItemController::show/$1', [
 		'as'     => 'dashboard.items.show',
-		'filter' => 'permission:items.view.all',
+		'filter' => 'permission:items.view.all,items.view.own',
 	]);
 
 	// Edit
 	$routes->get('items/(:num)/edit', 'Dashboard\ItemController::edit/$1', [
 		'as'     => 'dashboard.items.edit',
-		'filter' => 'permission:items.edit.all',
+		'filter' => 'permission:items.edit.all,items.edit.own',
 	]);
 
 	// Dashboard Item Thumbnail
 	$routes->get('items/(:num)/thumbnail', 'Dashboard\ItemController::thumbnail/$1', [
 		'as'     => 'dashboard.items.thumbnail',
-		'filter' => 'permission:items.view.all',
+		'filter' => 'permission:items.view.all,items.view.own',
 	]);
 
 	// Update
 	$routes->post('items/(:num)', 'Dashboard\ItemController::update/$1', [
 		'as'     => 'dashboard.items.update',
-		'filter' => 'permission:items.edit.all',
+		'filter' => 'permission:items.edit.all,items.edit.own',
 	]);
 
 	// Delete
@@ -238,49 +238,49 @@ $routes->group('dash', ['filter' => 'auth'], static function ($routes) {
 	// Index
 	$routes->get('items/(:num)/files', 'Dashboard\FileController::index/$1', [
 		'as'     => 'dashboard.files.index',
-		'filter' => 'permission:files.manage.all',
+		'filter' => 'permission:files.manage.all,files.manage.own',
 	]);
 
 	// Create
 	$routes->get('items/(:num)/files/create', 'Dashboard\FileController::create/$1', [
 		'as'     => 'dashboard.files.create',
-		'filter' => 'permission:files.manage.all',
+		'filter' => 'permission:files.manage.all,files.manage.own',
 	]);
 
 	// Store
 	$routes->post('items/(:num)/files', 'Dashboard\FileController::store/$1', [
 		'as'     => 'dashboard.files.store',
-		'filter' => 'permission:files.manage.all',
+		'filter' => 'permission:files.manage.all,files.manage.own',
 	]);
 
 	// View
 	$routes->get('files/(:num)/view', 'Dashboard\FileController::view/$1', [
 		'as'     => 'dashboard.files.view',
-		'filter' => 'permission:files.manage.all',
+		'filter' => 'permission:files.manage.all,files.manage.own',
 	]);
 
 	// Download
 	$routes->get('files/(:num)/download', 'Dashboard\FileController::download/$1', [
 		'as'     => 'dashboard.files.download',
-		'filter' => 'permission:files.manage.all',
+		'filter' => 'permission:files.manage.all,files.manage.own',
 	]);
 
 	// Edit
 	$routes->get('files/(:num)/edit', 'Dashboard\FileController::edit/$1', [
 		'as'     => 'dashboard.files.edit',
-		'filter' => 'permission:files.manage.all',
+		'filter' => 'permission:files.manage.all,files.manage.own',
 	]);
 
 	// Update
 	$routes->post('files/(:num)', 'Dashboard\FileController::update/$1', [
 		'as'     => 'dashboard.files.update',
-		'filter' => 'permission:files.manage.all',
+		'filter' => 'permission:files.manage.all,files.manage.own',
 	]);
 
 	// Delete
 	$routes->post('files/(:num)/delete', 'Dashboard\FileController::delete/$1', [
 		'as'     => 'dashboard.files.delete',
-		'filter' => 'permission:files.manage.all',
+		'filter' => 'permission:files.manage.all,files.manage.own',
 	]);
 
 

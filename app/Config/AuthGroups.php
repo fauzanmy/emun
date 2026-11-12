@@ -83,6 +83,7 @@ class AuthGroups extends ShieldAuthGroups
 		'items.view.all'     => 'View all manageable items',
 		'items.view.own'     => 'View own items',
 		'items.create'       => 'Create items',
+		'items.assign_owner' => 'Assign items to other user accounts',
 		'items.edit.all'     => 'Edit all manageable items',
 		'items.edit.own'     => 'Edit own items',
 		'items.publish'      => 'Publish items',
@@ -147,6 +148,7 @@ class AuthGroups extends ShieldAuthGroups
 			'items.view.all',
 			'items.view.own',
 			'items.create',
+			'items.assign_owner',
 			'items.edit.all',
 			'items.edit.own',
 			'items.publish',
@@ -198,6 +200,8 @@ class AuthGroups extends ShieldAuthGroups
 			// Items
 			'items.view.all',
 			'items.create',
+			'items.create',
+			'items.assign_owner',
 			'items.edit.all',
 			'items.publish',
 			'items.unpublish',
@@ -240,6 +244,8 @@ class AuthGroups extends ShieldAuthGroups
 			// Items
 			'items.view.all',
 			'items.create',
+			'items.create',
+			'items.assign_owner',
 			'items.edit.all',
 			'items.publish',
 			'items.unpublish',
