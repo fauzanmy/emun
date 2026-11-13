@@ -62,21 +62,22 @@ class CollectionsController extends BaseController
 
 	/**
 	 * A parent is valid when it exists (not soft-deleted),
-	 * does not create a circular hierarchy, and stays within
-	 * the maximum hierarchy depth.
+	 * does not create a circular hierarchy, and the resulting
+	 * subtree stays within the maximum hierarchy depth.
 	 */
-	private function isValidParent(int $parentId, ?int $selfId): bool
-	{
+	private function isValidParent(
+		?int $parentId,
+		?int $selfId,
+		int $subtreeHeight = 1
+	): bool {
 		$seen    = [];
 		$current = $parentId;
 		$depth   = 1;
 
 		while ($current !== null) {
-
 			if (
 				$current === $selfId
 				|| isset($seen[$current])
-				|| ++$depth > self::MAX_HIERARCHY_DEPTH
 			) {
 				return false;
 			}
@@ -94,9 +95,12 @@ class CollectionsController extends BaseController
 			$current = $row['parent_id'] !== null
 				? (int) $row['parent_id']
 				: null;
+
+			$depth++;
 		}
 
-		return true;
+		return ($depth + $subtreeHeight - 1)
+			<= self::MAX_HIERARCHY_DEPTH;
 	}
 
 	public function index(): string
@@ -199,6 +203,19 @@ class CollectionsController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
+		$name = $this->request->getPost('name');
+
+		if (! is_string($name) || trim($name) === '') {
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', [
+					'name' => 'Collection name is required.',
+				]);
+		}
+
+		$name = trim($name);
+
 		$parent = $this->postParentId();
 
 		if (! $parent['valid']) {
@@ -212,18 +229,22 @@ class CollectionsController extends BaseController
 
 		$parentId = $parent['id'];
 
-		if ($parentId !== null && ! $this->isValidParent($parentId, $id)) {
+		// Calculate the current subtree height.
+		$subtreeHeight = $this->model->getActiveSubtreeHeight($id);
+
+		// Validate the resulting hierarchy.
+		if (! $this->isValidParent($parentId, $id, $subtreeHeight)) {
 			return redirect()
 				->back()
 				->withInput()
 				->with('errors', [
-					'parent_id' => 'Invalid parent collection.',
+					'parent_id' => 'Invalid parent collection or maximum hierarchy depth exceeded.',
 				]);
 		}
 
 		$data = [
 			'parent_id'   => $parentId,
-			'name'        => $this->request->getPost('name'),
+			'name'        => $name,
 			'description' => $this->request->getPost('description'),
 			'visibility'  => $this->request->getPost('visibility'),
 			'sort_order'  => $this->request->getPost('sort_order') ?? 0,
@@ -250,10 +271,29 @@ class CollectionsController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$this->model->delete($id);
+		// Prevent deletion when active items exist.
+		if ($this->model->hasActiveItems($id)) {
+			return redirect()
+				->route('dashboard.collections.index')
+				->with('error', 'Cannot delete collection because it still contains active items.');
+		}
+
+		// Prevent deletion when active child collections exist.
+		if ($this->model->hasActiveChildren($id)) {
+			return redirect()
+				->route('dashboard.collections.index')
+				->with('error', 'Cannot delete collection because it still contains child collections.');
+		}
+
+		if (! $this->model->delete($id)) {
+			return redirect()
+				->route('dashboard.collections.index')
+				->with('error', 'Failed to delete collection.');
+		}
 
 		return redirect()
 			->route('dashboard.collections.index')
 			->with('success', 'Collection deleted.');
 	}
+	
 }

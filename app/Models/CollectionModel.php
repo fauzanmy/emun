@@ -34,6 +34,77 @@ class CollectionModel extends Model
 		'sort_order'  => 'permit_empty|integer|greater_than_equal_to[0]',
 	];
 
+	/**
+	 * Check whether a collection has active items.
+	 */
+	public function hasActiveItems(int $collectionId): bool
+	{
+		return $this->db->table('items')
+			->where('collection_id', $collectionId)
+			->where('deleted_at', null)
+			->countAllResults() > 0;
+	}
+
+	/**
+	 * Check whether a collection has active child collections.
+	 */
+	public function hasActiveChildren(int $collectionId): bool
+	{
+		return $this->db->table($this->table)
+			->where('parent_id', $collectionId)
+			->where('deleted_at', null)
+			->countAllResults() > 0;
+	}
+
+	/**
+	 * Get the maximum depth of an active collection subtree.
+	 *
+	 * The collection itself is counted as level 1.
+	 * Returns PHP_INT_MAX if a circular hierarchy is detected.
+	 */
+	public function getActiveSubtreeHeight(int $collectionId): int
+	{
+		$collections = $this->select('id, parent_id')->findAll();
+
+		$childrenByParent = [];
+
+		foreach ($collections as $collection) {
+			if ($collection['parent_id'] === null) {
+				continue;
+			}
+
+			$parentId = (int) $collection['parent_id'];
+
+			$childrenByParent[$parentId][] = (int) $collection['id'];
+		}
+
+		$stack = [
+			[$collectionId, 1],
+		];
+
+		$visited  = [];
+		$maxDepth = 0;
+
+		while ($stack !== []) {
+			[$currentId, $depth] = array_pop($stack);
+
+			// Detect an existing circular hierarchy.
+			if (isset($visited[$currentId])) {
+				return PHP_INT_MAX;
+			}
+
+			$visited[$currentId] = true;
+			$maxDepth = max($maxDepth, $depth);
+
+			foreach ($childrenByParent[$currentId] ?? [] as $childId) {
+				$stack[] = [$childId, $depth + 1];
+			}
+		}
+
+		return $maxDepth;
+	}
+
+
 	public function generateUniqueSlug(string $name): string
 	{
 		$original = url_title($name, '-', true);

@@ -200,7 +200,6 @@ class AuthGroups extends ShieldAuthGroups
 			// Items
 			'items.view.all',
 			'items.create',
-			'items.create',
 			'items.assign_owner',
 			'items.edit.all',
 			'items.publish',
@@ -243,7 +242,6 @@ class AuthGroups extends ShieldAuthGroups
 
 			// Items
 			'items.view.all',
-			'items.create',
 			'items.create',
 			'items.assign_owner',
 			'items.edit.all',
