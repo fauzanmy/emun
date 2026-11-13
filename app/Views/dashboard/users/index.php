@@ -127,17 +127,42 @@
 						</td>
 
 						<td>
-
 							<?php if ($user->active) : ?>
 
-								Active
+								<span class="user-status user-status--active">
+									Active
+								</span>
 
 							<?php else : ?>
 
-								Inactive
+								<div class="user-status-wrapper">
 
-							<?php endif ?>
+									<span class="user-status user-status--pending">
+										Pending Activation
+									</span>
 
+									<?php if (auth()->user()->can('users.activate')) : ?>
+
+										<form
+											class="user-activation-form"
+											action="<?= url_to('dashboard.users.resend-activation', $user->id) ?>"
+											method="post"
+										>
+											<?= csrf_field() ?>
+
+											<button
+												type="submit"
+												class="button-resend-activation"
+											>
+												Resend Email
+											</button>
+										</form>
+
+									<?php endif; ?>
+
+								</div>
+
+							<?php endif; ?>
 						</td>
 
 						<td>

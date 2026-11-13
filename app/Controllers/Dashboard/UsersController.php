@@ -9,6 +9,7 @@ use CodeIgniter\Shield\Authentication\Authenticators\Session;
 use CodeIgniter\Shield\Models\UserModel;
 use CodeIgniter\HTTP\RedirectResponse;
 use CodeIgniter\Shield\Validation\ValidationRules;
+use App\Libraries\AccountActivation;
 
 class UsersController extends BaseController
 {
@@ -189,9 +190,107 @@ class UsersController extends BaseController
 				]);
 		}
 
-		return redirect()
-			->route('dashboard.users.index')
-			->with('success', 'User account created successfully.');
+		// Send activation email after the user transaction is committed.
+		$emailSent = false;
+
+		try {
+			$activation = new AccountActivation();
+
+			$emailSent = $activation->sendActivationEmail($user);
+		} catch (\Throwable $e) {
+			log_message('error', 'Activation email failed for user {id}: {message}', [
+				'id'      => $user->id,
+				'message' => $e->getMessage(),
+			]);
+		}
+
+		$redirect = redirect()->route('dashboard.users.index');
+
+		if ($emailSent) {
+			return $redirect->with(
+				'success',
+				'User account created and activation email sent successfully.'
+			);
+		}
+
+		return $redirect->with(
+			'warning',
+			'User account created, but activation email could not be sent. You can resend the activation email later.'
+		);
+
 	}
+
+
+/**
+ * Resend account activation email.
+ */
+public function resendActivationEmail(string $id): RedirectResponse
+{
+    // Validate user ID.
+    if (! ctype_digit($id)) {
+        return redirect()
+            ->route('dashboard.users.index')
+            ->with('error', 'Invalid user ID.');
+    }
+
+    // Check permission.
+    if (! auth()->user()->can('users.activate')) {
+        return redirect()
+            ->route('dashboard.users.index')
+            ->with('error', 'You are not authorized to perform this action.');
+    }
+
+    $userModel = new UserModel();
+    $user      = $userModel->findById((int) $id);
+
+    if ($user === null) {
+        return redirect()
+            ->route('dashboard.users.index')
+            ->with('error', 'User account not found.');
+    }
+
+    if ($user->active) {
+        return redirect()
+            ->route('dashboard.users.index')
+            ->with('warning', 'This account is already active.');
+    }
+
+    try {
+        $activation = new AccountActivation();
+
+        $emailSent = $activation->sendActivationEmail($user);
+
+        if (! $emailSent) {
+            return redirect()
+                ->route('dashboard.users.index')
+                ->with(
+                    'warning',
+                    'Activation email could not be sent. Please try again.'
+                );
+        }
+
+        return redirect()
+            ->route('dashboard.users.index')
+            ->with(
+                'success',
+                'Activation email has been resent successfully.'
+            );
+
+    } catch (\Throwable $e) {
+        log_message('error', 'Resend activation email failed for user {id}: {message}', [
+            'id'      => $id,
+            'message' => $e->getMessage(),
+        ]);
+
+        return redirect()
+            ->route('dashboard.users.index')
+            ->with(
+                'warning',
+                'Unable to resend activation email. Please try again.'
+            );
+    }
+}
+
+
 
 }

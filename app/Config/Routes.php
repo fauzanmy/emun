@@ -41,6 +41,20 @@ $routes->get('search', 'Emun\SearchController::index', [
 	'as' => 'emun.search',
 ]);
 
+$routes->group('', ['namespace' => 'App\Controllers\Auth'], static function ($routes) {
+    $routes->get(
+        'activate-account/(:segment)',
+        'AccountActivationController::show/$1',
+        ['as' => 'auth.activate.show']
+    );
+
+    $routes->post(
+        'activate-account',
+        'AccountActivationController::activate',
+        ['as' => 'auth.activate']
+    );
+});
+
 
 // --------------------------------------------------------------------
 // Dashboard Routes
@@ -340,6 +354,17 @@ $routes->group('dash', ['filter' => 'auth'], static function ($routes) {
 		'as'     => 'dashboard.users.store',
 		'filter' => 'permission:users.create',
 	]);
+
+
+	$routes->post(
+		'users/(:num)/resend-activation',
+		'Dashboard\\UsersController::resendActivationEmail/$1',
+		[
+			'as'     => 'dashboard.users.resend-activation',
+			'filter' => 'permission:users.activate',
+		]
+	);
+
 
 	// ------------------------------------------------------------
 	// Future Modules
