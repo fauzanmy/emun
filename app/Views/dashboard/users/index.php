@@ -6,6 +6,7 @@
  * @var array<int, \CodeIgniter\Shield\Entities\User> $users
  * @var \CodeIgniter\Pager\Pager $pager
  * @var array<string, array{title: string, description: string}> $groups
+ * 
  */
 
 ?>
@@ -16,104 +17,134 @@
 
 <section>
 
-    <h2>Users</h2>
+	<h2>Users</h2>
 
-    <p>Manage user accounts and access information.</p>
+	<p>Manage user accounts and access information.</p>
 
-    <?php if ($users === []) : ?>
+	<form action="<?= url_to('dashboard.users.index') ?>" method="get">
 
-        <p>No users found.</p>
+		<label for="user-search">Search users</label>
 
-    <?php else : ?>
+		<input
+			type="search"
+			id="user-search"
+			name="q"
+			value="<?= esc($search) ?>"
+			placeholder="Search username or email..."
+		>
 
-        <table class="modern-table">
+		<button type="submit">
+			Search
+		</button>
 
-            <thead>
-                <tr>
-                    <th>ID</th>
-                    <th>User</th>
-                    <th>Role</th>
-                    <th>Status</th>
-                    <th>Created</th>
-                </tr>
-            </thead>
+		<?php if ($search !== '') : ?>
+			<a href="<?= url_to('dashboard.users.index') ?>">
+				Clear
+			</a>
+		<?php endif ?>
 
-            <tbody>
+	</form>
 
-                <?php foreach ($users as $user) : ?>
+	<?php if ($users === []) : ?>
 
-                    <tr>
+		<?php if ($search !== '') : ?>
 
-                        <td>
-                            <?= esc($user->id) ?>
-                        </td>
+			<p>No users found matching "<?= esc($search) ?>".</p>
+			
+		<?php else : ?>
+			<p>No users found.</p>
+		<?php endif ?>
 
-                        <td>
-                            <strong>
-                                <?= esc($user->username) ?>
-                            </strong>
+	<?php else : ?>
 
-                            <br>
+		<table class="modern-table">
 
-                            <?= esc($user->email ?? '-') ?>
-                        </td>
+			<thead>
+				<tr>
+					<th>ID</th>
+					<th>User</th>
+					<th>Role</th>
+					<th>Status</th>
+					<th>Created</th>
+				</tr>
+			</thead>
 
-                        <td>
+			<tbody>
 
-                            <?php
-                            $userGroups = $user->getGroups() ?? [];
-                            ?>
+				<?php foreach ($users as $user) : ?>
 
-                            <?php if ($userGroups !== []) : ?>
+					<tr>
 
-                                <?php foreach ($userGroups as $group) : ?>
+						<td>
+							<?= esc($user->id) ?>
+						</td>
 
-                                    <?= esc(
-                                        $groups[$group]['title']
-                                        ?? ucfirst($group)
-                                    ) ?>
+						<td>
+							<strong>
+								<?= esc($user->username) ?>
+							</strong>
 
-                                <?php endforeach ?>
+							<br>
 
-                            <?php else : ?>
+							<?= esc($user->email ?? '-') ?>
+						</td>
 
-                                -
+						<td>
 
-                            <?php endif ?>
+							<?php
+							$userGroups = $user->getGroups() ?? [];
+							?>
 
-                        </td>
+							<?php if ($userGroups !== []) : ?>
 
-                        <td>
+								<?php foreach ($userGroups as $group) : ?>
 
-                            <?php if ($user->active) : ?>
+									<?= esc(
+										$groups[$group]['title']
+										?? ucfirst($group)
+									) ?>
 
-                                Active
+								<?php endforeach ?>
 
-                            <?php else : ?>
+							<?php else : ?>
 
-                                Inactive
+								-
 
-                            <?php endif ?>
+							<?php endif ?>
 
-                        </td>
+						</td>
 
-                        <td>
-                            <?= esc(
-                                $user->created_at?->toDateString() ?? '-'
-                            ) ?>
-                        </td>
+						<td>
 
-                    </tr>
+							<?php if ($user->active) : ?>
 
-                <?php endforeach ?>
+								Active
 
-            </tbody>
+							<?php else : ?>
 
-        </table>
+								Inactive
 
-        <?= $pager->links() ?>
+							<?php endif ?>
 
-    <?php endif ?>
+						</td>
+
+						<td>
+							<?= esc(
+								$user->created_at?->toDateString() ?? '-'
+							) ?>
+						</td>
+
+					</tr>
+
+				<?php endforeach ?>
+
+			</tbody>
+
+		</table>
+
+		<?= $pager->links() ?>
+
+	<?php endif ?>
 
 </section>
 
