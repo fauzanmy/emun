@@ -7,9 +7,12 @@ namespace App\Controllers\Dashboard;
 use App\Controllers\BaseController;
 use CodeIgniter\Shield\Authentication\Authenticators\Session;
 use CodeIgniter\Shield\Models\UserModel;
+use CodeIgniter\HTTP\RedirectResponse;
+use CodeIgniter\Shield\Validation\ValidationRules;
 
 class UsersController extends BaseController
 {
+	// Index 
 	public function index(): string
 	{
 		$model = new UserModel();
@@ -52,4 +55,143 @@ class UsersController extends BaseController
 			'search'   => $search,
 		]);
 	}
+
+	/**
+	 * Display the create user form.
+	 */
+	public function create(): string
+	{
+		$canManageRoles = auth()->user()->can('users.manage_roles');
+		$isSuperAdmin   = auth()->user()->inGroup('superadmin');
+
+		$groups = config('AuthGroups')->groups;
+
+		// Admin cannot assign superadmin or admin roles.
+		if (! $isSuperAdmin) {
+			$groups = array_intersect_key($groups, array_flip([
+				'editor',
+				'author',
+				'user',
+			]));
+		}
+
+		return view('dashboard/users/create', [
+			'title'          => 'Create User',
+			'subtitle'       => 'Create a new user account',
+			'canManageRoles' => $canManageRoles,
+			'groups'         => $groups,
+		]);
+	}
+
+	/**
+	 * Store a new user.
+	 */
+
+	public function store(): RedirectResponse
+	{
+		$postData = $this->request->getPost();
+
+		if (! is_array($postData)) {
+			$postData = [];
+		}
+
+		// Normalize username and email.
+		foreach (['username', 'email'] as $field) {
+			if (isset($postData[$field]) && is_string($postData[$field])) {
+				$postData[$field] = trim($postData[$field]);
+			}
+		}
+
+		// Use Shield's native registration validation rules.
+		$rules = (new ValidationRules())->getRegistrationRules();
+
+		if (! $this->validateData($postData, $rules)) {
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', $this->validator->getErrors());
+		}
+
+		// Only pass permitted fields to Shield.
+		$userData = array_intersect_key(
+			$postData,
+			array_flip(['username', 'email', 'password'])
+		);
+
+		$currentUser = auth()->user();
+
+		$canManageRoles = $currentUser->can('users.manage_roles');
+		$isSuperAdmin   = $currentUser->inGroup('superadmin');
+
+		// Default role.
+		$group = 'user';
+
+		if ($canManageRoles) {
+			$group = $postData['group'] ?? '';
+
+			$allowedGroups = $isSuperAdmin
+				? array_keys(config('AuthGroups')->groups)
+				: ['editor', 'author', 'user'];
+
+			if (
+				! is_string($group)
+				|| ! in_array($group, $allowedGroups, true)
+			) {
+				return redirect()
+					->back()
+					->withInput()
+					->with('errors', [
+						'group' => 'Invalid or unauthorized user role.',
+					]);
+			}
+		}
+
+		$userModel = new UserModel();
+		$db        = db_connect(config('Auth')->DBGroup);
+
+		$db->transBegin();
+
+		try {
+			$user = $userModel->createNewUser([
+				...$userData,
+				'active' => false,
+			]);
+
+			$userModel->save($user);
+
+			// Retrieve the complete User entity.
+			$user = $userModel->findById($userModel->getInsertID());
+
+			if ($user === null) {
+				throw new \RuntimeException('Unable to retrieve new user.');
+			}
+
+			// Assign the selected group.
+			$user->addGroup($group);
+
+			if ($db->transStatus() === false) {
+				throw new \RuntimeException('Database transaction failed.');
+			}
+
+			$db->transCommit();
+		} catch (\Throwable $e) {
+			$db->transRollback();
+
+			log_message('error', 'Create user failed: {message}', [
+				'message' => $e->getMessage(),
+			]);
+
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', [
+					'general' => 'Unable to create user. Please check the submitted information.',
+				]);
+		}
+
+		return redirect()
+			->route('dashboard.users.index')
+			->with('success', 'User account created successfully.');
+	}
+
 }

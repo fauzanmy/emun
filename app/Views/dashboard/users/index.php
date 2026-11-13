@@ -6,6 +6,7 @@
  * @var array<int, \CodeIgniter\Shield\Entities\User> $users
  * @var \CodeIgniter\Pager\Pager $pager
  * @var array<string, array{title: string, description: string}> $groups
+ * @var string $search
  * 
  */
 
@@ -20,6 +21,17 @@
 	<h2>Users</h2>
 
 	<p>Manage user accounts and access information.</p>
+
+
+	<?php if (auth()->user()->can('users.create')) : ?>
+
+		<p>
+			<a href="<?= url_to('dashboard.users.create') ?>">
+				Create User
+			</a>
+		</p>
+
+	<?php endif ?>
 
 	<form action="<?= url_to('dashboard.users.index') ?>" method="get">
 

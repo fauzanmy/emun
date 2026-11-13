@@ -329,6 +329,17 @@ $routes->group('dash', ['filter' => 'auth'], static function ($routes) {
 		'filter' => 'permission:users.view',
 	]);
 
+	// Create
+	$routes->get('users/create', 'Dashboard\\UsersController::create', [
+		'as'     => 'dashboard.users.create',
+		'filter' => 'permission:users.create',
+	]);
+
+	// Store
+	$routes->post('users', 'Dashboard\\UsersController::store', [
+		'as'     => 'dashboard.users.store',
+		'filter' => 'permission:users.create',
+	]);
 
 	// ------------------------------------------------------------
 	// Future Modules
