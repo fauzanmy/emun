@@ -39,6 +39,12 @@ class Items extends BaseMigration
 				'null'     => false,
 			],
 
+			'owner_id' => [
+				'type'     => 'INT',
+				'unsigned' => true,
+				'null'     => true,
+			],
+
 			'title' => [
 				'type'       => 'VARCHAR',
 				'constraint' => 500,
@@ -120,6 +126,7 @@ class Items extends BaseMigration
 		
 		$this->forge->addKey('collection_id');
 		$this->forge->addKey('uploaded_by');
+		$this->forge->addKey('owner_id');
 		$this->forge->addKey('item_type');
 		$this->forge->addKey('item_date');
 		$this->forge->addKey('creator');

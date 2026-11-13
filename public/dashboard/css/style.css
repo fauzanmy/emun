@@ -452,6 +452,68 @@ Tabel
 }
 
 
+/* User account status */
+.user-status {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    padding: 4px 9px;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+}
+
+.user-status--active {
+    color: #166534;
+    background: #dcfce7;
+}
+
+.user-status--pending {
+    color: #92400e;
+    background: #fef3c7;
+}
+
+.user-status-wrapper {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 9px;
+}
+
+/* Resend activation email */
+.user-activation-form {
+    margin: 0;
+}
+
+.button-resend-activation {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: auto;
+    padding: 6px 10px;
+    border: 1px solid #fecaca;
+    border-radius: 4px;
+    background: #fff;
+    color: #dc2626;
+    font-size: 0.75rem;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.button-resend-activation:hover {
+    background: #fef2f2;
+}
+
+.button-resend-activation:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: 2px;
+}
+
+
 /* Container Utama Bulk Action */
 .bulk-action-container {
     display: inline-flex; /* Menggunakan inline-flex agar lebarnya pas dengan isi, tidak penuh ke samping */
@@ -567,6 +629,37 @@ ul.pagination li.disabled span {
     border-color: #eee;
     cursor: not-allowed;
 }
+
+.flash-success {
+    padding: 10px 14px;
+    color: #166534;
+    background: #dcfce7;
+    border-left: 3px solid #16a34a;
+}
+
+.flash-warning {
+    padding: 10px 14px;
+    color: #92400e;
+    background: #fef3c7;
+    border-left: 3px solid #d97706;
+}
+
+.flash-error,
+.flash-errors {
+    padding: 10px 14px;
+    color: #991b1b;
+    background: #fee2e2;
+    border-left: 3px solid #dc2626;
+}
+
+.flash p {
+    margin-block: 0 8px;
+}
+
+.flash p:last-child {
+    margin-bottom: 0;
+}
+
 
 hr {
     border: 0;

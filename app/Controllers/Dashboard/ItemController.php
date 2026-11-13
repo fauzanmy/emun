@@ -86,19 +86,148 @@ class ItemController extends BaseController
 	}
 
 	/**
+	 * Return all available Emun accounts as item owners.
+	 *
+	 * @return array<int, array{id: int, username: string}>
+	 */
+	private function getOwnerAccounts(): array
+	{
+		return db_connect()
+			->table('users')
+			->select('id, username')
+			->orderBy('username', 'ASC')
+			->get()
+			->getResultArray();
+	}
+
+	/**
+	 * Check whether the current user can assign items to other accounts.
+	 */
+	private function canAssignOwner(): bool
+	{
+		return auth()->user()->can('items.assign_owner');
+	}
+
+	/**
+	 * Ensure the current user has the required permission.
+	 */
+	private function requirePermission(string $permission): void
+	{
+		if (! auth()->user()->can($permission)) {
+			throw PageNotFoundException::forPageNotFound();
+		}
+	}
+
+	/**
+	 * Ensure the item belongs to the current user's accessible scope.
+	 */
+	private function assertItemAccess(array $item): void
+	{
+		$user = auth()->user();
+
+		if ($user->can('items.view.all')) {
+			return;
+		}
+
+		if (
+			! $user->can('items.view.own')
+			|| (int) $item['owner_id'] !== (int) auth()->id()
+		) {
+			throw PageNotFoundException::forPageNotFound();
+		}
+	}
+
+	/**
+	 * Resolve the item owner from an Author account or manual name.
+	 *
+	 * @return array{
+	 *     owner_id: int|null,
+	 *     creator: string|null
+	 * }|array{
+	 *     errors: array<string, string>
+	 * }
+	 */
+	private function resolveOwnerData(): array
+	{
+		$ownerValue = $this->postString('owner_id');
+		$creator    = $this->postString('creator');
+
+		// Owner is linked to an Emun Author account.
+		if ($ownerValue !== '') {
+			if (! ctype_digit($ownerValue) || (int) $ownerValue < 1) {
+				return [
+					'errors' => [
+						'owner_id' => 'Please select a valid Author account.',
+					],
+				];
+			}
+
+			$ownerId = (int) $ownerValue;
+
+			$ownerExists = db_connect()
+				->table('users')
+				->where('id', $ownerId)
+				->countAllResults() > 0;
+
+			if (! $ownerExists) {
+				return [
+					'errors' => [
+						'owner_id' => 'Selected owner account does not exist.',
+					],
+				];
+			}
+
+			return [
+				'owner_id' => $ownerId,
+				'creator'  => null,
+			];
+		}
+
+		// Owner does not have an Emun account.
+		if ($creator === '') {
+			return [
+				'errors' => [
+					'creator' => 'Please enter the owner name.',
+				],
+			];
+		}
+
+		if (mb_strlen($creator) > 255) {
+			return [
+				'errors' => [
+					'creator' => 'Owner name must not exceed 255 characters.',
+				],
+			];
+		}
+
+		return [
+			'owner_id' => null,
+			'creator'  => $creator,
+		];
+	}
+
+	/**
 	 * Permanently delete a trashed item together with its file records,
 	 * counters, and physical files. Returns false if the item does not
 	 * exist or is not in the trash.
 	 */
 	private function purgeItem(int $id): bool
 	{
+		if (! auth()->user()->can('items.force_delete')) {
+			return false;
+		}
+
 		$model = new ItemModel();
 
-		$item = $model->withDeleted()->find($id);
+		$item = $model
+			->withDeleted()
+			->find($id);
 
 		if ($item === null || $item['deleted_at'] === null) {
 			return false;
 		}
+
+		$this->assertItemAccess($item);
 
 		$fileModel = new ItemFileModel();
 
@@ -282,6 +411,17 @@ class ItemController extends BaseController
 
 		$model = new ItemModel();
 
+		$user      = auth()->user();
+		$canViewAll = $user->can('items.view.all');
+
+		if (! $canViewAll) {
+			if (! $user->can('items.view.own')) {
+				throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+			}
+
+			$model->where('items.owner_id', auth()->id());
+		}
+
 		if ($isTrashView) {
 			$model->onlyDeleted();
 		}
@@ -371,8 +511,21 @@ class ItemController extends BaseController
 		|--------------------------------------------------------------------------
 		*/
 
-		$allCount   = (new ItemModel())->countAllResults();
-		$trashCount = (new ItemModel())->onlyDeleted()->countAllResults();
+		$allModel   = new ItemModel();
+		$trashModel = new ItemModel();
+
+		if (! $canViewAll) {
+			$ownerId = (int) auth()->id();
+
+			$allModel->where('owner_id', $ownerId);
+			$trashModel->where('owner_id', $ownerId);
+		}
+
+		$allCount = $allModel->countAllResults();
+
+		$trashCount = $trashModel
+			->onlyDeleted()
+			->countAllResults();
 
 		/*
 		|--------------------------------------------------------------------------
@@ -408,10 +561,13 @@ class ItemController extends BaseController
 		);
 
 		return view('dashboard/items/create', [
-			'collections'      => $this->collectionModel->findAll(),
-			'itemTypes'   	   => $this->availableItemTypes,
-			'metadataFields'   => $config->schemas,
+			'collections'    => $this->collectionModel->findAll(),
+			'itemTypes'      => $this->availableItemTypes,
+			'metadataFields' => $config->schemas,
 			'selectedSchema' => $selectedSchema,
+			'owners' => $this->canAssignOwner()
+				? $this->getOwnerAccounts()
+				: [],
 		]);
 	}
 
@@ -427,6 +583,23 @@ class ItemController extends BaseController
 				->back()
 				->withInput()
 				->with('errors', $this->validator->getErrors());
+		}
+
+		if ($this->canAssignOwner()) {
+			$ownerData = $this->resolveOwnerData();
+
+			if (isset($ownerData['errors'])) {
+				return redirect()
+					->back()
+					->withInput()
+					->with('errors', $ownerData['errors']);
+			}
+		} else {
+			// Author can only assign the item to their own account.
+			$ownerData = [
+				'owner_id' => auth()->id(),
+				'creator'  => null,
+			];
 		}
 
 		$collectionId = $this->resolveCollectionId();
@@ -449,19 +622,19 @@ class ItemController extends BaseController
 		$description = $this->postString('description');
 
 		$itemDate = $this->postString('item_date');
-		$creator  = $this->postString('creator');
 
 		$data = [
 			'ulid'             => generate_ulid(),
 			'collection_id'    => $collectionId,
 			'uploaded_by'      => auth()->id(),
+			'owner_id'         => $ownerData['owner_id'],
 			'title'            => $title,
-			'description'	   => $description !== '' ? $description : null,
+			'description'      => $description !== '' ? $description : null,
 			'slug'             => $this->itemModel->generateUniqueSlug($title),
 			'item_type'        => $this->postString('item_type'),
 			'item_date'        => $itemDate !== '' ? $itemDate : null,
 			'status'           => $this->postString('status'),
-			'creator'          => $creator !== '' ? $creator : null,
+			'creator'          => $ownerData['creator'],
 			'metadata_schema'  => $selectedSchema,
 			'metadata'         => json_encode($metadata, JSON_UNESCAPED_UNICODE),
 		];
@@ -502,7 +675,7 @@ class ItemController extends BaseController
 					->route('dashboard.items.edit', [$itemId])
 					->with('warning', 'Item created, but cover upload failed.');
 			}
-		}		
+		}
 
 		return redirect()
 			->route('dashboard.items.index')
@@ -518,6 +691,14 @@ class ItemController extends BaseController
 
 		if (! $item) {
 			throw PageNotFoundException::forPageNotFound();
+		}
+
+
+		if (
+			! auth()->user()->can('items.edit.all')
+			&& (int) $item['owner_id'] !== (int) auth()->id()
+		) {
+			throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
 		}
 
 		$config = config(ItemTypes::class);
@@ -538,11 +719,14 @@ class ItemController extends BaseController
 		return view('dashboard/items/edit', [
 			'item'           => $item,
 			'collections'    => $this->collectionModel->findAll(),
-			'itemTypes'       => $this->availableItemTypes,
+			'itemTypes'      => $this->availableItemTypes,
 			'metadataFields' => $config->schemas,
 			'selectedSchema' => $selectedSchema,
 			'manualCover'    => $manualCover,
 			'coverImage'     => $coverImage,
+			'owners' => $this->canAssignOwner()
+				? $this->getOwnerAccounts()
+				: [],
 		]);
 	}
 
@@ -561,6 +745,13 @@ class ItemController extends BaseController
 
 		if ($item === null) {
 			throw PageNotFoundException::forPageNotFound();
+		}
+
+		if (
+			! auth()->user()->can('items.view.all')
+			&& (int) $item['owner_id'] !== (int) auth()->id()
+		) {
+			throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
 		}
 
 		$manualCover = $this->findManualCover($id);
@@ -598,6 +789,13 @@ class ItemController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
+		if (
+			! auth()->user()->can('items.edit.all')
+			&& (int) $item['owner_id'] !== (int) auth()->id()
+		) {
+			throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+		}
+
 		$selectedSchema = $this->resolveItemType(
 			$this->request->getPost('metadata_schema')
 		);
@@ -607,6 +805,23 @@ class ItemController extends BaseController
 				->back()
 				->withInput()
 				->with('errors', $this->validator->getErrors());
+		}
+
+		if ($this->canAssignOwner()) {
+			$ownerData = $this->resolveOwnerData();
+
+			if (isset($ownerData['errors'])) {
+				return redirect()
+					->back()
+					->withInput()
+					->with('errors', $ownerData['errors']);
+			}
+		} else {
+			// Author cannot change the ownership of an existing item.
+			$ownerData = [
+				'owner_id' => $item['owner_id'],
+				'creator'  => $item['creator'],
+			];
 		}
 
 		$collectionValue = $this->postString('collection_id');
@@ -642,19 +857,19 @@ class ItemController extends BaseController
 		$description = $this->postString('description');
 
 		$itemDate = $this->postString('item_date');
-		$creator  = $this->postString('creator');
 
 		$data = [
-			'collection_id' => $collectionId,
-			'title'         => $title,
-			'description'   => $description !== '' ? $description : null,
-			'slug'          => $this->itemModel->generateUniqueSlug($title, $id),
-			'item_type'     => $this->postString('item_type'),
-			'item_date'     => $itemDate !== '' ? $itemDate : null,
-			'status' 	    => $status,
-			'creator'       => $creator !== '' ? $creator : null,
+			'collection_id'   => $collectionId,
+			'owner_id'        => $ownerData['owner_id'],
+			'title'           => $title,
+			'description'     => $description !== '' ? $description : null,
+			'slug'            => $this->itemModel->generateUniqueSlug($title, $id),
+			'item_type'       => $this->postString('item_type'),
+			'item_date'       => $itemDate !== '' ? $itemDate : null,
+			'status'          => $status,
+			'creator'         => $ownerData['creator'],
 			'metadata_schema' => $selectedSchema,
-			'metadata'      => json_encode($metadata, JSON_UNESCAPED_UNICODE),
+			'metadata'        => json_encode($metadata, JSON_UNESCAPED_UNICODE),
 		];
 
 		if (! $this->itemModel->update($id, $data)) {
@@ -711,6 +926,13 @@ class ItemController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
+		if (
+			! auth()->user()->can('items.view.all')
+			&& (int) $item['owner_id'] !== (int) auth()->id()
+		) {
+			throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+		}
+
 		$coverImage = $this->findCoverImage($id);
 
 		if ($coverImage === null) {
@@ -749,173 +971,251 @@ class ItemController extends BaseController
 	// Delete
 	public function delete(int $id): RedirectResponse
 	{
-		if (! $this->itemModel->delete($id)) {
+		$this->requirePermission('items.delete');
+
+		$model = new ItemModel();
+		$item = $model->find($id);
+
+		if ($item === null) {
+			throw PageNotFoundException::forPageNotFound();
+		}
+
+		$this->assertItemAccess($item);
+
+		if (! $model->delete($id)) {
 			return redirect()
-				->route('dashboard.items.index')
+				->back()
 				->with('error', 'Failed to delete item.');
 		}
 
 		return redirect()
-		->route('dashboard.items.index')
-		->with('success', 'Item deleted.');
+			->route('dashboard.items.index')
+			->with('success', 'Item deleted.');
 	}
 
-	// restore
+	// Restore
 	public function restore(int $id): RedirectResponse
 	{
+		$this->requirePermission('items.restore');
+
 		$model = new ItemModel();
 
 		$item = $model
 			->withDeleted()
 			->find($id);
 
-		if ($item === null) {
+		if ($item === null || $item['deleted_at'] === null) {
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$model
+		$this->assertItemAccess($item);
+
+		$updated = $model
 			->protect(false)
-			->update(
-				$id,
-				[
-					'deleted_at' => null,
-				]
-			);
+			->update($id, [
+				'deleted_at' => null,
+			]);
+
+		if (! $updated) {
+			return redirect()
+				->back()
+				->with('error', 'Failed to restore item.');
+		}
 
 		return redirect()
 			->back()
-			->with(
-				'success',
-				'Item restored.'
-			);
+			->with('success', 'Item restored.');
 	}
 
 	// Bulk
 	public function bulk(): RedirectResponse
 	{
-		$action = (string) $this->request->getPost('action');
+		$this->requirePermission('items.bulk');
 
-		$itemIds = $this->request->getPost('items');
+		$action = $this->postString('action');
+		$submittedIds = $this->request->getPost('items');
 
-		if (! is_array($itemIds) || $itemIds === []) {
-
+		if (! is_array($submittedIds) || $submittedIds === []) {
 			return redirect()
-				->route('dashboard.items.index')
+				->back()
+				->with('error', 'No items selected.');
+		}
+
+		// Map each bulk action to its required permission.
+		$permissions = [
+			'restore'     => 'items.restore',
+			'publish'     => 'items.publish',
+			'archive'     => 'items.unpublish',
+			'delete'      => 'items.delete',
+			'force_delete' => 'items.force_delete',
+		];
+
+		if (! isset($permissions[$action])) {
+			return redirect()
+				->back()
+				->with('error', 'Invalid bulk action.');
+		}
+
+		$this->requirePermission($permissions[$action]);
+
+		// Validate and normalize submitted IDs.
+		$itemIds = [];
+
+		foreach ($submittedIds as $value) {
+			if (
+				! is_scalar($value)
+				|| filter_var($value, FILTER_VALIDATE_INT) === false
+				|| (int) $value < 1
+			) {
+				return redirect()
+					->back()
+					->with('error', 'Invalid item selection.');
+			}
+
+			$itemIds[] = (int) $value;
+		}
+
+		$itemIds = array_values(array_unique($itemIds));
+
+		if ($itemIds === []) {
+			return redirect()
+				->back()
+				->with('error', 'No valid items selected.');
+		}
+
+		// Load only items in the appropriate state and access scope.
+		$model = new ItemModel();
+
+		$isTrashAction = in_array(
+			$action,
+			['restore', 'force_delete'],
+			true
+		);
+
+		if ($isTrashAction) {
+			$model->onlyDeleted();
+		}
+
+		$user = auth()->user();
+
+		if (! $user->can('items.view.all')) {
+			if (! $user->can('items.view.own')) {
+				throw PageNotFoundException::forPageNotFound();
+			}
+
+			$model->where('owner_id', auth()->id());
+		}
+
+		$items = $model
+			->whereIn('id', $itemIds)
+			->findAll();
+
+		// Reject the entire request if any selected item is unavailable.
+		if (count($items) !== count($itemIds)) {
+			return redirect()
+				->back()
 				->with(
 					'error',
-					'No items selected.'
+					'One or more selected items are unavailable.'
 				);
 		}
 
-		$itemIds = array_map(
-			'intval',
-			$itemIds
-		);
-
-		switch ($action) {
-
-			// Restore selected items
-			case 'restore':
-
-			$model = new ItemModel();
+		// Permanently delete selected trashed items.
+		if ($action === 'force_delete') {
+			$deleted = 0;
+			$failed  = 0;
 
 			foreach ($itemIds as $id) {
+				if ($this->purgeItem($id)) {
+					$deleted++;
+				} else {
+					$failed++;
+				}
+			}
 
-				$model
-					->protect(false)
-					->update(
-						$id,
-						[
-							'deleted_at' => null,
-						]
+			if ($failed > 0) {
+				return redirect()
+					->back()
+					->with(
+						'warning',
+						$deleted . ' item(s) permanently deleted; '
+						. $failed . ' failed.'
 					);
 			}
 
-			$message = 'Items restored.';
+			return redirect()
+				->back()
+				->with(
+					'success',
+					$deleted . ' item(s) permanently deleted.'
+				);
+		}
 
-			break;
-		
-			// Publish selected items
-			case 'publish':
+		// Process other bulk actions in one database transaction.
+		$db = \Config\Database::connect();
+		$db->transBegin();
 
-				$this->itemModel
-					->whereIn('id', $itemIds)
-					->set([
-						'status' => 'published',
-					])
-					->update();
+		foreach ($itemIds as $id) {
+			$itemModel = new ItemModel();
 
-				$message = 'Items published.';
+			$result = match ($action) {
+				'restore' => $itemModel
+					->protect(false)
+					->update($id, [
+						'deleted_at' => null,
+					]),
 
-				break;
+				'publish' => $itemModel->update($id, [
+					'status' => 'published',
+				]),
 
-			
-			// Archive selected items
-			case 'archive':
+				'archive' => $itemModel->update($id, [
+					'status' => 'archived',
+				]),
 
-				$this->itemModel
-					->whereIn('id', $itemIds)
-					->set([
-						'status' => 'archived',
-					])
-					->update();
+				'delete' => $itemModel->delete($id),
 
-				$message = 'Items archived.';
+				default => false,
+			};
 
-				break;
-			
-			// Move selected items to trash
-			case 'delete':
-
-				foreach ($itemIds as $id) {
-					$this->itemModel->delete($id);
-				}
-
-				$message = 'Items deleted.';
-
-				break;
-
-			// Permanently delete selected items
-			case 'force_delete':
-
-				$deleted = 0;
-
-				foreach ($itemIds as $id) {
-					if ($this->purgeItem($id)) {
-						$deleted++;
-					}
-				}
-
-				$message = $deleted . ' item(s) permanently deleted.';
-
-				break;
-
-			// Restore selected items from trash
-			default:
+			if (! $result) {
+				$db->transRollback();
 
 				return redirect()
-					->route('dashboard.items.index')
-					->with(
-						'error',
-						'Invalid bulk action.'
-					);
+					->back()
+					->with('error', 'Bulk action failed.');
+			}
 		}
+
+		$db->transCommit();
+
+		if ($db->transStatus() === false) {
+			return redirect()
+				->back()
+				->with('error', 'Bulk action transaction failed.');
+		}
+
+		$messages = [
+			'restore' => 'Items restored.',
+			'publish' => 'Items published.',
+			'archive' => 'Items archived.',
+			'delete'  => 'Items deleted.',
+		];
 
 		return redirect()
 			->back()
-			->with(
-				'success',
-				$message
-			);
+			->with('success', $messages[$action]);
 	}
 
 	// Force Delete
 	public function forceDelete(int $id): RedirectResponse
 	{
+		$this->requirePermission('items.force_delete');
+
 		if (! $this->purgeItem($id)) {
 			return redirect()
 				->back()
-				->with('error', 'Item not found in trash.');
+				->with('error', 'Item not found in trash or deletion failed.');
 		}
 
 		return redirect()

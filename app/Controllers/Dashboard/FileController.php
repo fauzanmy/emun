@@ -32,6 +32,48 @@ class FileController extends BaseController
 	}
 
 	/**
+	 * Find an item accessible by the current user.
+	 */
+	private function findAccessibleItem(int $itemId): array
+	{
+		$item = $this->itemModel->find($itemId);
+
+		if ($item === null) {
+			throw PageNotFoundException::forPageNotFound();
+		}
+
+		$user = auth()->user();
+
+		if (
+			! $user->can('files.manage.all')
+			&& (
+				! $user->can('files.manage.own')
+				|| (int) $item['owner_id'] !== (int) auth()->id()
+			)
+		) {
+			throw PageNotFoundException::forPageNotFound();
+		}
+
+		return $item;
+	}
+
+	/**
+	 * Find a file whose parent item is accessible.
+	 */
+	private function findAccessibleFile(int $fileId): array
+	{
+		$file = $this->fileModel->find($fileId);
+
+		if ($file === null) {
+			throw PageNotFoundException::forPageNotFound();
+		}
+
+		$this->findAccessibleItem((int) $file['item_id']);
+
+		return $file;
+	}
+
+	/**
 	 * Validation rules.
 	 *
 	 * @var array<string, mixed>
@@ -51,7 +93,7 @@ class FileController extends BaseController
 	 */
 	public function index(int $itemId)
 	{
-		$item = $this->itemModel->find($itemId);
+		$item = $this->findAccessibleItem($itemId);
 
 		if ($item === null) {
 			throw PageNotFoundException::forPageNotFound();
@@ -74,7 +116,7 @@ class FileController extends BaseController
 	 */
 	public function create(int $itemId)
 	{
-		$item = $this->itemModel->find($itemId);
+		$item = $this->findAccessibleItem($itemId);
 
 		if ($item === null) {
 			throw PageNotFoundException::forPageNotFound();
@@ -91,7 +133,7 @@ class FileController extends BaseController
 	 */
 	public function store(int $itemId)
 	{
-		$item = $this->itemModel->find($itemId);
+		$item = $this->findAccessibleItem($itemId);
 
 		if ($item === null) {
 			throw PageNotFoundException::forPageNotFound();
@@ -324,7 +366,7 @@ class FileController extends BaseController
 	 */
 	public function edit(int $id)
 	{
-		$file = $this->fileModel->find($id);
+		$file = $this->findAccessibleFile($id);
 
 		if ($file === null) {
 			throw PageNotFoundException::forPageNotFound();
@@ -341,7 +383,7 @@ class FileController extends BaseController
 	 */
 	public function update(int $id)
 	{
-		$file = $this->fileModel->find($id);
+		$file = $this->findAccessibleFile($id);
 
 		if ($file === null) {
 			throw PageNotFoundException::forPageNotFound();
@@ -389,7 +431,7 @@ class FileController extends BaseController
 	 */
 	public function view(int $id)
 	{
-		$file = $this->fileModel->find($id);
+		$file = $this->findAccessibleFile($id);
 
 		if ($file === null) {
 			throw PageNotFoundException::forPageNotFound();
@@ -443,7 +485,7 @@ class FileController extends BaseController
 	 */
 	public function download(int $id)
 	{
-		$file = $this->fileModel->find($id);
+		$file = $this->findAccessibleFile($id);
 
 		if ($file === null) {
 			throw PageNotFoundException::forPageNotFound();
@@ -475,7 +517,7 @@ class FileController extends BaseController
 	 */
 	public function delete(int $id)
 	{
-		$file = $this->fileModel->find($id);
+		$file = $this->findAccessibleFile($id);
 
 		if ($file === null) {
 			throw PageNotFoundException::forPageNotFound();

@@ -6,6 +6,7 @@
  * @var array<int, array<string, mixed>> $collections
  * @var array<string, string> $itemTypes
  * @var array<string, array<int, string>> $metadataFields
+ * @var array<int,string, array<int, string>> $owners
  * @var string $selectedSchema
  */
 
@@ -17,6 +18,8 @@ $selectedSchema = old(
 if (! array_key_exists($selectedSchema, $itemTypes)) {
 	$selectedSchema = 'general';
 }
+
+$canAssignOwner = auth()->user()->can('items.assign_owner');
 
 ?>
 
@@ -85,14 +88,49 @@ if (! array_key_exists($selectedSchema, $itemTypes)) {
 			</small>
 		</p>
 
-		<p>
-			<label>Creator</label><br>
+		<?php if ($canAssignOwner): ?>
 
-			<input
-				type="text"
-				name="creator"
-				value="<?= old('creator') ?>">
-		</p>
+			<?php $selectedOwner = old('owner_id', '') ?>
+
+			<p>
+				<label for="owner_id">Owner Account</label><br>
+
+				<select
+					name="owner_id"
+					id="owner_id"
+					data-owner-account>
+
+					<option value="">No Emun account</option>
+
+					<?php foreach ($owners as $owner): ?>
+						<option
+							value="<?= esc($owner['id']) ?>"
+							<?= (string) $selectedOwner === (string) $owner['id']
+								? 'selected'
+								: '' ?>>
+							<?= esc($owner['username']) ?>
+						</option>
+					<?php endforeach ?>
+				</select>
+			</p>
+
+			<p>
+				<label for="creator">Owner Name (Manual)</label><br>
+
+				<input
+					type="text"
+					name="creator"
+					id="creator"
+					maxlength="255"
+					value="<?= esc(old('creator', '')) ?>"
+					data-owner-manual>
+
+				<small>
+					Fill this field when the owner does not have an Emun account.
+				</small>
+			</p>
+
+		<?php endif ?>
 
 		<p>
 			<label>Cover Image (Optional)</label><br>
@@ -199,6 +237,30 @@ if (! array_key_exists($selectedSchema, $itemTypes)) {
 </section>
 
 <script>
+
+	(function () {
+		const accountSelect = document.querySelector('[data-owner-account]');
+		const manualInput = document.querySelector('[data-owner-manual]');
+
+		if (!accountSelect || !manualInput) {
+			return;
+		}
+
+		function syncOwnerFields() {
+			const hasAccount = accountSelect.value !== '';
+
+			manualInput.disabled = hasAccount;
+
+			if (hasAccount) {
+				manualInput.value = '';
+			}
+		}
+
+		accountSelect.addEventListener('change', syncOwnerFields);
+
+		syncOwnerFields();
+	}());
+
 	(function() {
 		const typeSelect = document.querySelector('[data-item-schema]');
 		const groups = document.querySelectorAll('[data-metadata-group]');
