@@ -320,10 +320,20 @@ $routes->group('dash', ['filter' => 'auth'], static function ($routes) {
 
 
 	// ------------------------------------------------------------
+	// Users
+	// ------------------------------------------------------------
+
+	// Index
+	$routes->get('users', 'Dashboard\\UsersController::index', [
+		'as'     => 'dashboard.users.index',
+		'filter' => 'permission:users.view',
+	]);
+
+
+	// ------------------------------------------------------------
 	// Future Modules
 	// ------------------------------------------------------------
 
-	// Users
 	// Statistics
 	// Logs
 });

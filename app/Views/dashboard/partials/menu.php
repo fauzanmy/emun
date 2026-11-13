@@ -38,7 +38,15 @@
 				Profile
 			</a>
 		</li>
-	<?php endif ?>	
+	<?php endif ?>
+
+	<?php if ($user?->can('users.view')) : ?>
+		<li class="menu-item hidden">
+			<a href="<?= url_to('dashboard.users.index') ?>">
+				Users
+			</a>
+		</li>
+	<?php endif ?>
 
 	<?php if (
 		$user?->can('items.view.all')
