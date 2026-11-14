@@ -22,3 +22,19 @@
  * @since 0.5.0
  * @author Fauzan My
  */
+
+ @layer base {
+
+	html {
+		@apply scroll-smooth;
+	}
+
+	a:not(.btn, .link-plain) {
+		@apply hover:text-blawu dark:hover:text-blawu/90;
+	}
+
+	hr {
+		@apply border-t border-blaga-500/30;
+	}
+	
+}

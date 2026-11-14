@@ -1,0 +1,57 @@
+/**
+ * Home CSS
+ *
+ * Entry point for additional styles used exclusively by the homepage.
+ * Loaded conditionally on the homepage template.
+ *
+ * Used by:
+ * - Homepage
+ *
+ * Dependencies:
+ * - critical.css
+ *
+ * Include Order:
+ * 1. Components (metadata, file information)
+ * 2. Sections (file preview, download area)
+ * 3. Homepage-specific styles
+ *
+ * @package emun default theme
+ * @since 0.5.0
+ * @author Fauzan My
+ */
+
+@import "tailwindcss/theme" layer(theme);
+@import "tailwindcss/utilities" layer(utilities);
+
+/* =========================
+   SOURCE SCAN
+   ========================= */
+
+@source "../../";
+
+/* =========================
+   CORE IMPORTS
+   ========================= */
+
+/* --------------------------------------------------------------------------
+ * Theme
+ * ----------------------------------------------------------------------- */
+
+@import "./core/theme.css";
+
+/* --------------------------------------------------------------------------
+ * Components
+ * ----------------------------------------------------------------------- */
+
+/* @import "./core/components/button.css";
+@import "./core/components/items-card.css";
+@import "./core/components/items-list.css";
+@import "./core/components/pagination.css";
+@import "./core/components/footer.css"; */
+ 
+
+/* --------------------------------------------------------------------------
+ * Utilities
+ * ----------------------------------------------------------------------- */
+
+@import "./core/utilities.css";

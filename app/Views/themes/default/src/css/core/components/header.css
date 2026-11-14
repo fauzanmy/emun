@@ -5,22 +5,9 @@
  */
  
 @layer components {
+
 	.site-header {
-		@apply sticky top-0 z-40 bg-white/50 backdrop-blur-md border border-blaga-100/20 shadow-sm dark:bg-blaga-950/90 dark:border-blaga-800/80;
+		@apply sticky top-0 z-40 px-4 py-4 bg-blaga-50 text-blaga-900 dark:bg-blaga-950 dark:text-blaga-200;
 	}
-
-	.site-branding .site-logo {
-		@apply shrink-0;
-	}
-
-	.site-branding .site-logo img {
-		@apply block size-8.5 rounded-full;
-	}
-
-	.site-title {
-		@apply text-xl font-bold;
-	}
-
-	/* .site-description {} */
 
 }
