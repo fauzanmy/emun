@@ -21,3 +21,60 @@
  * @since 0.5.0
  * @author Fauzan My
  */
+
+ @layer utilities {
+
+	/* --------------------------------------------------------------------------
+	 * Layout Helpers
+	 * ----------------------------------------------------------------------- */
+
+
+	/**
+	 * .stretched-link
+	 *
+	 * Expands an anchor element to cover the nearest positioned ancestor.
+	 *
+	 * Usage:
+	 *
+	 * <article class="card group relative">
+	 *     <a class="stretched-link" href="..."></a>
+	 * </article>
+	 *
+	 * Commonly used by:
+	 * - card.css
+	 */
+	.stretched-link::before {
+		@apply 
+			absolute
+			inset-0 
+			z-10
+			content-['']
+			pointer-events-auto
+		;
+	}
+
+	/* --------------------------------------------------------------------------
+	 * Visibility
+	 * ----------------------------------------------------------------------- */
+
+	.overlay,
+	.lightbox {
+		@apply 
+			absolute inset-0 bg-black/50
+		;
+	}
+
+	/* --------------------------------------------------------------------------
+	 * Loading
+	 * ----------------------------------------------------------------------- */
+
+	.skeleton {
+		@apply 
+			flex 
+			items-center
+			justify-center
+			w-full h-full
+		;
+	}
+
+}

@@ -22,3 +22,22 @@
  * @since 0.5.0
  * @author Fauzan My
  */
+
+
+@layer components {
+
+	.site-wrapper {
+		@apply rounded-t-3xl md:rounded-t-3xl md:rounded-b-3xl m-0 md:mx-4 md:mb-2 p-4 bg-white dark:bg-blaga-800/25 dark:text-blaga-200;
+	}
+
+	.site-footer {
+		@apply mt-auto text-sm text-gray-500 dark:text-gray-400;
+	}
+
+	.page-item {
+	@apply grid grid-cols-1 gap-4
+		md:grid-cols-[40%_minmax(0,1fr)]
+		lg:gap-8
+	}
+
+}

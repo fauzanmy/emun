@@ -10,137 +10,152 @@
 
 <?= $this->extend(theme_view('layout')) ?>
 
+<?= $this->section('styles') ?>
+<link rel="stylesheet" href="<?= theme_asset('css/home.css') ?>">
+<?= $this->endSection() ?>
+
 <?= $this->section('content') ?>
 
-	<div>
+	<!-- Main Content -->
+	<main class="site-main space-y-8">
 
-		<form class="search-form"
-			method="get"
-			action="<?= url_to('emun.search') ?>"
-		>
-			<input
-				type="search"
-				name="q"
-				placeholder="Search repository..."
+		<!-- Browse Header -->
+		<header class="browse-header max-w-7xl mx-auto flex flex-col space-y-6 py-4">
+
+			<div class="space-y-2">
+				<h2 class="text-2xl text-center">Welcome to <?= esc(setting('Site.siteTitle')) ?></h2>
+				<p class="text-center"><?= esc(setting('Site.siteTagline')) ?></p>
+			</div>
+			
+			<div class="search-bar pt-2">
+
+			<!-- Home Search Form -->
+			<form
+				class="mx-auto flex w-5/6 items-center gap-2 rounded-3xl border border-blaga-200 bg-white p-1.5 shadow-sm focus-within:border-blawu focus-within:ring-2 focus-within:ring-blawu/20 dark:border-blaga-700 dark:bg-blaga-950 lg:w-2/3"
+				action="<?= url_to('emun.search') ?>"
+				method="get"
 			>
+				<!-- Search Icon -->
+				<span class="flex size-10 shrink-0 items-center justify-center text-blaga-400">
+					<svg
+						class="size-5"
+						xmlns="http://www.w3.org/2000/svg"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						aria-hidden="true"
+					>
+						<circle cx="11" cy="11" r="8"/>
+						<path d="m21 21-4.35-4.35"/>
+					</svg>
+				</span>
 
-			<button type="submit">
-				Search
-			</button>
-		</form>
+				<!-- Search Input -->
+				<input
+					class="min-w-0 w-full border-0 bg-transparent px-1 py-2 text-sm text-blaga-900 outline-none placeholder:text-blaga-400 focus:ring-0 dark:text-white"
+					type="search"
+					name="q"
+					placeholder="Search in <?= esc(setting('Site.siteTitle')) ?>..."
+				>
 
-	</div>
+				<!-- Submit -->
+				<button
+					class="flex shrink-0 items-center justify-center gap-2 rounded-full bg-blawu px-4 py-2.5 text-sm font-medium text-white transition hover:bg-blawu/80 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-blaga-900"
+					type="submit"
+					aria-label="Search"
+				>
+					<span class="hidden sm:inline">Search</span>
 
-	<div>
+					<svg
+						class="size-4 sm:hidden"
+						xmlns="http://www.w3.org/2000/svg"
+						viewBox="0 0 24 24"
+						fill="none"
+						stroke="currentColor"
+						stroke-width="2"
+						stroke-linecap="round"
+						stroke-linejoin="round"
+						aria-hidden="true"
+					>
+						<circle cx="11" cy="11" r="8"/>
+						<path d="m21 21-4.35-4.35"/>
+					</svg>
+				</button>
+			</form>
 
-		<?php if ($collections === []) : ?>
 
-			<p>No public collections available.</p>
+			</div>
 
-		<?php else : ?>
+		</header>
 
-			<ul>
+		<!-- Collections -->
+		<section class="collections-section max-w-7xl mx-auto">
+			
+			<h2 class="heading flex items-center space-x-2 text-xl">
+				<svg class="size-4" aria-hidden="true">
+					<use href="<?= theme_asset('icons/sprite.svg#collection') ?>"></use>
+				</svg>
+				<span>Collections</span>
+			</h2>
 
-				<?php foreach ($collections as $collection) : ?>
+			<div class="collections-list overflow-y-auto pb-6 scrollbar-thin py-6">
 
-					<li>
+				<?php if ($collections === []) : ?>
 
-						<strong>
-							<a href="<?= url_to(
-								'emun.collections.show',
-								$collection['slug']
-							) ?>">
-								<?= esc($collection['name']) ?>
-							</a>
-							(<?= (int) $collection['item_count'] ?>)
-						</strong>
+					<div class="flex flex-col min-h-[calc(100dvh-90px)]">
+					
+						<p>No public collections available.</p>
 
-						<?php if (! empty($collection['description'])) : ?>
+					</div>
 
-							<br>
+					
+				<?php else : ?>
 
-							<?= esc($collection['description']) ?>
+					<ul class="flex gap-4">
 
-						<?php endif ?>
+						<?php foreach ($collections as $collection) : ?>
 
-					</li>
+							<li class="flex shrink-0 rounded-3xl p-4 group relative w-48 bg-blaga-50 dark:bg-blaga-800/25 transition-transform duration-200 hover:-translate-y-1">
 
-				<?php endforeach ?>
+								<a class="stretched-link" href="<?= url_to('emun.collections.show', $collection['slug']) ?>"></a>
 
-			</ul>
+								<div class="flex flex-col">
 
-		<?php endif ?>
-	</div>
+									<div class="size-12 flex items-center justify-center rounded-2xl bg-blawu/10 dark:bg-blaga-800/50 mb-4">
+										
+										<svg class="size-6 text-blawu" aria-hidden="true">
+											<use href="<?= theme_asset('icons/sprite.svg#collection') ?>"></use>
+										</svg>
 
-		<section>
+									</div>
 
-		<h2>Recent Items</h2>
+									<h3 class="text-lg font-semibold leading-relaxed"><?= esc($collection['name']) ?> <span class="text-sm text-blaga-500/50">(<?= (int) $collection['item_count'] ?> items)</span></h3>
+									
+									<?php if (! empty($collection['description'])) : ?>
+										
+										<p><?= esc($collection['description']) ?></p>
+									
+									<?php endif ?>
+										
+								</div>
+							</li>
 
-		<?php if ($recentItems === []) : ?>
+						<?php endforeach ?>
 
-			<p>No recent items available.</p>
+					</ul>
 
-		<?php else : ?>
+				<?php endif ?>
 
-			<ul>
+			</div>
+		</section>
 
-				<?php foreach ($recentItems as $item) : ?>
+		<!-- Items -->
 
-					<li>
+		<?= $this->include(theme_view('partials/home/recent-items')) ?>
 
-						<?php if (! empty($item['thumbnail'])) : ?>
-
-							<div class="item-thumbnail">
-								<img
-									src="<?= url_to('emun.items.thumbnail', $item['id']) ?>"
-									alt="<?= esc($item['title']) ?>"
-									loading="lazy"
-								>
-							</div>
-
-						<?php endif ?>
-
-						<h3>
-							<a href="<?= url_to(
-								'emun.items.show',
-								$item['slug'] ?: $item['ulid']
-							) ?>">
-								<?= esc($item['title']) ?>
-							</a>
-						</h3>
-
-						<?php if (! empty($item['creator'])) : ?>
-							<p><?= esc($item['creator']) ?></p>
-						<?php endif ?>
-
-						<p>
-							Collection:
-							<a href="<?= url_to(
-								'emun.collections.show',
-								$item['collection_slug']
-							) ?>">
-								<?= esc($item['collection_name']) ?>
-							</a>
-						</p>
-
-						<?php if (! empty($item['created_at'])) : ?>
-							<p>
-								Added:
-								<?= esc(date(
-									'M j, Y',
-									strtotime($item['created_at'])
-								)) ?>
-							</p>
-						<?php endif ?>
-
-					</li>
-
-				<?php endforeach ?>
-
-			</ul>
-
-		<?php endif ?>
-
-	</section>
+	</main>
 
 <?= $this->endSection() ?>

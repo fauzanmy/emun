@@ -7,8 +7,8 @@
  * - All Pages (Global)
  *
  * Dependents:
+ * - home.css
  * - page.css
- * - single.css
  *
  * Include Order:
  * 1. Base / Reset (html, body)
@@ -16,7 +16,33 @@
  * 3. Components (primary navigation)
  * 4. Templates (hero section)
  *
- * @package emun
+ * @package emun default theme
  * @since 0.5.0
  * @author Fauzan My
  */
+
+@import "tailwindcss/theme" layer(theme);
+@import "tailwindcss/preflight" layer(base);
+
+/* =========================
+   SOURCE SCAN
+   ========================= */
+
+@source "../../";
+
+
+/* =========================
+   CORE IMPORTS
+   ========================= */
+
+/* Fonts, Colors & CSS Variables*/
+@import "./core/theme.css";
+@import "./core/base.css";
+@import "./core/layout.css";
+
+/* Components */
+@import "./core/components/header.css";
+@import "./core/components/search.css";
+/* @import "./core/components/navigation.css"; */
+/* @import "./core/components/hero.css"; */
+/* @import "./core/components/heading.css"; */

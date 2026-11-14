@@ -1,11 +1,10 @@
 /**
  * Page CSS
  *
- * Entry point for styles used by public pages, loaded conditionally
- * based on the current page template.
+ * Entry point for additional styles used by public pages,
+ * loaded conditionally based on the current page template.
  *
  * Used by:
- * - Homepage
  * - Collections
  * - Collection Detail
  * - Items Archive
@@ -18,9 +17,40 @@
  * Include Order:
  * 1. Components (cards, buttons, pagination)
  * 2. Sections (collection grid, item listing)
- * 3. Templates (homepage, archive, static pages)
+ * 3. Page Templates (collection, archive, search, static pages)
  *
- * @package emun
+ * @package emun default theme
  * @since 0.5.0
  * @author Fauzan My
  */
+
+@import "tailwindcss/theme" layer(theme);
+@import "tailwindcss/utilities" layer(utilities);
+
+@source "../../";
+
+
+/* =========================
+   CORE IMPORTS
+   ========================= */
+
+/* --------------------------------------------------------------------------
+ * Theme
+ * ----------------------------------------------------------------------- */
+
+@import "./core/theme.css";
+
+/* --------------------------------------------------------------------------
+ * Components
+ * ----------------------------------------------------------------------- */
+
+/* @import "./core/components/button.css";
+@import "./core/components/items-details.css";
+@import "./core/components/footer.css"; */
+ 
+
+/* --------------------------------------------------------------------------
+ * Utilities
+ * ----------------------------------------------------------------------- */
+
+@import "./core/utilities.css";

@@ -2,6 +2,8 @@
 	/**
 	 * @file app/Views/theme/default/page.php
 	 * 
+	 * Displays the detail page for a single post item
+	 * 
 	 * @var array<string, mixed> $item
 	 * @var array<string, mixed> $collection
 	 * @var array<int, array<string, mixed>> $files
@@ -11,142 +13,180 @@
 
 <?= $this->extend(theme_view('layout')) ?>
 
+<?= $this->section('styles') ?>
+<link rel="stylesheet" href="<?= theme_asset('css/page.css') ?>">
+<?= $this->endSection() ?>
+
 <?= $this->section('content') ?>
 
-<div>
-	
-	<p>
-		<a href="<?= url_to(
-			'emun.collections.show',
-			$collection['slug']
-		) ?>">
-			← <?= esc($collection['name']) ?>
-		</a>
-	</p>
+<main class="site-main max-w-7xl mx-auto space-y-8">
 
-	<h1><?= esc($item['title']) ?></h1>
+	<section class="breadcrumb mb-6" aria-label="Breadcrumb">
 
-	<?php if (! empty($item['description'])) : ?>
-    	<p><?= esc($item['description']) ?></p>
-	<?php endif ?>
-
-	<?php if ($thumbnail !== null) : ?>
-
-		<div class="item-thumbnail">
-			<img
-				src="<?= url_to('emun.items.thumbnail', $item['id']) ?>"
-				alt="<?= esc($item['title']) ?>"
-				loading="lazy"
-			>
-		</div>
-
-	<?php else : ?>
-
-		<div class="item-thumbnail-placeholder">
-			<p>No preview available.</p>
-		</div>
-
-	<?php endif ?>
-
-	<table>
-
-		<tr>
-			<th align="left">Collection</th>
-			<td><?= esc($collection['name']) ?></td>
-		</tr>
-
-		<tr>
-			<th align="left">Type</th>
-			<td><?= esc($item['item_type']) ?></td>
-		</tr>
-
-		<?php if (! empty($item['creator'])) : ?>
-
-			<tr>
-				<th align="left">Creator</th>
-				<td><?= esc($item['creator']) ?></td>
-			</tr>
-
-		<?php endif ?>
-
-		<?php if (! empty($item['item_date'])) : ?>
-
-			<tr>
-				<th align="left">Date</th>
-				<td><?= esc($item['item_date']) ?></td>
-			</tr>
-
-		<?php endif ?>
-
-		<tr>
-			<th align="left">ULID</th>
-			<td><?= esc($item['ulid']) ?></td>
-		</tr>
-
-		<tr>
-			<th align="left">Views</th>
-			<td>
-				<?= number_format(
-					(int) ($counter['view_count'] ?? 0)
-				) ?>
-			</td>
-		</tr>
-
-	</table>
-
-	<h2>Files</h2>
-
-	<?php if ($files === []) : ?>
-
-		<p>No files available.</p>
-
-	<?php else : ?>
-
-		<ul>
-
-			<?php foreach ($files as $file) : ?>
-
-			<li>
-
-				<a href="<?= url_to(
-					'emun.download',
-					$file['id']
-				) ?>">
-					Download
-				</a>
-
-				—
-
-				<?= esc($file['original_name']) ?>
-
-				<?php if (! empty($file['file_size'])) : ?>
-					(<?= number_format(
-						(int) $file['file_size']
-					) ?> bytes)
-				<?php endif ?>
-
+		<ul class="flex items-center gap-2 text-sm overflow-hidden">
+			<li class="flex items-center gap-2">
+				<a href="<?= url_to('emun.home') ?>">Home</a>
+				<span class="separator text-gray-400" aria-hidden="true">/</span>
 			</li>
-
-			<?php endforeach ?>
-
+			<li class="flex items-center gap-2">
+				<a href="<?= url_to('emun.collections.show',$collection['slug']) ?>"><?= esc($collection['name']) ?></a>
+				<span class="separator text-gray-400" aria-hidden="true">/</span>
+			</li>
+			<li class="flex items-center gap-2"><span class="block truncate text-blaga-500" aria-current="page"><?= esc($item['title']) ?></span></li>
 		</ul>
 
-	<?php endif ?>
+	</section>
 
-	<?php if (! empty($item['metadata'])) : ?>
+	<div class="page-item">
 
-		<h2>Metadata</h2>
+		<!-- Thumbnail -->
+		<section class="item-preview" aria-label="Preview item">
+			<div class="item-preview-frame flex items-center justify-center min-h-64 p-4
+						rounded-2xl border border-blaga-500/25 bg-blaga-50 dark:bg-blaga-950"
+				 data-item-type="">
 
-		<pre><?= esc(
-			json_encode(
-				json_decode(
-					(string) $item['metadata'],
-					true
-				),
-				JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE
-			)
-		) ?></pre>
+				<?php if ($thumbnail !== null) : ?>
 
-	<?php endif ?>
-</div>
+					<figure>
+						<img class="block w-auto h-auto max-w-full max-h-[70vh] object-contain"
+							src="<?= url_to('emun.items.thumbnail', $item['id']) ?>"
+							alt="<?= esc($item['title']) ?>"
+							width="<?= (int) ($thumbnail['width'] ?? 0) ?: '' ?>"
+							height="<?= (int) ($thumbnail['height'] ?? 0) ?: '' ?>"
+							fetchpriority="high"
+							decoding="async">
+					</figure>
+
+				<?php else : ?>
+
+					<div class="item-preview-placeholder text-center" role="img" aria-label="Preview not available">
+						<svg class="size-12" aria-hidden="true">
+							<use href="<?= theme_asset('icons/sprite.svg#collection') ?>"></use>
+						</svg>
+						<p class="mt-2 text-sm">Preview tidak tersedia</p>
+					</div>
+
+				<?php endif ?>
+
+			</div>
+		</section>
+
+		<!-- Details -->
+		<div class="item-details space-y-6">
+
+			<h1 class="item-title text-xl font-semibold"><?= esc($item['title']) ?></h1>
+
+			<?php if (! empty($item['description'])) : ?>
+				<p class="description"><?= esc($item['description']) ?></p>
+			<?php endif ?>
+
+			<!-- Description -->
+			<div class="description-lists">
+			
+				<dl class="description-list flex flex-col space-y-2">
+
+					<div class="description-list-item flex">
+						<dt class="w-32 font-bold">Collection</dt>
+						<dd><?= esc($collection['name']) ?></dd>
+					</div>
+
+					<div class="description-list-item flex">
+						<dt class="w-32 font-bold">Type</dt>
+						<dd><?= esc(ucwords(str_replace('_', ' ', $item['item_type']))) ?></dd>
+					</div>
+
+					<?php if (! empty($item['creator'])) : ?>
+					<div class="description-list-item flex">
+						<dt class="w-32 font-bold">Creator</dt>
+						<dd><?= esc($item['creator']) ?></dd>
+					</div>
+					<?php endif ?>
+
+					<?php if (! empty($item['item_date'])) : ?>
+					<div class="description-list-item flex">
+						<dt class="w-32 font-bold">Date</dt>
+						<dd><?= esc($item['item_date']) ?></dd>
+					</div>
+					<?php endif ?>
+					
+					<?php if (auth()->loggedIn()) : ?>
+					<div class="description-list-item flex">
+						<dt class="w-32 font-bold">ULID</dt>
+						<dd><?= esc($item['ulid']) ?></dd>
+					</div>
+					<?php endif ?>
+					<div class="description-list-item flex">
+						<dt class=" w-32 font-bold">Views</dt>
+						<dd><?= number_format((int) ($counter['view_count'] ?? 0)) ?></dd>
+					</div>
+
+				</dl>
+
+			</div>
+
+			<!-- Files -->
+			<div class="files">
+
+				<h2 class="item-subtitle text-xl font-semibold mb-2">Files</h2>
+
+				<?php if ($files === []) : ?>
+
+					<p>No files available.</p>
+
+				<?php else : ?>
+
+					<?php foreach ($files as $file) : ?>
+
+						<p>
+							<?= esc($file['original_name']) ?>
+
+							<?php if (! empty($file['file_size'])) : ?>
+								<span class="text-sm">(<?= number_format((int) $file['file_size']) ?> bytes)</span>
+							<?php endif ?>
+						</p>
+
+						<a class="btn hover:text-primary" href="<?= url_to('emun.download', $file['id']) ?>">
+							Download
+						</a>
+
+					<?php endforeach ?>
+
+				<?php endif ?>
+
+			</div>
+
+			<!-- Metadata -->
+			<div class="item-metadata">
+
+				<?php if (! empty($item['metadata'])) : ?>
+
+					<?php
+						$metadata = json_decode((string) $item['metadata'], true);
+					?>
+
+					<?php if (is_array($metadata) && $metadata !== []) : ?>
+						
+						<h2 class="item-subtitle text-lg font-bold mb-3">Metadata</h2>
+
+						<dl class="description-list flex flex-col space-y-2">
+							<?php foreach ($metadata as $key => $value) : ?>
+								<?php if (! is_scalar($value) || $value === '') continue; ?>
+
+								<div class="description-list-item flex">
+									<dt class="w-32 shrink-0 font-bold">
+										<?= esc(ucwords(str_replace(['_', '-'], ' ', $key))) ?>
+									</dt>
+									<dd>
+										<?= esc((string) $value) ?>
+									</dd>
+								</div>
+							<?php endforeach ?>
+						</dl>
+					<?php endif ?>
+
+				<?php endif ?>
+			</div>
+		</div>
+	</div>
+</main>
 <?= $this->endSection() ?>

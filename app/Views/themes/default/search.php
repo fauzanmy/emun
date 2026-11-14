@@ -1,6 +1,7 @@
+
 <?php
 /**
- * @file app/Views/theme/default/search.php
+ * @file app/Views/themes/default/search.php
  *
  * @var string $keyword
  * @var int $collectionId
@@ -14,130 +15,287 @@
  * @var array<string, mixed> $collection
  * @var array<string, mixed> $item
  */
+
+$keyword      = $keyword ?? '';
+$collectionId = $collectionId ?? 0;
+$sort         = $sort ?? '';
 ?>
 
 <?= $this->extend(theme_view('layout')) ?>
 
+<?= $this->section('styles') ?>
+<link rel="stylesheet" href="<?= theme_asset('css/page.css') ?>">
+<?= $this->endSection() ?>
+
 <?= $this->section('content') ?>
 
-<div>
-    <p>
-        <a href="<?= url_to('emun.home') ?>">
-            &larr; Collections
-        </a>
-    </p>
+<main class="site-main space-y-6">
 
-    <h1>Search Repository</h1>
+	<div class="back-to-home">
+		<a href="<?= url_to('emun.home') ?>">&larr; Collections</a>
+	</div>
+	
+	<section class="search-items">
 
-    <form method="get" action="<?= url_to('emun.search') ?>" class="search-form">
+		<header class="browse-header max-w-7xl mx-auto flex flex-col space-y-4">
 
-        <select name="collection">
-            <option value="">
-                All Collections
-            </option>
-            <?php foreach ($collections as $collection) : ?>
-                <option value="<?= $collection['id'] ?>" <?= (int) ($collectionId ?? 0) === (int) $collection['id'] ? 'selected' : '' ?>>
-                    <?= esc($collection['name']) ?>
-                </option>
-            <?php endforeach ?>
-        </select>
+			<h1 class="item-title text-2xl font-semibold">
+				Search Page
+			</h1>
 
-        <select name="sort">
-            <option value="" <?= $sort === '' ? 'selected' : '' ?>>
-                Newest First
-            </option>
-            <option value="oldest" <?= $sort === 'oldest' ? 'selected' : '' ?>>
-                Oldest First
-            </option>
-            <option value="title_asc" <?= $sort === 'title_asc' ? 'selected' : '' ?>>
-                Title A-Z
-            </option>
-            <option value="title_desc" <?= $sort === 'title_desc' ? 'selected' : '' ?>>
-                Title Z-A
-            </option>
-            <option value="views" <?= $sort === 'views' ? 'selected' : '' ?>>
-                Most Viewed
-            </option>
-            <option value="downloads" <?= $sort === 'downloads' ? 'selected' : '' ?>>
-                Most Downloaded
-            </option>
-        </select>
 
-        <input type="search" name="q" value="<?= esc($keyword ?? '') ?>" placeholder="Search repository...">
+		<!-- Search Form -->
+		<form
+			class="rounded-3xl border border-blaga-200 bg-white p-3 shadow-sm dark:border-blaga-700 dark:bg-blaga-800/25"
+			method="get"
+			action="<?= url_to('emun.search') ?>"
+		>
+			<!-- Search Input -->
+			<div class="flex items-center gap-2 rounded-2xl border border-blaga-200 bg-blaga-50 px-3 focus-within:border-blawu/69 focus-within:ring-2 focus-within:ring-blawu/20 dark:border-blaga-700 dark:bg-blaga-800/25">
 
-        <button type="submit">
-            Search
-        </button>
+				<svg
+					class="size-5 shrink-0 text-blaga-400"
+					xmlns="http://www.w3.org/2000/svg"
+					viewBox="0 0 24 24"
+					fill="none"
+					stroke="currentColor"
+					stroke-width="2"
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					aria-hidden="true"
+				>
+					<circle cx="11" cy="11" r="8"/>
+					<path d="m21 21-4.35-4.35"/>
+				</svg>
 
-        <?php if (
-            ! empty($keyword)
-            || ! empty($collectionId)
-            || ! empty($sort)
-        ) : ?>
-            <a href="<?= url_to('emun.search') ?>">
-                Reset
-            </a>
-        <?php endif ?>
+				<input
+					class="w-full border-0 bg-transparent px-1 py-3 text-sm text-blaga-900 outline-none placeholder:text-blaga-400 focus:ring-0 dark:text-white"
+					type="search"
+					name="q"
+					value="<?= esc($keyword) ?>"
+					placeholder="Search documents, files, and resources..."
+				>
 
-    </form>
+				<?php if ($keyword !== '' || $collectionId || $sort !== '') : ?>
+					<a
+						class="shrink-0 rounded-lg px-2 py-1.5 text-xs font-medium text-blaga-500 transition hover:bg-blaga-200 hover:text-blaga-900 dark:hover:bg-blaga-700 dark:hover:text-white"
+						href="<?= url_to('emun.search') ?>"
+					>
+						Reset
+					</a>
+				<?php endif ?>
 
-    <?php if ($keyword !== '') : ?>
-        <p>
-            Search result for:
-            <strong><?= esc($keyword) ?></strong>
-        </p>
-    <?php endif ?>
+			</div>
 
-    <?php if ($items === []) : ?>
-        <p>No items found.</p>
-    <?php else : ?>
-        <p>
-            Found <?= count($items) ?> item(s).
-        </p>
+			<!-- Filters -->
+			<div class="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center">
 
-        <hr>
+				<!-- Collection -->
+				<div class="flex-1">
+					<label
+						for="search-collection"
+						class="mb-1.5 block text-xs font-medium text-blaga-500 dark:text-blaga-400"
+					>
+						Collection
+					</label>
 
-        <?php foreach ($items as $item) : ?>
-            <article>
-                <h2>
-                    <a href="<?= url_to('emun.items.show', $item['slug'] ?: $item['ulid']) ?>">
-                        <?= esc($item['title']) ?>
-                    </a>
-                </h2>
+					<select
+						id="search-collection"
+						name="collection"
+						class="block w-full rounded-2xl border border-blaga-200 bg-white px-3 py-2.5 text-sm text-blaga-700 outline-none focus:border-blawu/69 focus:ring-2 focus:ring-blawu/20 dark:border-blaga-700 dark:bg-blaga-800/20 dark:text-blaga-400"
+					>
+						<option value="">All Collections</option>
 
-                <?php if (! empty($item['creator'])) : ?>
-                    <p>
-                        <strong>Creator:</strong>
-                        <?= esc($item['creator']) ?>
-                    </p>
-                <?php endif ?>
+						<?php foreach ($collections as $collection) : ?>
+							<option
+								value="<?= (int) $collection['id'] ?>"
+								<?= (int) $collectionId === (int) $collection['id'] ? 'selected' : '' ?>
+							>
+								<?= esc($collection['name']) ?>
+							</option>
+						<?php endforeach ?>
+					</select>
+				</div>
 
-                <?php if (! empty($item['collection_name'])) : ?>
-                    <p>
-                        <strong>Collection:</strong>
-                        <?= esc($item['collection_name']) ?>
-                    </p>
-                <?php endif ?>
+				<!-- Sort -->
+				<div class="flex-1">
+					<label
+						for="search-sort"
+						class="mb-1.5 block text-xs font-medium text-blaga-500 dark:text-blaga-400"
+					>
+						Sort By
+					</label>
 
-                <?php if (isset($item['view_count'])) : ?>
-                    <p>
-                        <strong>Views:</strong>
-                        <?= (int) $item['view_count'] ?>
-                    </p>
-                <?php endif ?>
+					<select
+						id="search-sort"
+						name="sort"
+						class="block w-full rounded-2xl border border-blaga-200 bg-white px-3 py-2.5 text-sm text-blaga-700 outline-none focus:border-blawu/69 focus:ring-2 focus:ring-blawu/20 dark:border-blaga-700 dark:bg-blaga-800/20 dark:text-blaga-400"
+					>
+						<option value="" <?= $sort === '' ? 'selected' : '' ?>>
+							Newest First
+						</option>
 
-                <?php if (isset($item['download_count'])) : ?>
-                    <p>
-                        <strong>Downloads:</strong>
-                        <?= (int) $item['download_count'] ?>
-                    </p>
-                <?php endif ?>
-            </article>
-            <hr>
-        <?php endforeach ?>
+						<option value="oldest" <?= $sort === 'oldest' ? 'selected' : '' ?>>
+							Oldest First
+						</option>
 
-        <?= $pager->links() ?>
-    <?php endif ?>
-</div>
+						<option value="title_asc" <?= $sort === 'title_asc' ? 'selected' : '' ?>>
+							Title A-Z
+						</option>
+
+						<option value="title_desc" <?= $sort === 'title_desc' ? 'selected' : '' ?>>
+							Title Z-A
+						</option>
+
+						<option value="views" <?= $sort === 'views' ? 'selected' : '' ?>>
+							Most Viewed
+						</option>
+
+						<option value="downloads" <?= $sort === 'downloads' ? 'selected' : '' ?>>
+							Most Downloaded
+						</option>
+					</select>
+				</div>
+
+				<!-- Submit -->
+				<div class="sm:self-end">
+					<button
+						type="submit"
+						class="flex w-full items-center justify-center gap-2 rounded-full bg-blue-600 px-6 py-2.5 text-sm font-medium text-white transition hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 dark:focus:ring-offset-blaga-900 sm:w-auto"
+					>
+						<svg
+							class="size-4"
+							xmlns="http://www.w3.org/2000/svg"
+							viewBox="0 0 24 24"
+							fill="none"
+							stroke="currentColor"
+							stroke-width="2"
+							stroke-linecap="round"
+							stroke-linejoin="round"
+							aria-hidden="true"
+						>
+							<circle cx="11" cy="11" r="8"/>
+							<path d="m21 21-4.35-4.35"/>
+						</svg>
+
+						Search
+					</button>
+				</div>
+
+			</div>
+		</form>
+
+		</header>
+
+	</section>
+
+	<!-- Search Results -->
+	<section class="search-results">
+
+		<?php if ($keyword !== '') : ?>
+			<div class="max-w-7xl mx-auto">
+
+				<h2 class="text-xl">Search results for: <span><?= esc($keyword) ?></span></h2>
+			
+			</div>
+		<?php endif ?>
+
+		<?php if ($items !== []) : ?>
+
+			<div class="max-w-7xl mx-auto mt-2">
+				<p>Showing <?= count($items) ?> item(s).</p>
+			</div>
+
+			<div class="search-result-items grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-7 mt-8">
+
+				<?php foreach ($items as $item) : ?>
+
+					<div class="search-result card-item flex flex-col rounded-2xl group relative bg-blaga-50 dark:bg-blaga-800/25 transition-transform duration-200 hover:-translate-y-1">
+
+						<a class="stretched-link" href="<?= url_to('emun.items.show', $item['slug'] ?: $item['ulid']) ?>"></a>
+
+						<?php if (! empty($item['thumbnail'])) : ?>
+
+							<div class="card-item-thumbnail p-6 flex items-center overflow-hidden justify-center bg-blaga-100/50 dark:bg-blaga-800/25 rounded-t-2xl">
+								<img
+									class="w-auto h-48 object-cover"
+									src="<?= url_to('emun.items.thumbnail', $item['id']) ?>"
+									alt="<?= esc($item['title']) ?>"
+									loading="lazy"
+								>
+							</div>
+
+						<?php else : ?>
+
+							<div class="card-item-skeleton h-60 flex items-center overflow-hidden justify-center bg-blaga-100/50 dark:bg-blaga-800/25 rounded-t-2xl">
+								<svg class="size-32 text-blaga-500/50" aria-hidden="true">
+									<use href="<?= esc(theme_asset('icons/sprite.svg#' . strtolower($item['collection_name']))) ?>"></use>
+								</svg>
+							</div>
+
+						<?php endif ?>
+
+						<div class="card-item-conten space-y-2 p-4">
+
+							<h3 class="font-semibold line-clamp-2 leading-tight"><?= esc($item['title']) ?></h3>
+
+							<ul class="text-sm">
+
+								<?php if (! empty($item['creator'])) : ?>
+									<li>
+										<span>Creator:</span>
+										<?= esc($item['creator']) ?>
+									</li>
+								<?php endif ?>
+
+								<?php if (! empty($item['collection_name'])) : ?>
+									<li>
+										<span>Collection:</span>
+										<?= esc($item['collection_name']) ?>
+									</li>
+								<?php endif ?>
+
+								<?php if (isset($item['view_count'])) : ?>
+									<li>
+										<span>Views:</span>
+										<?= (int) $item['view_count'] ?>
+									</li>
+								<?php endif ?>
+
+								<?php if (isset($item['download_count'])) : ?>
+									<li>
+										<span>Downloads:</span>
+										<?= (int) $item['download_count'] ?>
+									</li>
+								<?php endif ?>
+
+							</ul>
+						
+						</div>
+
+					</div>
+
+				<?php endforeach ?>
+
+			</div>
+
+			<!-- Pagination -->
+			<?= $pager->links() ?>
+
+		<?php else : ?>
+
+			<div class="search-results max-w-7xl mx-auto py-4">
+				
+				<p>No items found.</p>
+
+			</div>
+
+
+		<?php endif ?>
+
+	</section>
+
+
+</main>
 
 <?= $this->endSection() ?>
