@@ -150,14 +150,37 @@ The Dashboard is the administration area of Emun.
 Current modules include:
 
 ```text
+Dashboard
+Profile
 Collections
 Items
 Files
-Themes
+Users
 Settings
+Themes
 ```
 
 These modules allow administrators to manage repository content without modifying source code.
+
+---
+
+# Authentication and Authorization
+
+Emun uses CodeIgniter Shield for authentication and permission-based authorization. Dashboard access is controlled by granular permissions rather than relying only on a user's group name.
+
+The built-in groups are:
+
+- `superadmin`
+- `admin`
+- `editor`
+- `author`
+- `user`
+
+Users created from Dashboard → Users are initially inactive. Emun sends an account activation email; the user must confirm the link before signing in. Administrators with the `users.activate` permission can resend an activation email for pending accounts.
+
+The first super administrator is created during the installation wizard and is active immediately.
+
+See [User Management and Account Activation](user-management.md) for details.
 
 ---
 
