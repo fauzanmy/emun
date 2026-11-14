@@ -195,42 +195,9 @@ default/
 
 # Theme Resolution
 
-Emun uses a fallback-based theme resolver.
+Emun resolves a requested template from the active theme using the theme view helper. The active theme must provide the requested template and a usable `layout.php`. The current implementation does not automatically fall back to the equivalent template in the bundled default theme.
 
-Resolution order:
-
-```text
-Active Theme
-        ↓
-Default Theme
-```
-
-If a template does not exist in the active theme, Emun automatically loads the corresponding template from the bundled default theme.
-
-Example:
-
-```text
-Active Theme
-└── rembele/
-    ├── layout.php
-    └── home.php
-
-Default Theme
-├── page.php
-├── section.php
-└── search.php
-```
-
-Result:
-
-```text
-home.php    → rembele/home.php
-page.php    → default/page.php
-section.php → default/section.php
-search.php  → default/search.php
-```
-
-This allows developers to build lightweight themes without duplicating every template file.
+See [Creating Your First Theme](themes/creating-theme.md) for the current template requirements and resolution behavior.
 
 ---
 
@@ -325,6 +292,48 @@ Counters are stored separately from repository content to keep item records ligh
 
 ---
 
+# Authentication and Authorization
+
+Emun uses CodeIgniter Shield for authentication and authorization. Dashboard routes require an authenticated session, and individual modules/actions are protected by named permissions.
+
+The configured groups are:
+
+- `superadmin` — complete site control
+- `admin` — day-to-day administration
+- `editor` — repository review and content management
+- `author` — creates and manages own items
+- `user` — basic dashboard and profile access
+
+Permissions are declared centrally in `app/Config/AuthGroups.php` and mapped to groups. Examples include `items.view.all`, `items.view.own`, `items.edit.own`, `users.create`, `users.manage_roles`, `users.activate`, and `themes.manage`.
+
+Item and file operations also apply ownership-aware checks. A user's group alone does not grant access to every record; the relevant permission and item ownership determine the allowed operation.
+
+See [User Management and Account Activation](user-management.md) for the dashboard account lifecycle.
+
+---
+
+# Installation Architecture
+
+Fresh installations use the browser-based Setup Wizard:
+
+```text
+Requirements
+    ↓
+Database Configuration
+    ↓
+Migrations and SystemSeeder
+    ↓
+First Super Administrator
+    ↓
+Installation Complete
+```
+
+The wizard delegates checks and operations to dedicated services. Installation state is tracked with `writable/installed.lock` and `writable/.installing`; `writable/.install-process.lock` prevents concurrent setup operations. Existing installations without a permanent marker are detected using the required core tables.
+
+The permanent marker is created only after the first super administrator has been verified. The wizard does not send an activation email for this initial account; it is created active.
+
+---
+
 # Security Principles
 
 Emun follows several security principles:
@@ -375,6 +384,8 @@ Examples:
 * Metadata validation
 * Upload validation
 * Route parameter validation
+* Permission checks and ownership validation
+* One-time, expiring account activation tokens
 
 Invalid input is rejected before processing.
 
