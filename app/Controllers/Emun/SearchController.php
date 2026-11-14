@@ -5,6 +5,7 @@ namespace App\Controllers\Emun;
 use App\Controllers\BaseController;
 use App\Models\CollectionModel;
 use App\Models\ItemModel;
+use App\Models\ItemFileModel;
 
 class SearchController extends BaseController
 {
@@ -135,6 +136,33 @@ class SearchController extends BaseController
 		}
 
 		$items = $builder->paginate(12);
+
+		// Get thumbnails for search results in one query.
+		if ($items !== []) {
+			$itemIds = array_column($items, 'id');
+
+			$thumbnailFiles = (new ItemFileModel())
+				->whereIn('item_id', $itemIds)
+				->whereIn('kind', ['preview', 'thumbnail'])
+				->orderBy('id', 'DESC')
+				->findAll();
+
+			$thumbnails = [];
+
+			foreach ($thumbnailFiles as $thumbnail) {
+				$itemId = (int) $thumbnail['item_id'];
+
+				if (! isset($thumbnails[$itemId])) {
+					$thumbnails[$itemId] = $thumbnail;
+				}
+			}
+
+			foreach ($items as &$item) {
+				$item['thumbnail'] = $thumbnails[(int) $item['id']] ?? null;
+			}
+
+			unset($item);
+		}
 
 		helper('theme');
 
