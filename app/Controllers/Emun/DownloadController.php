@@ -7,6 +7,7 @@ use App\Models\CollectionModel;
 use App\Models\ItemFileModel;
 use App\Models\ItemModel;
 use CodeIgniter\HTTP\ResponseInterface;
+use App\Models\ItemCounterModel;
 
 use CodeIgniter\Exceptions\PageNotFoundException;
 
@@ -50,6 +51,16 @@ class DownloadController extends BaseController
 		if (!is_file($absolutePath)) {
 			throw PageNotFoundException::forPageNotFound();
 		}
+
+		// Increment download counter.
+		$counterModel = new ItemCounterModel();
+
+		$counterModel->incrementDownload(
+			(int) $item['id']
+		);
+
+		return $this->response->download($absolutePath, null)
+			->setFileName($file['original_name']);
 
 		return $this->response->download($absolutePath, null)
 			->setFileName($file['original_name']);
