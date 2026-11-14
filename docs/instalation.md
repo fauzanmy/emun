@@ -1,82 +1,55 @@
 # Installation
 
-This guide explains how to install Emun for local development or self-hosted deployments.
+This guide explains how to install Emun on a local development environment or a self-hosted server using the built-in Installation Wizard.
 
----
+## Requirements
 
-# Requirements
+### PHP
 
-Before installing Emun, make sure your server meets the following requirements:
+- PHP 8.2 or newer
+- Required extensions:
+  - `intl`
+  - `mbstring`
+  - `mysqli`
+  - `fileinfo`
+  - `json`
 
-## PHP
+Recommended extensions:
 
-* PHP 8.2 or newer
+- `gd` for image-related functionality
+- `zip` for ZIP-based theme installation
 
-Required PHP extensions:
+The wizard checks the required PHP version and extensions, the writable directory, and whether the `.env` file (or application root) can be updated.
 
-```text
-intl
-mbstring
-json
-openssl
-mysqli
-curl
-fileinfo
-zip
-```
+### Database
 
----
+- MySQL 8+
+- MariaDB 10.5+
 
-## Database
+The current installation migration runner uses the CodeIgniter `MySQLi` database driver.
 
-Supported databases:
+### Web server
 
-* MySQL 8+
-* MariaDB 10.5+
+Apache, Nginx, and LiteSpeed can be used. Configure the document root to point to Emun's `public/` directory. For local development, the CodeIgniter development server can be used.
 
----
+## 1. Download Emun
 
-## Web Server
-
-Supported web servers:
-
-* Apache
-* Nginx
-* LiteSpeed
-
-For local development, the built-in CodeIgniter development server is sufficient.
-
----
-
-# Clone the Repository
-
-Clone the project from GitHub:
+Clone the repository:
 
 ```bash
 git clone https://github.com/fauzanmy/emun.git
-```
-
-Enter the project directory:
-
-```bash
 cd emun
 ```
 
----
-
-# Install Dependencies
-
-Install PHP dependencies using Composer:
+Install PHP dependencies:
 
 ```bash
 composer install
 ```
 
----
+## 2. Prepare the Environment
 
-# Environment Configuration
-
-Create a new environment file:
+Create the environment file:
 
 Linux / macOS:
 
@@ -90,258 +63,101 @@ Windows PowerShell:
 Copy-Item env .env
 ```
 
----
+Do not manually enter database credentials for a fresh installation. The installation wizard collects and writes the database connection settings to `.env`.
 
-# Configure Application Settings
+## 3. Set Directory Permissions
 
-Open:
+The PHP process must be able to:
 
-```text
-.env
-```
+- Write to the `writable/` directory.
+- Write the `.env` file, or the project root directory if `.env` does not exist.
 
-Configure the application URL:
+The installer stores its installation state in `writable/`. Ensure the web server can create and update files there.
 
-```ini
-app.baseURL = 'http://localhost:8080/'
-```
+## 4. Open the Installation Wizard
 
----
-
-# Configure Database
-
-Update the database settings:
-
-```ini
-database.default.hostname = localhost
-database.default.database = emun
-database.default.username = root
-database.default.password =
-database.default.DBDriver = MySQLi
-```
-
-Example:
-
-```ini
-database.default.hostname = localhost
-database.default.database = emun
-database.default.username = emun_user
-database.default.password = strong_password
-database.default.DBDriver = MySQLi
-```
-
----
-
-# Create Database
-
-Create a database manually:
-
-```sql
-CREATE DATABASE emun
-CHARACTER SET utf8mb4
-COLLATE utf8mb4_unicode_ci;
-```
-
----
-
-# Run Migrations
-
-Create all required tables:
-
-```bash
-php spark migrate --all
-```
-
-If successful, Emun will create the repository schema automatically.
-
----
-
-# Seed Database (Optional)
-
-Emun includes a modular seeding routine to populate your database with demo content for testing.
-
-Run the master seeder command:
-
-```bash
-php spark db:seed DatabaseSeeder
-```
-Seeding Structure
-
-The process runs in two phases to maintain foreign key constraints:
-
-1. Core Platform Data
-
-- UserSeeder: Creates default admin, editor, and 124 synthetic user accounts.
-- CollectionSeeder: Establishes root categories (Thesis, Books, Documents, Media).
-- TagSeeder: Generates foundational taxonomy layers.
-
-2. Demo Content & Analytics
-
-- ItemSeeder: Deploys 650 records with unique, collision-free slug paths.
-- ItemFileSeeder: Generates 650 attached digital file records.
-- ItemCounterSeeder, ItemLikeSeeder, ItemEventSeeder: Populates thousands of mock analytical metrics and activity logs.
-
----
-
-# Start Development Server
-
-Run the built-in CodeIgniter development server:
-
-```bash
-php spark serve
-```
-
-Example output:
+Open the application URL in a browser. The wizard is available under:
 
 ```text
-CodeIgniter development server started on http://localhost:8080
+/setup
 ```
 
----
+The wizard guides you through these steps:
 
-# Open Emun
+1. **Welcome** — introduction to the installation process.
+2. **Requirements** — checks PHP version, required extensions, writable directory, and environment-file access.
+3. **Database** — enter the database host, database name, username, password, and port; the wizard tests the connection before saving the configuration.
+4. **Migration** — runs pending migrations from the application and registered packages, then runs `SystemSeeder`.
+5. **Administrator** — creates the first active account and assigns it to the `superadmin` group.
+6. **Complete** — confirms that installation has finished.
 
-Open your browser:
+After the database configuration is saved, the wizard redirects to a new request so CodeIgniter loads the updated `.env` settings.
 
-```text
-http://localhost:8080
-```
+## 5. Sign In
 
-You should see the public repository homepage.
-
----
-
-# First Login
-
-Open:
-
-```text
-http://localhost:8080/login
-```
-
-Depending on your installation method, create the first administrator account using CodeIgniter Shield.
-
-Example:
-
-```bash
-php spark shield:user create
-```
-
-Follow the prompts to create an administrator account.
-
----
-
-# Verify Installation
-
-After installation, verify that the following areas are accessible:
-
-Public repository:
-
-```text
-/
-```
-
-Dashboard:
-
-```text
-/ dash
-```
-
-Authentication:
+When the wizard displays the completion page, open:
 
 ```text
 /login
 ```
 
-Search:
+Sign in using the super administrator credentials created during setup.
 
-```text
-/search
-```
+The first administrator created by the wizard is already active. Email activation is used for additional user accounts created later from Dashboard → Users.
 
-If all pages load successfully, your installation is complete.
+## Installation State and Protection
 
----
+The installer uses files in `writable/` to track and protect the installation process:
 
-# Default Theme
+| File | Purpose |
+|---|---|
+| `installed.lock` | Permanent marker indicating that installation is complete |
+| `.installing` | Indicates that an installation has started but is not yet complete |
+| `.install-process.lock` | Coordinates installation operations and prevents concurrent setup processes |
 
-Emun ships with a bundled default theme.
+The permanent installation marker takes precedence. If it exists, Emun considers the application installed. If an installation is in progress, legacy database detection is skipped. Existing installations without a marker are detected using the required core tables for backward compatibility.
 
-Location:
+The setup process uses an exclusive process lock to prevent simultaneous installation operations. The permanent marker is written only after the administrator account has been verified.
 
-```text
-app/Views/themes/default/
-```
+Do not manually delete these files from a working installation. Removing the permanent marker can cause the application to treat the installation as incomplete or invoke legacy detection.
 
-Published assets:
+## Demo Data (Development Only)
 
-```text
-public/themes/default/
-```
+Demo data is optional and intended for development or evaluation. Do not run demo seeders on a production repository.
 
-The default theme is automatically available after installation.
-
----
-
-# Troubleshooting
-
-## Composer Not Found
-
-If Composer is not installed:
-
-```text
-composer: command not found
-```
-
-Install Composer first:
-
-https://getcomposer.org/
-
----
-
-## Database Connection Error
-
-Verify:
-
-* Database server is running
-* Database name is correct
-* Username and password are correct
-* MySQL/MariaDB accepts connections
-
----
-
-## Migration Errors
-
-Try running:
+For a development database, use the project's documented seeder only after reviewing the data it creates:
 
 ```bash
-php spark migrate:status
+php spark db:seed DatabaseSeeder
 ```
 
-to inspect migration status.
+## Troubleshooting
 
----
+### Database connection fails
 
-## Permission Errors
+Check the database host, port, database name, username, password, and ensure the MySQL/MariaDB service is running. Confirm that the database user has permission to create and modify tables.
 
-Ensure the following directories are writable:
+### Requirements check fails
 
-```text
-writable/
-```
+Install or enable the missing PHP extension. The `gd` and `zip` extensions are recommended by the wizard; the required checks must pass before continuing.
 
-and all subdirectories.
+### Environment file cannot be saved
 
----
+Ensure that `.env` is writable by the PHP process. If the file does not exist, the project root directory must be writable so the installer can create it.
 
-# Next Steps
+### Writable directory error
 
-After installation, continue with:
+Ensure `writable/` exists and is writable by the PHP process, including permission to create the installation marker files.
 
-1. Getting Started
-2. Repository Architecture
-3. Dashboard Overview
-4. Theme System
-5. Creating Your First Theme
+### Migration fails
 
-These guides will help you understand how Emun works and how to customize it for your own repository.
+Check the application log in `writable/logs/`, confirm that the configured database is supported and accessible, and verify that the database user has the required privileges. The wizard displays a general error while detailed exception information is written to the log.
+
+## After Installation
+
+Continue with:
+
+1. [Getting Started](getting-started.md)
+2. [Architecture](architecture.md)
+3. [User Management and Account Activation](user-management.md)
+4. [Creating a Theme](themes/creating-theme.md)
