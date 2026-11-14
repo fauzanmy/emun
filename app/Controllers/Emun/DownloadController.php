@@ -61,9 +61,6 @@ class DownloadController extends BaseController
 
 		return $this->response->download($absolutePath, null)
 			->setFileName($file['original_name']);
-
-		return $this->response->download($absolutePath, null)
-			->setFileName($file['original_name']);
 	}
 
 	/**
