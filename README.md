@@ -56,7 +56,7 @@ Emun can be used for:
 
 ### Authentication & Authorization
 
-Powered by **CodeIgniter Shield**.
+Powered by **CodeIgniter Shield 1.4.1** with permission-based access control.
 
 Supported groups:
 
@@ -65,6 +65,17 @@ Supported groups:
 - `editor`
 - `author`
 - `user`
+
+Includes profile management, user management, granular permissions, and item ownership checks.
+
+### User Management
+
+- Create user accounts from the dashboard
+- Assign roles according to the current user's permissions
+- Send account activation emails
+- Resend activation emails for pending accounts
+- Show active and pending activation status
+- Keep accounts inactive until their activation link is confirmed
 
 ### Theme System
 
@@ -84,8 +95,8 @@ Supported groups:
 ## Technology Stack
 
 - **PHP** 8.2+
-- **CodeIgniter** 4.7+
-- **CodeIgniter Shield** 1.3+
+- **CodeIgniter** 4.7.5
+- **CodeIgniter Shield** 1.4.1
 - **MySQL** / **MariaDB**
 - **PHPUnit** 10
 
@@ -246,6 +257,18 @@ Features:
 - Preview
 - Metadata editing
 - SHA-256 checksum
+
+### Users and Profile
+
+Manage dashboard accounts and personal profile information.
+
+Features:
+
+- User listing and search
+- Create users with permission-controlled role assignment
+- Email account activation and resend workflow
+- Active and pending activation status
+- Profile and password management
 
 ### Settings
 
@@ -447,6 +470,10 @@ This keeps template source files private while allowing frontend assets to be se
 - [x] Theme Package Installer
 - [x] Theme Screenshot Preview
 - [x] Theme Metadata Support
+- [x] Permission-Based Authorization
+- [x] User Management
+- [x] Email Account Activation
+- [x] Browser-Based Installation Wizard
 
 ### Planned
 
