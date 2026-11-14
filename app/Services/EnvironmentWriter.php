@@ -256,6 +256,13 @@ class EnvironmentWriter
 				}
 			}
 
+			// Set environment file permissions.
+			if (! chmod($temporaryFile, 0644)) {
+				throw new RuntimeException(
+					'Unable to set environment file permissions.'
+				);
+			}			
+
 			if (! rename($temporaryFile, $this->envFile)) {
 				throw new RuntimeException(
 					'Unable to finalize environment file.'

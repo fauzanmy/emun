@@ -167,6 +167,26 @@ class InstallationService
 	}
 
 	/**
+	 * Cancel installation progress.
+	 *
+	 * Used when initial database configuration cannot be saved.
+	 * Must be called while holding the installation process lock.
+	 */
+	public function cancelInstallation(): bool
+	{
+		if ($this->hasLockFile()) {
+			return false;
+		}
+
+		if (! $this->isInstallationInProgress()) {
+			return true;
+		}
+
+		return @unlink($this->config->progressFile)
+			|| ! $this->isInstallationInProgress();
+	}
+
+	/**
 	 * Mark installation as completed.
 	 *
 	 * Must only be called after all installation
