@@ -2,7 +2,7 @@
 
 **Simple Cloud Repository**
 
-Emun is a lightweight digital repository platform built with CodeIgniter 4. It provides a simple way to manage collections, repository items, digital files, metadata, public discovery, and customizable themes.
+Emun is a lightweight digital repository platform built with [CodeIgniter 4](https://github.com/codeigniter4/CodeIgniter4) and [CodeIgniter Shield](https://github.com/codeigniter4/shield). It provides a simple way to manage collections, repository items, digital files, metadata, public discovery, and customizable themes.
 
 The project follows a philosophy:
 
@@ -23,9 +23,9 @@ Emun can be used for:
 
 ### Repository Management
 
-- Collection management
+- Collection management with nested collections
 - Item management
-- File management
+- Digital file management
 - JSON metadata support
 - ULID-based item identification
 - Automatic slug generation
@@ -33,10 +33,10 @@ Emun can be used for:
 
 ### Public Repository
 
+- Public repository homepage
 - Public collection pages
-- Public item pages
+- Public item detail pages
 - Public file downloads
-- Repository homepage
 - Search interface
 
 ### Search Engine
@@ -66,7 +66,7 @@ Supported groups:
 - `author`
 - `user`
 
-Includes profile management, user management, granular permissions, and item ownership checks.
+Includes granular permissions and item ownership checks.
 
 ### User Management
 
@@ -74,21 +74,20 @@ Includes profile management, user management, granular permissions, and item own
 - Assign roles according to the current user's permissions
 - Send account activation emails
 - Resend activation emails for pending accounts
-- Show active and pending activation status
+- Display active and pending activation status
 - Keep accounts inactive until their activation link is confirmed
+- Profile and password management
 
 ### Theme System
 
 - Hugo-inspired template architecture
 - Ghost-inspired theme resolver
-- Theme validation
+- Theme validation and metadata
 - Theme Manager
-- Theme Package Installer
-- Theme Screenshot Preview
-- Theme Metadata Support
-- Active Theme Configuration
-- Asset Publishing System
-- Default Theme Fallback
+- ZIP-based theme installation
+- Theme screenshot preview
+- Asset publishing system
+- Default theme fallback
 
 ---
 
@@ -104,20 +103,22 @@ Includes profile management, user management, granular permissions, and item own
 
 ## Installation
 
-Clone the repository:
+### 1. Clone the Repository
 
 ```bash
 git clone https://github.com/fauzanmy/emun.git
 cd emun
 ```
 
-Install PHP dependencies:
+### 2. Install PHP Dependencies
 
 ```bash
 composer install
 ```
 
-Create environment file:
+### 3. Create Environment File
+
+Linux and macOS:
 
 ```bash
 cp env .env
@@ -129,7 +130,9 @@ Windows PowerShell:
 Copy-Item env .env
 ```
 
-Configure database in `.env`:
+### 4. Configure Environment
+
+Edit `.env` and configure the application and database:
 
 ```ini
 CI_ENVIRONMENT = development
@@ -142,28 +145,161 @@ database.default.password =
 database.default.DBDriver = MySQLi
 ```
 
-Run migrations:
+### 5. Run Database Migrations
 
 ```bash
 php spark migrate --all
 ```
-Load demo data:
+
+### 6. Load Demo Data (Optional)
 
 ```bash
 php spark db:seed DatabaseSeeder
 ```
 
-Start development server:
+### 7. Start Development Server
 
 ```bash
 php spark serve
 ```
 
-Open in browser:
+Open the application:
 
-```
+```text
 http://localhost:8080
 ```
+
+---
+
+## Development and Production Build Workflow
+
+Emun uses Composer to manage PHP dependencies for development and production environments.
+
+### Development Environment
+
+Install all dependencies, including development dependencies:
+
+```bash
+composer install
+```
+
+Development dependencies include tools such as:
+
+- PHPUnit for unit testing
+- Faker for generating test data
+- vfsStream for filesystem testing
+
+### Unit Testing
+
+Run unit tests using PHPUnit:
+
+```bash
+vendor/bin/phpunit
+```
+
+Or use the CodeIgniter test command:
+
+```bash
+php spark test
+```
+
+### Production Build
+
+Before creating a production package, install only production dependencies:
+
+```bash
+composer install --no-dev --optimize-autoloader
+```
+
+This excludes packages declared under `require-dev` while optimizing Composer's autoloader.
+
+Then generate the distribution ZIP:
+
+```bash
+./build-zip.sh 0.3.0
+```
+
+Replace `0.3.0` with the desired release version.
+
+The build script packages the application into a ZIP archive and generates its SHA-256 checksum.
+
+### Production Package
+
+The generated files are stored in the `dist/` directory:
+
+```text
+dist/
+├── emun-0.3.0.zip
+└── emun-0.3.0.zip.sha256
+```
+
+The ZIP archive contains a single top-level `emun/` directory:
+
+```text
+emun/
+├── app/
+├── public/
+├── vendor/
+├── writable/
+├── spark
+├── composer.json
+├── composer.lock
+└── ...
+```
+
+The package excludes development-related files and directories, including:
+
+- `.git/`
+- `.github/`
+- `.vscode/`
+- `.idea/`
+- `node_modules/`
+- `docs/`
+- `tests/`
+- `build/`
+- `builds`
+- `app/Views/themes/default/src/`
+- `app/Views/dashboard/src/`
+- `.env`
+- `.gitignore`
+- `.gitattributes`
+- `package.json`
+- `pnpm-lock.yaml`
+- `phpunit.xml.dist`
+- `build-zip.sh`
+
+The `writable/` directory structure is included with the required runtime directories:
+
+```text
+writable/
+├── cache/
+├── debugbar/
+├── logs/
+├── session/
+└── uploads/
+```
+
+### Returning to Development
+
+After creating a production package, the local `vendor/` directory contains production dependencies only.
+
+To restore development dependencies, run:
+
+```bash
+composer install
+```
+
+Composer will install the development dependencies defined in `composer.json` and recorded in `composer.lock`.
+
+### Deployment
+
+1. Upload the generated ZIP archive to your hosting account.
+2. Extract the archive. It will create an `emun/` directory.
+3. Keep the application directory outside the web document root whenever possible.
+4. Configure the web document root or front controller to point to `emun/public/index.php`.
+5. Configure the `.env` file for the production environment.
+6. Ensure the `writable/` directory is writable by the PHP process.
+7. Complete the installation using the Emun Installation Wizard.
 
 ---
 
@@ -171,11 +307,13 @@ http://localhost:8080
 
 ### Repository Structure
 
+Emun uses a simple repository hierarchy:
+
 ```text
 Collection
-    ↓
+	↓
 Item
-    ↓
+	↓
 Files
 ```
 
@@ -183,9 +321,9 @@ Example:
 
 ```text
 Research Papers
-    ↓
+	↓
 The Impact of AI on Education
-    ↓
+	↓
 PDF
 Thumbnail
 Preview
@@ -194,17 +332,17 @@ Attachments
 
 ### Public Routes
 
-| Route                 | Description         |
-| --------------------- | ------------------- |
-| `/`                   | Repository homepage |
-| `/collections/{slug}` | Collection page     |
-| `/items/{slug}`       | Item detail page    |
-| `/search`             | Search page         |
-| `/download/{id}`      | File download       |
+| Route | Description |
+|---|---|
+| `/` | Repository homepage |
+| `/collections/{slug}` | Collection page |
+| `/items/{slug}` | Item detail page |
+| `/search` | Search page |
+| `/download/{id}` | File download |
 
 ### Database
 
-Main tables:
+Main application tables:
 
 ```text
 collections
@@ -228,9 +366,8 @@ Manage repository collections.
 
 Features:
 
-- Create
-- Edit
-- Delete
+- Create and edit collections
+- Delete collections
 - Nested collections
 - Visibility control
 
@@ -240,11 +377,10 @@ Manage repository records.
 
 Features:
 
-- Create
-- Edit
-- Publish
-- Archive
-- Metadata support
+- Create and edit items
+- Publish and archive items
+- Metadata management
+- Collection assignment
 
 ### Files
 
@@ -252,9 +388,8 @@ Manage repository files.
 
 Features:
 
-- Upload
-- Download
-- Preview
+- Upload and download
+- File preview
 - Metadata editing
 - SHA-256 checksum
 
@@ -290,40 +425,42 @@ Emun uses a lightweight theme system inspired by Hugo and Ghost.
 
 ### Theme Structure
 
+Themes are stored in `app/Views/themes/`.
+
+Example structure:
+
 ```text
 app/Views/themes/
 └── default/
-    ├── theme.json
-    ├── layout.php
-    ├── home.php
-    ├── page.php
-    ├── section.php
-    ├── search.php
-    ├── partials/
-    │   ├── header.php
-    │   ├── footer.php
-    │   └── menu.php
-    └── assets/
-        ├── css/
-        ├── js/
-        ├── images/
-        └── fonts/
+	├── theme.json
+	├── layout.php
+	├── home.php
+	├── page.php
+	├── section.php
+	├── search.php
+	├── partials/
+	│   ├── header.php
+	│   ├── footer.php
+	│   └── menu.php
+	└── assets/
+		├── css/
+		├── js/
+		├── images/
+		└── fonts/
 ```
 
 ### Template Mapping
 
-| Route                 | Template      |
-| --------------------- | ------------- |
-| `/`                   | `home.php`    |
+| Route | Template |
+|---|---|
+| `/` | `home.php` |
 | `/collections/{slug}` | `section.php` |
-| `/items/{slug}`       | `page.php`    |
-| `/search`             | `search.php`  |
+| `/items/{slug}` | `page.php` |
+| `/search` | `search.php` |
 
-### Theme Philosophy
+### Theme Requirements
 
-> **Simple to start, flexible to grow.**
-
-A valid theme only requires:
+A valid theme only requires two files:
 
 ```text
 mytheme/
@@ -335,26 +472,28 @@ Minimal `theme.json`:
 
 ```json
 {
-    "name": "My Theme",
-    "version": "1.0.0"
+	"name": "My Theme",
+	"version": "1.0.0"
 }
 ```
 
-Everything else is optional. As a theme grows, it can provide more specialized templates:
+Everything else is optional. Themes can provide specialized templates and assets as needed:
 
 ```text
-themes/mytheme/
+mytheme/
+├── theme.json
 ├── layout.php
 ├── home.php
 ├── page.php
 ├── section.php
 ├── search.php
-└── partials/
+├── partials/
+└── assets/
 ```
 
 ### Theme Manager
 
-Features:
+Theme Manager provides:
 
 - Theme discovery
 - Theme activation
@@ -364,45 +503,21 @@ Features:
 - Theme metadata display
 - Asset publishing
 
-Activation workflow:
+Theme activation workflow:
 
 ```text
 Activate Theme
-        ↓
+	↓
 Publish Assets
-        ↓
+	↓
 Remove Published Assets of Inactive Themes
-        ↓
+	↓
 Save Active Theme
 ```
 
-### Theme Package Installer
+### Creating and Installing a Theme
 
-Minimal ZIP structure:
-
-```text
-academic.zip
-└── academic/
-    ├── theme.json
-    └── layout.php
-```
-
-Optional files:
-
-```text
-academic/
-├── assets/
-├── home.php
-├── page.php
-├── section.php
-├── search.php
-├── partials/
-└── screenshot.png
-```
-
-### Creating Your First Theme
-
-**1. Create the theme structure**
+**1. Create the theme directory**
 
 ```text
 academic/
@@ -414,16 +529,35 @@ academic/
 
 ```json
 {
-    "name": "Academic Theme",
-    "version": "1.0.0"
+	"name": "Academic Theme",
+	"version": "1.0.0"
 }
 ```
 
-**3. Install the theme**
+**3. Prepare the theme ZIP package**
 
-Open **Dashboard → Themes → Install Theme**.
+The ZIP archive should contain a single top-level theme directory:
 
-Upload `academic.zip`, then activate the theme from Theme Manager.
+```text
+academic.zip
+└── academic/
+	├── theme.json
+	├── layout.php
+	├── home.php
+	├── page.php
+	├── section.php
+	├── search.php
+	├── partials/
+	└── assets/
+```
+
+Only `theme.json` and `layout.php` are required. Other templates and assets are optional.
+
+**4. Install the theme**
+
+1. Open **Dashboard → Themes → Install Theme**.
+2. Upload `academic.zip`.
+3. Activate the theme from Theme Manager.
 
 Your custom theme is now active.
 
@@ -445,7 +579,7 @@ Example:
 
 ```text
 app/Views/themes/default/assets/css/style.css
-        ↓
+				↓
 public/themes/default/css/style.css
 ```
 
@@ -477,6 +611,8 @@ This keeps template source files private while allowing frontend assets to be se
 
 ### Planned
 
+- [ ] S3 Storage Integration
+- [ ] Advanced setting information
 - [ ] Auto Update (GitHub Release Based)
 - [ ] REST API
 - [ ] Advanced Metadata Profiles
