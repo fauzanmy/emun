@@ -11,7 +11,7 @@
     },
     "require": {
         "php": "^8.2",
-        "codeigniter4/framework": "4.7.5",
+        "codeigniter4/framework": "4.7.6",
         "codeigniter4/shield": "1.4.1"
     },
     "require-dev": {
