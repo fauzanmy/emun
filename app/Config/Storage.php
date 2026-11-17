@@ -1,0 +1,56 @@
+<?php
+
+namespace Config;
+
+use CodeIgniter\Config\BaseConfig;
+
+/**
+ * Storage Configuration.
+ *
+ * Defines the available storage disks and the default disk.
+ */
+class Storage extends BaseConfig
+{
+	/**
+	 * Default disk used for new file uploads.
+	 */
+	public string $default = 'local';
+
+	/**
+	 * Available storage disks.
+	 *
+	 * @var array<string, array<string, mixed>>
+	 */
+	public array $disks = [];
+
+	public function __construct()
+	{
+		parent::__construct();
+
+		$this->default = (string) env(
+			'STORAGE_DEFAULT',
+			'local'
+		);
+
+		$this->disks = [
+			'local' => [
+				'driver' => 'local',
+				'root'   => WRITEPATH . 'uploads',
+			],
+
+			's3' => [
+				'driver'                  => 's3',
+				'key'                     => env('S3_ACCESS_KEY', ''),
+				'secret'                  => env('S3_SECRET_KEY', ''),
+				'region'                  => env('S3_REGION', 'us-east-1'),
+				'bucket'                  => env('S3_BUCKET', ''),
+				'endpoint'                => env('S3_ENDPOINT', ''),
+				'use_path_style_endpoint' => env(
+					'S3_USE_PATH_STYLE_ENDPOINT',
+					false
+				),
+				'prefix'                  => env('S3_PREFIX', ''),
+			],
+		];
+	}
+}

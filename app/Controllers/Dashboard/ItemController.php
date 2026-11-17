@@ -918,6 +918,7 @@ class ItemController extends BaseController
 	/**
 	 * Display the best available cover image in the dashboard.
 	 */
+
 	public function thumbnail(int $id)
 	{
 		$item = $this->itemModel->find($id);
@@ -930,7 +931,7 @@ class ItemController extends BaseController
 			! auth()->user()->can('items.view.all')
 			&& (int) $item['owner_id'] !== (int) auth()->id()
 		) {
-			throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+			throw PageNotFoundException::forPageNotFound();
 		}
 
 		$coverImage = $this->findCoverImage($id);
@@ -949,24 +950,50 @@ class ItemController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$fullPath = WRITEPATH . 'uploads/' . $coverImage['path'];
+		try {
+			$diskName = ! empty($coverImage['disk'])
+				? $coverImage['disk']
+				: 'local';
 
-		if (! is_file($fullPath) || ! is_readable($fullPath)) {
+			$disk = service('storage')->disk($diskName);
+
+			$stream = $disk->readStream($coverImage['path']);
+
+			if (! is_resource($stream)) {
+				throw PageNotFoundException::forPageNotFound();
+			}
+
+			try {
+				$image = stream_get_contents($stream);
+			} finally {
+				fclose($stream);
+			}
+
+			if ($image === false || $image === '') {
+				throw PageNotFoundException::forPageNotFound();
+			}
+
+			return $this->response
+				->setHeader('Content-Type', $coverImage['mime_type'])
+				->setHeader('Content-Length', (string) strlen($image))
+				->setHeader('X-Content-Type-Options', 'nosniff')
+				->setHeader('Cache-Control', 'private, no-store')
+				->setBody($image);
+
+		} catch (\League\Flysystem\FilesystemException $e) {
+			log_message(
+				'error',
+				'Unable to read dashboard thumbnail for item {itemId}: {message}',
+				[
+					'itemId'  => $id,
+					'message' => $e->getMessage(),
+				]
+			);
+
 			throw PageNotFoundException::forPageNotFound();
 		}
-
-		$image = file_get_contents($fullPath);
-
-		if ($image === false) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-
-		return $this->response
-			->setHeader('Content-Type', $coverImage['mime_type'])
-			->setHeader('X-Content-Type-Options', 'nosniff')
-			->setHeader('Cache-Control', 'private, no-store')
-			->setBody($image);
 	}
+
 
 	// Delete
 	public function delete(int $id): RedirectResponse

@@ -4,19 +4,22 @@ namespace App\Controllers\Emun;
 
 use App\Controllers\BaseController;
 use App\Models\CollectionModel;
+use App\Models\ItemCounterModel;
 use App\Models\ItemFileModel;
 use App\Models\ItemModel;
-use CodeIgniter\HTTP\ResponseInterface;
-use App\Models\ItemCounterModel;
-
 use CodeIgniter\Exceptions\PageNotFoundException;
+use DateTimeImmutable;
+use League\Flysystem\FilesystemException;
 
 class DownloadController extends BaseController
 {
+	/**
+	 * Download a publicly accessible item file.
+	 */
 	public function download(int $fileId)
 	{
-		$fileModel     = new ItemFileModel();
-		$itemModel     = new ItemModel();
+		$fileModel       = new ItemFileModel();
+		$itemModel       = new ItemModel();
 		$collectionModel = new CollectionModel();
 
 		$file = $fileModel
@@ -36,31 +39,114 @@ class DownloadController extends BaseController
 		if ($item === null) {
 			throw PageNotFoundException::forPageNotFound();
 		}
-		
+
 		$collection = $collectionModel
 			->where('id', $item['collection_id'])
 			->where('visibility', 'public')
 			->first();
-		
+
 		if ($collection === null) {
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$absolutePath = WRITEPATH . 'uploads/' . $file['path'];
+		try {
+			$diskName = ! empty($file['disk'])
+				? $file['disk']
+				: 'local';
 
-		if (!is_file($absolutePath)) {
-			throw PageNotFoundException::forPageNotFound();
+			$disk = service('storage')->disk($diskName);
+			$path = $file['path'];
+
+			// Verify that the stored object exists.
+			if (! $disk->exists($path)) {
+				throw PageNotFoundException::forPageNotFound();
+			}
+
+			$filename = $this->sanitizeDownloadFilename(
+				$file['original_name'] ?? 'download'
+			);
+
+			// Local storage: use the native CodeIgniter download response.
+			$localPath = $disk->localPath($path);
+
+			if ($localPath !== null) {
+				if (! is_file($localPath) || ! is_readable($localPath)) {
+					throw PageNotFoundException::forPageNotFound();
+				}
+
+				$counterModel = new ItemCounterModel();
+
+				$counterModel->incrementDownload(
+					(int) $item['id']
+				);
+
+				return $this->response
+					->download($localPath, null)
+					->setFileName($filename)
+					->setHeader('X-Content-Type-Options', 'nosniff');
+			}
+
+			// Remote storage: prepare a safe Content-Disposition header.
+			$asciiFilename = preg_replace(
+				'/[^\x20-\x7E]/',
+				'_',
+				$filename
+			) ?? 'download';
+
+			$asciiFilename = str_replace(
+				['\\', '"'],
+				'_',
+				$asciiFilename
+			);
+
+			$contentDisposition = sprintf(
+				'attachment; filename="%s"; filename*=UTF-8\'\'%s',
+				$asciiFilename,
+				rawurlencode($filename)
+			);
+
+			// Generate a temporary URL valid for five minutes.
+			$url = $disk->temporaryUrl(
+				$path,
+				new DateTimeImmutable('+5 minutes'),
+				[
+					'ResponseContentDisposition' => $contentDisposition,
+					'ResponseContentType' => $file['mime_type']
+						?? 'application/octet-stream',
+				]
+			);
+
+			if ($url === null) {
+				log_message(
+					'error',
+					'Unable to generate temporary download URL for file {fileId}.',
+					['fileId' => $fileId]
+				);
+
+				return $this->response->setStatusCode(503);
+			}
+
+			// Increment the counter after the URL is successfully generated.
+			$counterModel = new ItemCounterModel();
+
+			$counterModel->incrementDownload(
+				(int) $item['id']
+			);
+
+			return redirect()->to($url);
+
+		} catch (FilesystemException $e) {
+			log_message(
+				'error',
+				'Unable to access stored file {fileId}: {message}',
+				[
+					'fileId'  => $fileId,
+					'message' => $e->getMessage(),
+				]
+			);
+
+			return $this->response->setStatusCode(503);
 		}
-
-		// Increment download counter.
-		$counterModel = new ItemCounterModel();
-
-		$counterModel->incrementDownload(
-			(int) $item['id']
-		);
-
-		return $this->response->download($absolutePath, null)
-			->setFileName($file['original_name']);
 	}
 
 	/**
@@ -68,8 +154,8 @@ class DownloadController extends BaseController
 	 */
 	public function thumbnail(int $itemId)
 	{
-		$fileModel = new ItemFileModel();
-		$itemModel = new ItemModel();
+		$fileModel       = new ItemFileModel();
+		$itemModel       = new ItemModel();
 		$collectionModel = new CollectionModel();
 
 		$item = $itemModel
@@ -90,8 +176,7 @@ class DownloadController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		// Serve the most recently registered preview or thumbnail.
-		// This keeps the displayed image consistent with the latest upload.
+		// Find the latest preview or thumbnail.
 		$thumbnail = $fileModel
 			->where('item_id', $itemId)
 			->whereIn('kind', ['preview', 'thumbnail'])
@@ -99,33 +184,79 @@ class DownloadController extends BaseController
 			->first();
 
 		if ($thumbnail === null) {
-			$thumbnail = $fileModel
-				->where('item_id', $itemId)
-				->where('kind', 'thumbnail')
-				->orderBy('id', 'DESC')
-				->first();
-		}
-
-		if ($thumbnail === null) {
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$absolutePath = WRITEPATH . 'uploads/' . $thumbnail['path'];
+		$allowedMimeTypes = [
+			'image/jpeg',
+			'image/png',
+			'image/webp',
+		];
 
-		if (! is_file($absolutePath) || ! is_readable($absolutePath)) {
+		if (! in_array($thumbnail['mime_type'], $allowedMimeTypes, true)) {
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$image = file_get_contents($absolutePath);
+		try {
+			$diskName = ! empty($thumbnail['disk'])
+				? $thumbnail['disk']
+				: 'local';
 
-		if ($image === false) {
+			$disk = service('storage')->disk($diskName);
+
+			$stream = $disk->readStream($thumbnail['path']);
+
+			if (! is_resource($stream)) {
+				throw PageNotFoundException::forPageNotFound();
+			}
+
+			try {
+				$image = stream_get_contents($stream);
+			} finally {
+				fclose($stream);
+			}
+
+			if ($image === false || $image === '') {
+				throw PageNotFoundException::forPageNotFound();
+			}
+
+			return $this->response
+				->setHeader('Content-Type', $thumbnail['mime_type'])
+				->setHeader('Content-Length', (string) strlen($image))
+				->setHeader('X-Content-Type-Options', 'nosniff')
+				->setHeader('Cache-Control', 'private, no-store')
+				->setBody($image);
+
+		} catch (FilesystemException $e) {
+			log_message(
+				'error',
+				'Unable to read public thumbnail for item {itemId}: {message}',
+				[
+					'itemId'  => $itemId,
+					'message' => $e->getMessage(),
+				]
+			);
+
 			throw PageNotFoundException::forPageNotFound();
 		}
+	}
 
-		return $this->response
-			->setHeader('Content-Type', $thumbnail['mime_type'])
-			->setHeader('X-Content-Type-Options', 'nosniff')
-			->setHeader('Cache-Control', 'private, no-store')
-			->setBody($image);
+	/**
+	 * Sanitize a filename for download responses.
+	 */
+	private function sanitizeDownloadFilename(string $filename): string
+	{
+		$filename = str_replace('\\', '/', $filename);
+		$filename = basename($filename);
+
+		$filename = preg_replace(
+			'/[\x00-\x1F\x7F]/',
+			'',
+			$filename
+		) ?? '';
+
+		$filename = trim($filename);
+
+		return $filename !== '' ? $filename : 'download';
 	}
 }
