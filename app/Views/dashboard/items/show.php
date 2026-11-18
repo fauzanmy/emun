@@ -60,7 +60,10 @@ $counter = array_merge(
 		<?php if (! empty($coverImage)) : ?>
 
 			<img
-				src="<?= url_to('dashboard.items.thumbnail', $item['id']) ?>"
+				src="<?= esc(
+					url_to('dashboard.items.thumbnail', $item['id'])
+					. '?v=' . $coverImage['id']
+				) ?>"
 				alt="<?= esc($item['title']) ?>"
 				style="max-width: 320px; height: auto;"
 			>

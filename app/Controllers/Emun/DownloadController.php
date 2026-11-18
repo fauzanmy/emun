@@ -193,7 +193,9 @@ class DownloadController extends BaseController
 			'image/webp',
 		];
 
-		if (! in_array($thumbnail['mime_type'], $allowedMimeTypes, true)) {
+		$mimeType = $thumbnail['mime_type'] ?? '';
+
+		if (! in_array($mimeType, $allowedMimeTypes, true)) {
 			throw PageNotFoundException::forPageNotFound();
 		}
 
@@ -203,34 +205,61 @@ class DownloadController extends BaseController
 				: 'local';
 
 			$disk = service('storage')->disk($diskName);
+			$path = $thumbnail['path'];
 
-			$stream = $disk->readStream($thumbnail['path']);
-
-			if (! is_resource($stream)) {
+			// Verify that the stored object exists.
+			if (! $disk->exists($path)) {
 				throw PageNotFoundException::forPageNotFound();
 			}
 
-			try {
-				$image = stream_get_contents($stream);
-			} finally {
-				fclose($stream);
+			$cacheControl = 'private, max-age=31536000, immutable';
+
+			// Local storage: let CodeIgniter serve the file directly.
+			$localPath = $disk->localPath($path);
+
+			if ($localPath !== null) {
+				if (! is_file($localPath) || ! is_readable($localPath)) {
+					throw PageNotFoundException::forPageNotFound();
+				}
+
+				return $this->response
+					->download($localPath, null)
+					->setFileName(basename($path))
+					->setContentType($mimeType, '')
+					->inline()
+					->setHeader('X-Content-Type-Options', 'nosniff')
+					->setHeader('Cache-Control', $cacheControl);
 			}
 
-			if ($image === false || $image === '') {
-				throw PageNotFoundException::forPageNotFound();
+			// Remote storage: redirect to a temporary URL.
+			$url = $disk->temporaryUrl(
+				$path,
+				new DateTimeImmutable('+5 minutes'),
+				[
+					'ResponseContentDisposition' => 'inline',
+					'ResponseContentType'         => $mimeType,
+					'ResponseCacheControl'        => 'private, max-age=240',
+				]
+			);
+
+			if ($url === null) {
+				log_message(
+					'error',
+					'Unable to generate temporary thumbnail URL for item {itemId}.',
+					['itemId' => $itemId]
+				);
+
+				return $this->response->setStatusCode(503);
 			}
 
-			return $this->response
-				->setHeader('Content-Type', $thumbnail['mime_type'])
-				->setHeader('Content-Length', (string) strlen($image))
-				->setHeader('X-Content-Type-Options', 'nosniff')
-				->setHeader('Cache-Control', 'private, no-store')
-				->setBody($image);
+			return redirect()
+				->to($url)
+				->setHeader('Cache-Control', 'private, max-age=240');
 
 		} catch (FilesystemException $e) {
 			log_message(
 				'error',
-				'Unable to read public thumbnail for item {itemId}: {message}',
+				'Unable to access public thumbnail for item {itemId}: {message}',
 				[
 					'itemId'  => $itemId,
 					'message' => $e->getMessage(),
@@ -240,6 +269,7 @@ class DownloadController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 	}
+
 
 	/**
 	 * Sanitize a filename for download responses.

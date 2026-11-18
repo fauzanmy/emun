@@ -525,20 +525,12 @@ class FileController extends BaseController
 					->setHeader('X-Content-Type-Options', 'nosniff');
 			}
 
-			$content = file_get_contents($localPath);
-
-			if ($content === false) {
-				throw PageNotFoundException::forPageNotFound();
-			}
-
 			return $this->response
-				->setHeader('Content-Type', $mimeType)
-				->setHeader(
-					'Content-Disposition',
-					$this->contentDisposition($filename, 'inline')
-				)
-				->setHeader('X-Content-Type-Options', 'nosniff')
-				->setBody($content);
+				->download($localPath, null)
+				->setFileName($filename)
+				->setContentType($mimeType, '')
+				->inline()
+				->setHeader('X-Content-Type-Options', 'nosniff');
 
 		} catch (FilesystemException $e) {
 			log_message(

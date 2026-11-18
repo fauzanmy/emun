@@ -49,7 +49,10 @@
 
 					<figure>
 						<img class="block w-auto h-auto max-w-full max-h-[70vh] object-contain"
-							src="<?= url_to('emun.items.thumbnail', $item['id']) ?>"
+							src="<?= esc(
+								url_to('emun.items.thumbnail', $item['id'])
+								. '?v=' . (int) $thumbnail['id']
+							) ?>"
 							alt="<?= esc($item['title']) ?>"
 							width="<?= (int) ($thumbnail['width'] ?? 0) ?: '' ?>"
 							height="<?= (int) ($thumbnail['height'] ?? 0) ?: '' ?>"

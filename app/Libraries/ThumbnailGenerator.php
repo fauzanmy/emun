@@ -45,19 +45,25 @@ class ThumbnailGenerator
             return null;
         }
 
-        $sourceContent = @file_get_contents($sourcePath);
+		$sourceImage = match ($imageInfo['mime'] ?? '') {
+			'image/jpeg' => function_exists('imagecreatefromjpeg')
+				? @imagecreatefromjpeg($sourcePath)
+				: false,
 
-        if ($sourceContent === false) {
-            return null;
-        }
+			'image/png' => function_exists('imagecreatefrompng')
+				? @imagecreatefrompng($sourcePath)
+				: false,
 
-        $sourceImage = @imagecreatefromstring($sourceContent);
+			'image/webp' => function_exists('imagecreatefromwebp')
+				? @imagecreatefromwebp($sourcePath)
+				: false,
 
-        unset($sourceContent);
+			default => false,
+		};
 
-        if ($sourceImage === false) {
-            return null;
-        }
+		if (! $sourceImage instanceof \GdImage) {
+			return null;
+		}
 
         try {
             // Apply JPEG EXIF orientation when the EXIF extension is available.

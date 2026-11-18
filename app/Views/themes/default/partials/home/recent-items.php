@@ -33,7 +33,10 @@
 						<div class="card-item-thumbnail p-4 flex items-center overflow-hidden justify-center bg-blaga-100/50 dark:bg-blaga-800/25 rounded-t-2xl">
 							<img
 								class="w-auto h-48 object-cover rounded-md"
-								src="<?= url_to('emun.items.thumbnail', $item['id']) ?>"
+								src="<?= esc(
+									url_to('emun.items.thumbnail', $item['id'])
+									. '?v=' . (int) $item['thumbnail']['id']
+								) ?>"
 								alt="<?= esc($item['title']) ?>"
 								loading="lazy"
 							>

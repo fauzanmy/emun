@@ -18,6 +18,9 @@ use App\Libraries\ItemFileUploader;
 
 use Config\ItemTypes;
 
+use App\Libraries\Storage\StorageManager;
+use Throwable;
+
 class ItemController extends BaseController
 {
 
@@ -25,6 +28,8 @@ class ItemController extends BaseController
 	protected CollectionModel $collectionModel;
 
 	protected ItemFileUploader $fileUploader;
+
+	protected StorageManager $storageManager;
 
 	protected array $availableItemTypes = [
 		'general'  => 'General',
@@ -42,6 +47,7 @@ class ItemController extends BaseController
 		$this->itemModel = new ItemModel();
 		$this->collectionModel = new CollectionModel();
 		$this->fileUploader = new ItemFileUploader();
+		$this->storageManager = service('storage');
 	}
 
 	// Resolve item Type
@@ -208,8 +214,10 @@ class ItemController extends BaseController
 
 	/**
 	 * Permanently delete a trashed item together with its file records,
-	 * counters, and physical files. Returns false if the item does not
-	 * exist or is not in the trash.
+	 * counters, and physical files.
+	 *
+	 * Physical files are deleted through the configured storage disk,
+	 * after the database transaction has committed.
 	 */
 	private function purgeItem(int $id): bool
 	{
@@ -231,39 +239,97 @@ class ItemController extends BaseController
 
 		$fileModel = new ItemFileModel();
 
-		$paths = array_column(
-			$fileModel->where('item_id', $id)->findAll(),
-			'path'
-		);
+		$files = $fileModel
+			->where('item_id', $id)
+			->findAll();
 
-		$db = \Config\Database::connect();
-		$db->transStart();
+		// Collect storage metadata before deleting database records.
+		$storedFiles = [];
 
-		$fileModel->where('item_id', $id)->delete();
-		(new ItemCounterModel())->where('item_id', $id)->delete();
-		$model->delete($id, true);
+		foreach ($files as $file) {
+			$path = $file['path'] ?? null;
 
-		$db->transComplete();
+			if (! is_string($path) || trim($path) === '') {
+				log_message(
+					'error',
+					'Invalid file path while purging item {itemId}.',
+					['itemId' => $id]
+				);
 
-		if ($db->transStatus() === false) {
-			return false;
-		}
-
-		// Remove physical files only after the database commit succeeded.
-		foreach ($paths as $path) {
-			$fullPath = WRITEPATH . 'uploads/' . $path;
-
-			if (! is_file($fullPath)) {
 				continue;
 			}
 
-			if (! @unlink($fullPath)) {
+			// Legacy records without a disk value are assumed to use
+			// the original local storage disk.
+			$diskName = $file['disk'] ?? 'local';
+
+			if (! is_string($diskName) || trim($diskName) === '') {
+				$diskName = 'local';
+			}
+
+			$storedFiles[] = [
+				'disk' => $diskName,
+				'path' => $path,
+			];
+		}
+
+		$db = \Config\Database::connect();
+
+		if (! $db->transBegin()) {
+			return false;
+		}
+
+		try {
+			$fileModel->where('item_id', $id)->delete();
+
+			(new ItemCounterModel())
+				->where('item_id', $id)
+				->delete();
+
+			$model->delete($id, true);
+
+			if ($db->transStatus() === false) {
+				throw new \RuntimeException(
+					'Database transaction failed while purging item.'
+				);
+			}
+
+			if (! $db->transCommit()) {
+				throw new \RuntimeException(
+					'Unable to commit item purge transaction.'
+				);
+			}
+		} catch (Throwable $e) {
+			$db->transRollback();
+
+			log_message(
+				'error',
+				'Failed to purge item {itemId}: {message}',
+				[
+					'itemId'  => $id,
+					'message' => $e->getMessage(),
+				]
+			);
+
+			return false;
+		}
+
+		// Database deletion succeeded. Remove physical objects afterward.
+		foreach ($storedFiles as $file) {
+			try {
+				$disk = $this->storageManager->disk($file['disk']);
+
+				$disk->delete($file['path']);
+			} catch (Throwable $e) {
 				log_message(
 					'error',
-					'Failed to permanently delete item file: {path} (item ID: {itemId})',
+					'Failed to delete file while purging item {itemId}. '
+					. 'Disk: {disk}, Path: {path}, Error: {message}',
 					[
-						'path'   => $fullPath,
-						'itemId' => $id,
+						'itemId'  => $id,
+						'disk'    => $file['disk'],
+						'path'    => $file['path'],
+						'message' => $e->getMessage(),
 					]
 				);
 			}
@@ -918,7 +984,6 @@ class ItemController extends BaseController
 	/**
 	 * Display the best available cover image in the dashboard.
 	 */
-
 	public function thumbnail(int $id)
 	{
 		$item = $this->itemModel->find($id);
@@ -946,7 +1011,9 @@ class ItemController extends BaseController
 			'image/webp',
 		];
 
-		if (! in_array($coverImage['mime_type'], $allowedMimeTypes, true)) {
+		$mimeType = strtolower($coverImage['mime_type'] ?? '');
+
+		if (! in_array($mimeType, $allowedMimeTypes, true)) {
 			throw PageNotFoundException::forPageNotFound();
 		}
 
@@ -955,30 +1022,62 @@ class ItemController extends BaseController
 				? $coverImage['disk']
 				: 'local';
 
-			$disk = service('storage')->disk($diskName);
+			$disk = $this->storageManager->disk($diskName);
+			$path = $coverImage['path'];
 
-			$stream = $disk->readStream($coverImage['path']);
-
-			if (! is_resource($stream)) {
+			if (! $disk->exists($path)) {
 				throw PageNotFoundException::forPageNotFound();
 			}
 
-			try {
-				$image = stream_get_contents($stream);
-			} finally {
-				fclose($stream);
+			$localPath = $disk->localPath($path);
+
+			// Local storage: serve the file directly through DownloadResponse.
+			if ($localPath !== null) {
+				if (! is_file($localPath) || ! is_readable($localPath)) {
+					throw PageNotFoundException::forPageNotFound();
+				}
+
+				return $this->response
+					->download($localPath, null)
+					->setFileName(
+						$coverImage['stored_name'] ?? basename($path)
+					)
+					->setContentType($mimeType, '')
+					->inline()
+					->setHeader('X-Content-Type-Options', 'nosniff')
+					->setHeader(
+						'Cache-Control',
+						'private, max-age=31536000, immutable'
+					);
 			}
 
-			if ($image === false || $image === '') {
-				throw PageNotFoundException::forPageNotFound();
+			// Remote storage: redirect to a short-lived signed URL.
+			$url = $disk->temporaryUrl(
+				$path,
+				new \DateTimeImmutable('+5 minutes'),
+				[
+					'ResponseContentDisposition' => 'inline',
+					'ResponseContentType' => $mimeType,
+					'ResponseCacheControl' => 'private, max-age=240',
+				]
+			);
+
+			if ($url === null) {
+				log_message(
+					'error',
+					'Unable to generate thumbnail URL for item {itemId}.',
+					['itemId' => $id]
+				);
+
+				return $this->response->setStatusCode(503);
 			}
 
-			return $this->response
-				->setHeader('Content-Type', $coverImage['mime_type'])
-				->setHeader('Content-Length', (string) strlen($image))
-				->setHeader('X-Content-Type-Options', 'nosniff')
-				->setHeader('Cache-Control', 'private, no-store')
-				->setBody($image);
+			return redirect()
+				->to($url)
+				->setHeader(
+					'Cache-Control',
+					'private, max-age=240'
+				);
 
 		} catch (\League\Flysystem\FilesystemException $e) {
 			log_message(
@@ -990,7 +1089,7 @@ class ItemController extends BaseController
 				]
 			);
 
-			throw PageNotFoundException::forPageNotFound();
+			return $this->response->setStatusCode(503);
 		}
 	}
 

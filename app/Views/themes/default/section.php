@@ -68,7 +68,10 @@
 
                                 <img
                                     class="w-auto h-48 object-cover"
-                                    src="<?= url_to('emun.items.thumbnail', $item['id']) ?>"
+                                    src="<?= esc(
+                                        url_to('emun.items.thumbnail', $item['id'])
+                                        . '?v=' . (int) $item['thumbnail']['id']
+                                    ) ?>"
                                     alt="<?= esc($item['title']) ?>"
                                     loading="lazy"
                                 >
