@@ -4,70 +4,127 @@ declare(strict_types=1);
 
 namespace App\Libraries;
 
+use App\Libraries\Storage\StorageInterface;
+use App\Libraries\Storage\StorageManager;
 use App\Models\ItemFileModel;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use RuntimeException;
 use Throwable;
-use App\Libraries\Storage\StorageManager;
-use App\Libraries\Storage\StorageInterface;
 
 class ItemFileUploader
 {
 	private const MAX_FILE_SIZE = 104857600; // 100 MiB
 
-	/**
-	 * MIME types accepted by Emun.
-	 *
-	 * The extension and storage category are determined from the detected
-	 * MIME type, never from the client-supplied filename.
-	 */
 	private const MIME_TYPES = [
-		// Images
-		'image/jpeg' => ['extension' => 'jpg', 'category' => 'images'],
-		'image/png'  => ['extension' => 'png', 'category' => 'images'],
-		'image/gif'  => ['extension' => 'gif', 'category' => 'images'],
-		'image/webp' => ['extension' => 'webp', 'category' => 'images'],
+		'image/jpeg' => [
+			'extension' => 'jpg',
+			'category'  => 'images',
+		],
+		'image/png' => [
+			'extension' => 'png',
+			'category'  => 'images',
+		],
+		'image/gif' => [
+			'extension' => 'gif',
+			'category'  => 'images',
+		],
+		'image/webp' => [
+			'extension' => 'webp',
+			'category'  => 'images',
+		],
 
-		// PDF
-		'application/pdf' => ['extension' => 'pdf', 'category' => 'pdf'],
+		'application/pdf' => [
+			'extension' => 'pdf',
+			'category'  => 'pdf',
+		],
+		'application/zip' => [
+			'extension' => 'zip',
+			'category'  => 'archives',
+		],
 
-		// Archives
-		'application/zip' => ['extension' => 'zip', 'category' => 'archives'],
+		'text/plain' => [
+			'extension' => 'txt',
+			'category'  => 'documents',
+		],
+		'text/csv' => [
+			'extension' => 'csv',
+			'category'  => 'documents',
+		],
+		'application/rtf' => [
+			'extension' => 'rtf',
+			'category'  => 'documents',
+		],
+		'text/rtf' => [
+			'extension' => 'rtf',
+			'category'  => 'documents',
+		],
 
-		// Documents
-		'text/plain' => ['extension' => 'txt', 'category' => 'documents'],
-		'text/csv'   => ['extension' => 'csv', 'category' => 'documents'],
-		'application/rtf' => ['extension' => 'rtf', 'category' => 'documents'],
-		'text/rtf'        => ['extension' => 'rtf', 'category' => 'documents'],
+		'application/vnd.openxmlformats-officedocument.wordprocessingml.document' => [
+			'extension' => 'docx',
+			'category'  => 'documents',
+		],
+		'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' => [
+			'extension' => 'xlsx',
+			'category'  => 'documents',
+		],
+		'application/vnd.openxmlformats-officedocument.presentationml.presentation' => [
+			'extension' => 'pptx',
+			'category'  => 'documents',
+		],
 
-		'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-			=> ['extension' => 'docx', 'category' => 'documents'],
-		'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-			=> ['extension' => 'xlsx', 'category' => 'documents'],
-		'application/vnd.openxmlformats-officedocument.presentationml.presentation'
-			=> ['extension' => 'pptx', 'category' => 'documents'],
+		'application/msword' => [
+			'extension' => 'doc',
+			'category'  => 'documents',
+		],
+		'application/vnd.ms-excel' => [
+			'extension' => 'xls',
+			'category'  => 'documents',
+		],
+		'application/vnd.ms-powerpoint' => [
+			'extension' => 'ppt',
+			'category'  => 'documents',
+		],
 
-		'application/msword' => ['extension' => 'doc', 'category' => 'documents'],
-		'application/vnd.ms-excel' => ['extension' => 'xls', 'category' => 'documents'],
-		'application/vnd.ms-powerpoint' => ['extension' => 'ppt', 'category' => 'documents'],
+		'application/vnd.oasis.opendocument.text' => [
+			'extension' => 'odt',
+			'category'  => 'documents',
+		],
+		'application/vnd.oasis.opendocument.spreadsheet' => [
+			'extension' => 'ods',
+			'category'  => 'documents',
+		],
+		'application/vnd.oasis.opendocument.presentation' => [
+			'extension' => 'odp',
+			'category'  => 'documents',
+		],
 
-		'application/vnd.oasis.opendocument.text'
-			=> ['extension' => 'odt', 'category' => 'documents'],
-		'application/vnd.oasis.opendocument.spreadsheet'
-			=> ['extension' => 'ods', 'category' => 'documents'],
-		'application/vnd.oasis.opendocument.presentation'
-			=> ['extension' => 'odp', 'category' => 'documents'],
+		'audio/mpeg' => [
+			'extension' => 'mp3',
+			'category'  => 'other',
+		],
+		'audio/ogg' => [
+			'extension' => 'ogg',
+			'category'  => 'other',
+		],
+		'audio/wav' => [
+			'extension' => 'wav',
+			'category'  => 'other',
+		],
 
-		// Audio
-		'audio/mpeg' => ['extension' => 'mp3', 'category' => 'other'],
-		'audio/ogg'  => ['extension' => 'ogg', 'category' => 'other'],
-		'audio/wav'  => ['extension' => 'wav', 'category' => 'other'],
-
-		// Video
-		'video/mp4'  => ['extension' => 'mp4', 'category' => 'other'],
-		'video/webm' => ['extension' => 'webm', 'category' => 'other'],
+		'video/mp4' => [
+			'extension' => 'mp4',
+			'category'  => 'other',
+		],
+		'video/webm' => [
+			'extension' => 'webm',
+			'category'  => 'other',
+		],
 	];
 
+	/**
+	 * GIF is intentionally excluded from generated/manual thumbnails
+	 * in this MVP to avoid flattening animated images.
+	 */
 	private const IMAGE_MIME_TYPES = [
 		'image/jpeg',
 		'image/png',
@@ -78,59 +135,78 @@ class ItemFileUploader
 
 	private ThumbnailGenerator $thumbnailGenerator;
 
+	private ImageMetadataExtractor $metadataExtractor;
+
 	private StorageManager $storageManager;
+
+	private ThumbnailVisibilitySynchronizer $thumbnailSynchronizer;
 
 	public function __construct(?StorageManager $storageManager = null)
 	{
 		$this->fileModel = new ItemFileModel();
 		$this->storageManager = $storageManager ?? service('storage');
 		$this->thumbnailGenerator = new ThumbnailGenerator();
+		$this->metadataExtractor = new ImageMetadataExtractor();
+
+		$this->thumbnailSynchronizer = new ThumbnailVisibilitySynchronizer(
+			$this->storageManager
+		);
 	}
 
 	/**
-	 * Process and store one uploaded file.
+	 * Upload one file.
 	 *
 	 * Supported kinds:
 	 * - original
-	 * - preview
+	 * - thumbnail
 	 * - attachment
 	 *
-	 * Thumbnail records are generated automatically for supported images.
-	 *
-	 * @return array{file_id: int, path: string, mime_type: string, extension: string}
+	 * @return array{
+	 *     file_id:int,
+	 *     path:string,
+	 *     mime_type:string,
+	 *     extension:string
+	 * }
 	 */
-
 	public function upload(
 		int $itemId,
 		UploadedFile $file,
 		string $kind,
 		bool $isPrimary = false
 	): array {
-		if (! in_array($kind, ['original', 'preview', 'attachment'], true)) {
+		if (! in_array(
+			$kind,
+			['original', 'thumbnail', 'attachment'],
+			true
+		)) {
 			throw new RuntimeException('Invalid file kind.');
 		}
 
 		$mimeType = $this->getMimeType($file);
 
 		if (
-			$kind === 'preview'
-			&& ! in_array($mimeType, self::IMAGE_MIME_TYPES, true)
+			$kind === 'thumbnail'
+			&& ! $this->isImageMimeType($mimeType)
 		) {
 			throw new RuntimeException(
-				'Cover images must be JPEG, PNG, or WebP.'
+				'Thumbnails must be JPEG, PNG, or WebP.'
 			);
 		}
 
 		$fileInfo = self::MIME_TYPES[$mimeType];
-		$extension = $fileInfo['extension'];
-		$category = $fileInfo['category'];
 
-		$originalName = $this->sanitizeFilename($file->getClientName());
+		$extension = $fileInfo['extension'];
+		$category  = $fileInfo['category'];
+
+		$originalName = $this->sanitizeFilename(
+			$file->getClientName()
+		);
 
 		$diskName = $this->storageManager->defaultDiskName();
 		$disk = $this->storageManager->disk($diskName);
 
 		$datePath = date('Y/m');
+
 		$relativeDirectory = $category . '/' . $datePath;
 
 		$storedName = bin2hex(random_bytes(16)) . '.' . $extension;
@@ -138,13 +214,19 @@ class ItemFileUploader
 
 		$temporaryPath = $file->getTempName();
 
+		$metadata = $this->metadataExtractor->extract(
+			$temporaryPath,
+			$mimeType
+		);
+
+		if ($kind === 'thumbnail' && $metadata !== null) {
+			$metadata['source'] = 'manual';
+		}
+
 		$fileId = null;
 		$stored = false;
 
 		try {
-			// Calculate checksum directly from the temporary upload file.
-			// hash_file() reads incrementally and does not load the whole
-			// file into PHP memory.
 			$checksum = hash_file('sha256', $temporaryPath);
 
 			if (! is_string($checksum)) {
@@ -184,6 +266,9 @@ class ItemFileUploader
 				'extension'     => $extension,
 				'file_size'     => $storedSize,
 				'checksum'      => $checksum,
+				'metadata'      => $metadata !== null
+					? json_encode($metadata, JSON_THROW_ON_ERROR)
+					: null,
 			]);
 
 			if ($insertedId === false) {
@@ -195,37 +280,21 @@ class ItemFileUploader
 
 			$fileId = (int) $insertedId;
 
-			// A newly uploaded cover replaces the previous manual cover.
-			if ($kind === 'preview') {
+			if ($kind === 'thumbnail') {
+				// Manual thumbnail replaces all existing thumbnails.
 				$this->removePreviousFiles(
 					$itemId,
-					'preview',
+					'thumbnail',
 					$fileId
 				);
 
-				// Remove the previous cover thumbnail even if the new
-				// thumbnail cannot be generated.
-				$this->removePreviousThumbnails(
-					$itemId,
-					'Cover Thumbnail - ',
-					0
-				);
-			}
-
-			// Generate thumbnails only for supported raster formats.
-			// GIF is deliberately excluded to avoid flattening animation.
-			if (in_array($mimeType, self::IMAGE_MIME_TYPES, true)) {
-				if ($kind === 'preview') {
-					$this->generateThumbnail(
-						$itemId,
-						$originalName,
-						$diskName,
-						$relativePath,
-						'Cover Thumbnail - '
-					);
-				} elseif ($kind === 'original') {
-					$this->generatePrimaryOriginalThumbnail($itemId);
-				}
+				$this->thumbnailSynchronizer->sync($itemId);
+			} elseif (
+				$kind === 'original'
+				&& $this->isImageMimeType($mimeType)
+			) {
+				$this->generatePrimaryOriginalThumbnail($itemId);
+				$this->thumbnailSynchronizer->sync($itemId);
 			}
 
 			return [
@@ -259,10 +328,16 @@ class ItemFileUploader
 	}
 
 	/**
-	 * Generate a thumbnail for the current primary original file.
+	 * Generate a thumbnail from the primary original image.
+	 *
+	 * A manual thumbnail always takes priority.
 	 */
 	private function generatePrimaryOriginalThumbnail(int $itemId): void
 	{
+		if ($this->findManualThumbnail($itemId) !== null) {
+			return;
+		}
+
 		$sourceFile = $this->fileModel
 			->where('item_id', $itemId)
 			->where('kind', 'original')
@@ -270,35 +345,35 @@ class ItemFileUploader
 			->orderBy('id', 'ASC')
 			->first();
 
-		if ($sourceFile === null) {
-			return;
-		}
+		if (
+			$sourceFile === null
+			|| ! $this->isImageMimeType(
+				(string) ($sourceFile['mime_type'] ?? '')
+			)
+		) {
+			$this->removeGeneratedThumbnails($itemId);
 
-		if (! in_array($sourceFile['mime_type'], self::IMAGE_MIME_TYPES, true)) {
 			return;
 		}
 
 		$this->generateThumbnail(
 			$itemId,
-			$sourceFile['original_name'],
-			$sourceFile['disk'],
-			$sourceFile['path'],
-			'Thumbnail - '
+			(string) $sourceFile['original_name'],
+			(string) ($sourceFile['disk'] ?: $this->storageManager->defaultDiskName()),
+			(string) $sourceFile['path']
 		);
 	}
-
 
 	/**
 	 * Generate and register a thumbnail.
 	 *
-	 * Thumbnail failure does not invalidate the source file.
+	 * A failed generation does not invalidate the original file.
 	 */
 	private function generateThumbnail(
 		int $itemId,
 		string $originalName,
 		string $diskName,
-		string $sourcePath,
-		string $namePrefix
+		string $sourcePath
 	): void {
 		$disk = null;
 		$sourceTemporaryPath = null;
@@ -311,10 +386,10 @@ class ItemFileUploader
 		try {
 			$disk = $this->storageManager->disk($diskName);
 
-			// Obtain a local source path for GD.
 			$source = $this->createLocalSource($disk, $sourcePath);
 
 			$sourcePathForGd = $source['path'];
+
 			$sourceTemporaryPath = $source['temporary']
 				? $sourcePathForGd
 				: null;
@@ -354,11 +429,8 @@ class ItemFileUploader
 				);
 			}
 
-			$thumbnailRelativeDirectory = $relativeDirectory
-				. '/thumbnails';
-
-			$thumbnailPath = $thumbnailRelativeDirectory
-				. '/'
+			$thumbnailPath = $relativeDirectory
+				. '/thumbnails/'
 				. $generated['stored_name'];
 
 			$stream = fopen($generatedPath, 'rb');
@@ -378,20 +450,31 @@ class ItemFileUploader
 				}
 			}
 
-			$thumbnailSize = $disk->fileSize($thumbnailPath);
+			$metadata = [
+				'width'  => (int) $generated['width'],
+				'height' => (int) $generated['height'],
+				'format' => $generated['extension'] === 'jpg'
+					? 'jpeg'
+					: $generated['extension'],
+				'source' => 'generated',
+			];
 
 			$insertedId = $this->fileModel->insert([
 				'item_id'       => $itemId,
 				'kind'          => 'thumbnail',
-				'original_name' => $namePrefix . $originalName,
+				'original_name' => $originalName,
 				'stored_name'   => $generated['stored_name'],
 				'is_primary'    => false,
 				'disk'          => $diskName,
 				'path'          => $thumbnailPath,
 				'mime_type'     => $generated['mime_type'],
 				'extension'     => $generated['extension'],
-				'file_size'     => $thumbnailSize,
+				'file_size'     => $disk->fileSize($thumbnailPath),
 				'checksum'      => $checksum,
+				'metadata'      => json_encode(
+					$metadata,
+					JSON_THROW_ON_ERROR
+				),
 			]);
 
 			if ($insertedId === false) {
@@ -403,20 +486,22 @@ class ItemFileUploader
 
 			$thumbnailId = (int) $insertedId;
 
-			// Replace previous thumbnails only after the new thumbnail
-			// has been stored and its database record has been created.
-			$this->removePreviousThumbnails(
+			// Keep the newly generated record and remove older generated
+			// thumbnails. Manual records are never deleted here.
+			$this->removeGeneratedThumbnails(
 				$itemId,
-				$namePrefix,
 				$thumbnailId
 			);
-
 		} catch (Throwable $e) {
 			if ($thumbnailId !== null) {
 				$this->fileModel->delete($thumbnailId);
 			}
 
-			if ($thumbnailStored && $disk !== null && $thumbnailPath !== null) {
+			if (
+				$thumbnailStored
+				&& $disk !== null
+				&& $thumbnailPath !== null
+			) {
 				try {
 					$disk->delete($thumbnailPath);
 				} catch (Throwable $cleanupException) {
@@ -447,13 +532,78 @@ class ItemFileUploader
 				@unlink($sourceTemporaryPath);
 			}
 
-			if ($thumbnailDirectory !== null && is_dir($thumbnailDirectory)) {
+			if (
+				$thumbnailDirectory !== null
+				&& is_dir($thumbnailDirectory)
+			) {
 				$this->removeTemporaryDirectory($thumbnailDirectory);
 			}
 		}
 	}
 
+	/**
+	 * Find the current manual thumbnail.
+	 */
+	private function findManualThumbnail(int $itemId): ?array
+	{
+		$files = $this->fileModel
+			->where('item_id', $itemId)
+			->where('kind', 'thumbnail')
+			->orderBy('id', 'DESC')
+			->findAll();
 
+		foreach ($files as $file) {
+			$metadata = ItemFileModel::decodeMetadata(
+				$file['metadata'] ?? null
+			);
+
+			if (($metadata['source'] ?? null) === 'manual') {
+				return $file;
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Delete generated thumbnails only.
+	 *
+	 * @param int|null $exceptId Keep this record.
+	 */
+	private function removeGeneratedThumbnails(
+		int $itemId,
+		?int $exceptId = null
+	): void {
+		$files = $this->fileModel
+			->where('item_id', $itemId)
+			->where('kind', 'thumbnail')
+			->findAll();
+
+		$generated = [];
+
+		foreach ($files as $file) {
+			if (
+				$exceptId !== null
+				&& (int) $file['id'] === $exceptId
+			) {
+				continue;
+			}
+
+			$metadata = ItemFileModel::decodeMetadata(
+				$file['metadata'] ?? null
+			);
+
+			if (($metadata['source'] ?? null) === 'generated') {
+				$generated[] = $file;
+			}
+		}
+
+		$this->deleteRecordsAndFiles($generated);
+	}
+
+	/**
+	 * Remove previous files of one kind, except the new record.
+	 */
 	private function removePreviousFiles(
 		int $itemId,
 		string $kind,
@@ -468,26 +618,8 @@ class ItemFileUploader
 		$this->deleteRecordsAndFiles($files);
 	}
 
-	private function removePreviousThumbnails(
-		int $itemId,
-		string $namePrefix,
-		int $exceptId
-	): void {
-		$files = $this->fileModel
-			->where('item_id', $itemId)
-			->where('kind', 'thumbnail')
-			->like('original_name', $namePrefix, 'after')
-			->where('id !=', $exceptId)
-			->findAll();
-
-		$this->deleteRecordsAndFiles($files);
-	}
-
-
 	/**
 	 * Delete database records transactionally, then remove physical files.
-	 *
-	 * Physical cleanup happens only after the database transaction commits.
 	 *
 	 * @param array<int, array<string, mixed>> $files
 	 */
@@ -497,7 +629,6 @@ class ItemFileUploader
 			return;
 		}
 
-		// Collect and validate metadata before starting the transaction.
 		$records = [];
 		$seenIds = [];
 
@@ -518,7 +649,6 @@ class ItemFileUploader
 				);
 			}
 
-			// Avoid deleting the same record more than once.
 			if (isset($seenIds[$id])) {
 				continue;
 			}
@@ -548,8 +678,7 @@ class ItemFileUploader
 			foreach ($records as $record) {
 				if ($this->fileModel->delete($record['id']) === false) {
 					throw new RuntimeException(
-						'Failed to delete file record: '
-						. $record['id']
+						'Failed to delete file record: ' . $record['id']
 					);
 				}
 			}
@@ -571,12 +700,11 @@ class ItemFileUploader
 			throw $e;
 		}
 
-		// Database deletion is committed. Physical cleanup is best-effort.
 		foreach ($records as $record) {
 			try {
-				$disk = $this->storageManager->disk($record['disk']);
-
-				$disk->delete($record['path']);
+				$this->storageManager
+					->disk($record['disk'])
+					->delete($record['path']);
 			} catch (Throwable $e) {
 				log_message(
 					'error',
@@ -592,12 +720,9 @@ class ItemFileUploader
 	}
 
 	/**
-	 * Get a local filesystem path for image processing.
+	 * Stage a remote source file locally for GD processing.
 	 *
-	 * Local disks can return their existing path. Remote disks are staged
-	 * into a temporary file using streams.
-	 *
-	 * @return array{path: string, temporary: bool}
+	 * @return array{path:string, temporary:bool}
 	 */
 	private function createLocalSource(
 		StorageInterface $disk,
@@ -645,7 +770,7 @@ class ItemFileUploader
 
 			$copied = stream_copy_to_stream($input, $output);
 
-			if ($copied === false || $copied === 0) {
+			if ($copied === false || $copied < 1) {
 				throw new RuntimeException(
 					'Unable to copy source file to temporary storage.'
 				);
@@ -671,7 +796,7 @@ class ItemFileUploader
 	}
 
 	/**
-	 * Remove files generated inside a temporary directory.
+	 * Remove temporary files.
 	 */
 	private function removeTemporaryDirectory(string $directory): void
 	{
@@ -692,6 +817,9 @@ class ItemFileUploader
 		@rmdir($directory);
 	}
 
+	/**
+	 * Detect MIME type from actual uploaded file content.
+	 */
 	private function detectMimeType(string $path): ?string
 	{
 		if (! function_exists('finfo_open')) {
@@ -717,6 +845,9 @@ class ItemFileUploader
 		}
 	}
 
+	/**
+	 * Get a sanitized filename.
+	 */
 	private function sanitizeFilename(string $filename): string
 	{
 		$filename = str_replace('\\', '/', $filename);
@@ -734,18 +865,56 @@ class ItemFileUploader
 	}
 
 	/**
-	 * Check whether a MIME type can be used for preview or thumbnail files.
+	 * Check whether a MIME type can be used as a thumbnail.
 	 */
 	public function isImageMimeType(string $mimeType): bool
 	{
 		return in_array($mimeType, self::IMAGE_MIME_TYPES, true);
 	}
 
+	/**
+	 * Rebuild generated thumbnail when no manual thumbnail exists.
+	 */
+	public function refreshThumbnail(int $itemId): void
+	{
+		if ($this->findManualThumbnail($itemId) === null) {
+			$this->generatePrimaryOriginalThumbnail($itemId);
+		}
+
+		$this->thumbnailSynchronizer->sync($itemId);
+	}
+
+	/**
+	 * Remove manual thumbnail and restore generated thumbnail if possible.
+	 */
+	public function removeManualCover(int $itemId): void
+	{
+		$files = $this->fileModel
+			->where('item_id', $itemId)
+			->where('kind', 'thumbnail')
+			->findAll();
+
+		$manualFiles = [];
+
+		foreach ($files as $file) {
+			$metadata = ItemFileModel::decodeMetadata(
+				$file['metadata'] ?? null
+			);
+
+			if (($metadata['source'] ?? null) === 'manual') {
+				$manualFiles[] = $file;
+			}
+		}
+
+		$this->deleteRecordsAndFiles($manualFiles);
+
+		$this->refreshThumbnail($itemId);
+	}
 
 	/**
 	 * Delete a file record and its physical file.
 	 *
-	 * Deleting a manual cover also removes its generated cover thumbnail.
+	 * Removing an original or thumbnail refreshes the preferred thumbnail.
 	 */
 	public function deleteFile(int $fileId): bool
 	{
@@ -755,26 +924,102 @@ class ItemFileUploader
 			return false;
 		}
 
-		$files = [$file];
+		$itemId = (int) $file['item_id'];
+		$kind = (string) $file['kind'];
 
-		if ($file['kind'] === 'preview') {
-			$thumbnails = $this->fileModel
-				->where('item_id', $file['item_id'])
-				->where('kind', 'thumbnail')
-				->like('original_name', 'Cover Thumbnail -', 'after')
-				->findAll();
+		$this->deleteRecordsAndFiles([$file]);
 
-			$files = array_merge($files, $thumbnails);
+		if (in_array($kind, ['original', 'thumbnail'], true)) {
+			$this->refreshThumbnail($itemId);
 		}
-
-		$this->deleteRecordsAndFiles($files);
 
 		return true;
 	}
 
+	/**
+	 * Update file kind and primary status.
+	 *
+	 * When a file becomes a thumbnail, it is treated as a manual thumbnail.
+	 */
+	public function updateFileKind(
+		int $fileId,
+		string $newKind,
+		bool $isPrimary
+	): bool {
+		if (! in_array(
+			$newKind,
+			['original', 'thumbnail', 'attachment'],
+			true
+		)) {
+			throw new RuntimeException('Invalid file kind.');
+		}
+
+		$file = $this->fileModel->find($fileId);
+
+		if ($file === null) {
+			return false;
+		}
+
+		$oldKind = (string) $file['kind'];
+		$itemId = (int) $file['item_id'];
+
+		if (
+			$newKind === 'thumbnail'
+			&& ! $this->isImageMimeType((string) $file['mime_type'])
+		) {
+			throw new RuntimeException(
+				'Thumbnails must be JPEG, PNG, or WebP.'
+			);
+		}
+
+		$metadata = ItemFileModel::decodeMetadata(
+			$file['metadata'] ?? null
+		);
+
+		if ($newKind === 'thumbnail') {
+			$metadata['source'] = 'manual';
+			$isPrimary = false;
+		} else {
+			unset($metadata['source']);
+		}
+
+		$updated = $this->fileModel->update($fileId, [
+			'kind'       => $newKind,
+			'is_primary' => $isPrimary,
+			'metadata'   => $metadata !== []
+				? json_encode($metadata, JSON_THROW_ON_ERROR)
+				: null,
+		]);
+
+		if (! $updated) {
+			return false;
+		}
+
+		if ($newKind === 'thumbnail') {
+			$this->removePreviousFiles(
+				$itemId,
+				'thumbnail',
+				$fileId
+			);
+
+			$this->thumbnailSynchronizer->sync($itemId);
+
+			return true;
+		}
+
+		if (
+			$oldKind === 'thumbnail'
+			|| $oldKind === 'original'
+			|| $newKind === 'original'
+		) {
+			$this->refreshThumbnail($itemId);
+		}
+
+		return true;
+	}
 
 	/**
-	 * Detect and validate the MIME type of an uploaded file.
+	 * Detect and validate an uploaded file MIME type.
 	 */
 	public function getMimeType(UploadedFile $file): string
 	{
@@ -794,38 +1039,24 @@ class ItemFileUploader
 
 		$temporaryPath = $file->getTempName();
 
-		if (! is_file($temporaryPath) || ! is_readable($temporaryPath)) {
+		if (
+			! is_file($temporaryPath)
+			|| ! is_readable($temporaryPath)
+		) {
 			throw new RuntimeException('Uploaded file is unavailable.');
 		}
 
 		$mimeType = $this->detectMimeType($temporaryPath);
 
-		if ($mimeType === null || ! isset(self::MIME_TYPES[$mimeType])) {
-			throw new RuntimeException('This file type is not allowed.');
+		if (
+			$mimeType === null
+			|| ! isset(self::MIME_TYPES[$mimeType])
+		) {
+			throw new RuntimeException(
+				'This file type is not allowed.'
+			);
 		}
 
 		return $mimeType;
 	}
-
-	/**
-	 * Remove the current manual cover and its generated thumbnail.
-	 */
-	public function removeManualCover(int $itemId): void
-	{
-		$covers = $this->fileModel
-			->where('item_id', $itemId)
-			->where('kind', 'preview')
-			->findAll();
-
-		$thumbnails = $this->fileModel
-			->where('item_id', $itemId)
-			->where('kind', 'thumbnail')
-			->like('original_name', 'Cover Thumbnail -', 'after')
-			->findAll();
-
-		$this->deleteRecordsAndFiles(
-			array_merge($covers, $thumbnails)
-		);
-	}
-
 }

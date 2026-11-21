@@ -6,6 +6,8 @@ namespace App\Controllers\Dashboard;
 
 use App\Controllers\BaseController;
 use App\Models\CollectionModel;
+use App\Libraries\ThumbnailVisibilitySynchronizer;
+use App\Models\ItemModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\RedirectResponse;
 
@@ -229,10 +231,8 @@ class CollectionsController extends BaseController
 
 		$parentId = $parent['id'];
 
-		// Calculate the current subtree height.
 		$subtreeHeight = $this->model->getActiveSubtreeHeight($id);
 
-		// Validate the resulting hierarchy.
 		if (! $this->isValidParent($parentId, $id, $subtreeHeight)) {
 			return redirect()
 				->back()
@@ -255,6 +255,19 @@ class CollectionsController extends BaseController
 				->back()
 				->withInput()
 				->with('errors', $this->model->errors());
+		}
+
+		// Synchronize only items directly belonging to this collection.
+		// Parent collection visibility is not inherited.
+		$itemRows = (new ItemModel())
+			->select('id')
+			->where('collection_id', $id)
+			->findAll();
+
+		$synchronizer = new ThumbnailVisibilitySynchronizer();
+
+		foreach ($itemRows as $itemRow) {
+			$synchronizer->sync((int) $itemRow['id']);
 		}
 
 		return redirect()

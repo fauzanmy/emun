@@ -19,6 +19,20 @@
 
 <?= $this->section('content') ?>
 
+
+<?php
+$thumbnailMetadata = [];
+
+if ($thumbnail !== null) {
+    $thumbnailMetadata = \App\Models\ItemFileModel::decodeMetadata(
+        $thumbnail['metadata'] ?? null
+    );
+}
+
+$thumbnailWidth = (int) ($thumbnailMetadata['width'] ?? 0);
+$thumbnailHeight = (int) ($thumbnailMetadata['height'] ?? 0);
+?>
+
 <main class="site-main max-w-7xl mx-auto space-y-8">
 
 	<section class="breadcrumb mb-6" aria-label="Breadcrumb">
@@ -48,16 +62,22 @@
 				<?php if ($thumbnail !== null) : ?>
 
 					<figure>
-						<img class="block w-auto h-auto max-w-full max-h-[70vh] object-contain"
+						<img
+							class="block w-auto h-auto max-w-full max-h-[70vh] object-contain"
 							src="<?= esc(
-								url_to('emun.items.thumbnail', $item['id'])
-								. '?v=' . (int) $thumbnail['id']
+								base_url(
+									'uploads/thumbnails/item-'
+									. (int) $item['id']
+									. '-'
+									. $thumbnail['stored_name']
+								)
 							) ?>"
 							alt="<?= esc($item['title']) ?>"
-							width="<?= (int) ($thumbnail['width'] ?? 0) ?: '' ?>"
-							height="<?= (int) ($thumbnail['height'] ?? 0) ?: '' ?>"
+							width="<?= $thumbnailWidth > 0 ? $thumbnailWidth : '' ?>"
+							height="<?= $thumbnailHeight > 0 ? $thumbnailHeight : '' ?>"
 							fetchpriority="high"
-							decoding="async">
+							decoding="async"
+						>
 					</figure>
 
 				<?php else : ?>

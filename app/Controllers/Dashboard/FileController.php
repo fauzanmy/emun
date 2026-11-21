@@ -82,7 +82,7 @@ class FileController extends BaseController
 	 */
 	protected array $rules = [
 		'kind' => [
-			'rules' => 'required|in_list[original,preview,attachment]',
+			'rules' => 'required|in_list[original,thumbnail,attachment]',
 		],
 
 		'file' => [
@@ -387,13 +387,9 @@ class FileController extends BaseController
 	{
 		$file = $this->findAccessibleFile($id);
 
-		if ($file === null) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-
 		$validationRules = [
 			'kind' => [
-				'rules' => 'required|in_list[original,preview,thumbnail,attachment]',
+				'rules' => 'required|in_list[original,thumbnail,attachment]',
 			],
 		];
 
@@ -404,24 +400,36 @@ class FileController extends BaseController
 				->with('errors', $this->validator->getErrors());
 		}
 
-		$newKind = $this->request->getPost('kind');
+		$newKind = (string) $this->request->getPost('kind');
+		$isPrimary = (bool) $this->request->getPost('is_primary');
 
-		if (
-			in_array($newKind, ['preview', 'thumbnail'], true)
-			&& ! $this->fileUploader->isImageMimeType($file['mime_type'])
-		) {
+		try {
+			if (! $this->fileUploader->updateFileKind(
+				$id,
+				$newKind,
+				$isPrimary
+			)) {
+				return redirect()
+					->back()
+					->with('error', 'File could not be updated.');
+			}
+		} catch (\Throwable $e) {
+			log_message(
+				'error',
+				'File update failed for file {fileId}: {message}',
+				[
+					'fileId'  => $id,
+					'message' => $e->getMessage(),
+				]
+			);
+
 			return redirect()
 				->back()
 				->withInput()
 				->with('errors', [
-					'kind' => 'Only JPEG, PNG, or WebP images can be used as preview or thumbnail.',
+					'kind' => $e->getMessage(),
 				]);
 		}
-
-		$this->fileModel->update($id, [
-			'kind'       => $newKind,
-			'is_primary' => (bool) $this->request->getPost('is_primary'),
-		]);
 
 		return redirect()
 			->route('dashboard.files.index', [$file['item_id']])

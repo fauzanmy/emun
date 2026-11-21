@@ -30,11 +30,6 @@ $routes->get('download/(:num)', 'Emun\DownloadController::download/$1', [
 	'as' => 'emun.download',
 ]);
 
-// Display item thumbnail (Public)
-$routes->get('items/(:num)/thumbnail', 'Emun\DownloadController::thumbnail/$1', [
-	'as' => 'emun.items.thumbnail',
-]);
-
 // Search page (Public)
 $routes->get('search', 'Emun\SearchController::index', [
 	'as' => 'emun.search',

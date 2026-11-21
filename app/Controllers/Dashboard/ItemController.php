@@ -21,6 +21,8 @@ use Config\ItemTypes;
 use App\Libraries\Storage\StorageManager;
 use Throwable;
 
+use App\Libraries\ThumbnailVisibilitySynchronizer;
+
 class ItemController extends BaseController
 {
 
@@ -41,6 +43,11 @@ class ItemController extends BaseController
 		'dataset'  => 'Dataset',
 	];
 
+	/**
+	 * @var \App\Libraries\ThumbnailVisibilitySynchronizer
+	 */
+	protected $thumbnailSynchronizer;
+
 	// Constructor
 	public function __construct()
 	{
@@ -48,6 +55,10 @@ class ItemController extends BaseController
 		$this->collectionModel = new CollectionModel();
 		$this->fileUploader = new ItemFileUploader();
 		$this->storageManager = service('storage');
+
+		$this->thumbnailSynchronizer = new ThumbnailVisibilitySynchronizer(
+			$this->storageManager
+		);
 	}
 
 	// Resolve item Type
@@ -384,7 +395,7 @@ class ItemController extends BaseController
 	}
 
 	/**
-	 * Validate an optional manual cover upload.
+	 * Validate an optional file upload for the item.
 	 */
 	private function validateCover(): bool
 	{
@@ -394,64 +405,62 @@ class ItemController extends BaseController
 			return true;
 		}
 
+		if (! $cover->isValid() || $cover->hasMoved()) {
+			return $this->validate([
+				'cover' => [
+					'rules' => 'uploaded[cover]',
+					'errors' => [
+						'uploaded' => 'The uploaded file is invalid.',
+					],
+				],
+			]);
+		}
+
+		$maxSize = 102400; // 100 MiB, in KB for CI4 max_size
+
 		return $this->validate([
 			'cover' => [
-				'rules' => 'uploaded[cover]|is_image[cover]|mime_in[cover,image/jpeg,image/png,image/webp]|max_size[cover,10240]',
+				'rules' => "uploaded[cover]|max_size[cover,{$maxSize}]",
 				'errors' => [
-					'uploaded' => 'Please select a cover image.',
-					'is_image' => 'The cover must be a valid image.',
-					'mime_in'  => 'Cover must be JPEG, PNG, or WebP.',
-					'max_size' => 'Cover image must not exceed 10 MB.',
+					'uploaded' => 'Please select a file.',
+					'max_size' => 'The uploaded file must not exceed 100 MB.',
 				],
 			],
 		]);
 	}
 
 	/**
-	 * Find the manually uploaded cover.
+	 * Find the manually uploaded thumbnail.
 	 */
 	private function findManualCover(int $itemId): ?array
 	{
-		return (new ItemFileModel())
+		$files = (new ItemFileModel())
 			->where('item_id', $itemId)
-			->where('kind', 'preview')
+			->where('kind', 'thumbnail')
 			->orderBy('id', 'DESC')
-			->first();
+			->findAll();
+
+		foreach ($files as $file) {
+			$metadata = ItemFileModel::decodeMetadata(
+				$file['metadata'] ?? null
+			);
+
+			if (($metadata['source'] ?? null) === 'manual') {
+				return $file;
+			}
+		}
+
+		return null;
 	}
 
 	/**
-	 * Find the best available image for the dashboard cover.
+	 * Find the preferred thumbnail for dashboard display.
 	 *
-	 * Priority:
-	 * 1. Generated thumbnail from manual cover.
-	 * 2. Original manual cover.
-	 * 3. Generated thumbnail from original file.
+	 * Manual thumbnail has priority over generated thumbnail.
 	 */
 	private function findCoverImage(int $itemId): ?array
 	{
-		$coverThumbnail = (new ItemFileModel())
-			->where('item_id', $itemId)
-			->where('kind', 'thumbnail')
-			->like('original_name', 'Cover Thumbnail - ', 'after')
-			->orderBy('id', 'DESC')
-			->first();
-
-		if ($coverThumbnail !== null) {
-			return $coverThumbnail;
-		}
-
-		$manualCover = $this->findManualCover($itemId);
-
-		if ($manualCover !== null) {
-			return $manualCover;
-		}
-
-		return (new ItemFileModel())
-			->where('item_id', $itemId)
-			->where('kind', 'thumbnail')
-			->like('original_name', 'Thumbnail - ', 'after')
-			->orderBy('id', 'DESC')
-			->first();
+		return (new ItemFileModel())->findPreferredThumbnail($itemId);
 	}
 
 	// Index
@@ -725,12 +734,13 @@ class ItemController extends BaseController
 				$this->fileUploader->upload(
 					$itemId,
 					$cover,
-					'preview'
+					'original',
+					true
 				);
 			} catch (\Throwable $e) {
 				log_message(
 					'error',
-					'Cover upload failed for item {itemId}: {message}',
+					'File upload failed for item {itemId}: {message}',
 					[
 						'itemId'  => $itemId,
 						'message' => $e->getMessage(),
@@ -739,9 +749,11 @@ class ItemController extends BaseController
 
 				return redirect()
 					->route('dashboard.items.edit', [$itemId])
-					->with('warning', 'Item created, but cover upload failed.');
+					->with('warning', 'Item created, but file upload failed.');
 			}
 		}
+
+		$this->thumbnailSynchronizer->sync($itemId);
 
 		return redirect()
 			->route('dashboard.items.index')
@@ -776,11 +788,7 @@ class ItemController extends BaseController
 
 		$fileModel = new ItemFileModel();
 
-		$manualCover = $fileModel
-			->where('item_id', $id)
-			->where('kind', 'preview')
-			->orderBy('id', 'DESC')
-			->first();
+		$manualCover = $this->findManualCover($id);
 
 		return view('dashboard/items/edit', [
 			'item'           => $item,
@@ -859,7 +867,7 @@ class ItemController extends BaseController
 			! auth()->user()->can('items.edit.all')
 			&& (int) $item['owner_id'] !== (int) auth()->id()
 		) {
-			throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+			throw PageNotFoundException::forPageNotFound();
 		}
 
 		$selectedSchema = $this->resolveItemType(
@@ -883,7 +891,6 @@ class ItemController extends BaseController
 					->with('errors', $ownerData['errors']);
 			}
 		} else {
-			// Author cannot change the ownership of an existing item.
 			$ownerData = [
 				'owner_id' => $item['owner_id'],
 				'creator'  => $item['creator'],
@@ -891,10 +898,9 @@ class ItemController extends BaseController
 		}
 
 		$collectionValue = $this->postString('collection_id');
-		$collectionId    = $this->resolveCollectionId();
-		$status          = $this->postString('status');
+		$collectionId = $this->resolveCollectionId();
+		$status = $this->postString('status');
 
-		// Reject an invalid non-empty Collection value.
 		if ($collectionValue !== '' && $collectionId === null) {
 			return redirect()
 				->back()
@@ -904,7 +910,6 @@ class ItemController extends BaseController
 				]);
 		}
 
-		// Only Draft items may be saved without a Collection.
 		if ($status !== 'draft' && $collectionId === null) {
 			return redirect()
 				->back()
@@ -914,14 +919,10 @@ class ItemController extends BaseController
 				]);
 		}
 
-		$metadata = $this->collectMetadata(
-			$selectedSchema
-		);
+		$metadata = $this->collectMetadata($selectedSchema);
 
 		$title = $this->postString('title');
-
 		$description = $this->postString('description');
-
 		$itemDate = $this->postString('item_date');
 
 		$data = [
@@ -935,7 +936,10 @@ class ItemController extends BaseController
 			'status'          => $status,
 			'creator'         => $ownerData['creator'],
 			'metadata_schema' => $selectedSchema,
-			'metadata'        => json_encode($metadata, JSON_UNESCAPED_UNICODE),
+			'metadata'        => json_encode(
+				$metadata,
+				JSON_UNESCAPED_UNICODE
+			),
 		];
 
 		if (! $this->itemModel->update($id, $data)) {
@@ -956,25 +960,30 @@ class ItemController extends BaseController
 				$this->fileUploader->upload(
 					$id,
 					$cover,
-					'preview'
+					'thumbnail'
 				);
 			} catch (\Throwable $e) {
 				log_message(
 					'error',
-					'Cover replacement failed for item {itemId}: {message}',
+					'Thumbnail replacement failed for item {itemId}: {message}',
 					[
 						'itemId'  => $id,
 						'message' => $e->getMessage(),
 					]
 				);
 
+				$this->thumbnailSynchronizer->sync($id);
+
 				return redirect()
 					->back()
-					->with('warning', 'Item updated, but cover replacement failed.');
+					->with('warning', 'Item updated, but thumbnail replacement failed.');
 			}
 		} elseif ($this->request->getPost('remove_cover') === '1') {
 			$this->fileUploader->removeManualCover($id);
 		}
+
+		// Re-evaluate publication status and collection visibility.
+		$this->thumbnailSynchronizer->sync($id);
 
 		return redirect()
 			->route('dashboard.items.index')
@@ -1114,6 +1123,8 @@ class ItemController extends BaseController
 				->with('error', 'Failed to delete item.');
 		}
 
+		$this->thumbnailSynchronizer->sync($id);
+
 		return redirect()
 			->route('dashboard.items.index')
 			->with('success', 'Item deleted.');
@@ -1147,6 +1158,8 @@ class ItemController extends BaseController
 				->back()
 				->with('error', 'Failed to restore item.');
 		}
+
+		$this->thumbnailSynchronizer->sync($id);
 
 		return redirect()
 			->back()
@@ -1321,6 +1334,10 @@ class ItemController extends BaseController
 				->with('error', 'Bulk action transaction failed.');
 		}
 
+		foreach ($itemIds as $itemId) {
+			$this->thumbnailSynchronizer->sync((int) $itemId);
+		}
+
 		$messages = [
 			'restore' => 'Items restored.',
 			'publish' => 'Items published.',
@@ -1343,6 +1360,8 @@ class ItemController extends BaseController
 				->back()
 				->with('error', 'Item not found in trash or deletion failed.');
 		}
+
+		$this->thumbnailSynchronizer->sync($id);
 
 		return redirect()
 			->back()

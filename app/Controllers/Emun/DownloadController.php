@@ -14,12 +14,12 @@ use League\Flysystem\FilesystemException;
 class DownloadController extends BaseController
 {
 	/**
-	 * Download a publicly accessible item file.
+	 * Download a publicly accessible original or attachment file.
 	 */
 	public function download(int $fileId)
 	{
-		$fileModel       = new ItemFileModel();
-		$itemModel       = new ItemModel();
+		$fileModel = new ItemFileModel();
+		$itemModel = new ItemModel();
 		$collectionModel = new CollectionModel();
 
 		$file = $fileModel
@@ -57,7 +57,6 @@ class DownloadController extends BaseController
 			$disk = service('storage')->disk($diskName);
 			$path = $file['path'];
 
-			// Verify that the stored object exists.
 			if (! $disk->exists($path)) {
 				throw PageNotFoundException::forPageNotFound();
 			}
@@ -66,17 +65,15 @@ class DownloadController extends BaseController
 				$file['original_name'] ?? 'download'
 			);
 
-			// Local storage: use the native CodeIgniter download response.
 			$localPath = $disk->localPath($path);
 
+			// Local storage.
 			if ($localPath !== null) {
 				if (! is_file($localPath) || ! is_readable($localPath)) {
 					throw PageNotFoundException::forPageNotFound();
 				}
 
-				$counterModel = new ItemCounterModel();
-
-				$counterModel->incrementDownload(
+				(new ItemCounterModel())->incrementDownload(
 					(int) $item['id']
 				);
 
@@ -86,7 +83,7 @@ class DownloadController extends BaseController
 					->setHeader('X-Content-Type-Options', 'nosniff');
 			}
 
-			// Remote storage: prepare a safe Content-Disposition header.
+			// Remote storage.
 			$asciiFilename = preg_replace(
 				'/[^\x20-\x7E]/',
 				'_',
@@ -105,7 +102,6 @@ class DownloadController extends BaseController
 				rawurlencode($filename)
 			);
 
-			// Generate a temporary URL valid for five minutes.
 			$url = $disk->temporaryUrl(
 				$path,
 				new DateTimeImmutable('+5 minutes'),
@@ -126,15 +122,11 @@ class DownloadController extends BaseController
 				return $this->response->setStatusCode(503);
 			}
 
-			// Increment the counter after the URL is successfully generated.
-			$counterModel = new ItemCounterModel();
-
-			$counterModel->incrementDownload(
+			(new ItemCounterModel())->incrementDownload(
 				(int) $item['id']
 			);
 
 			return redirect()->to($url);
-
 		} catch (FilesystemException $e) {
 			log_message(
 				'error',
@@ -148,128 +140,6 @@ class DownloadController extends BaseController
 			return $this->response->setStatusCode(503);
 		}
 	}
-
-	/**
-	 * Display an item's thumbnail.
-	 */
-	public function thumbnail(int $itemId)
-	{
-		$fileModel       = new ItemFileModel();
-		$itemModel       = new ItemModel();
-		$collectionModel = new CollectionModel();
-
-		$item = $itemModel
-			->where('id', $itemId)
-			->where('status', 'published')
-			->first();
-
-		if ($item === null) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-
-		$collection = $collectionModel
-			->where('id', $item['collection_id'])
-			->where('visibility', 'public')
-			->first();
-
-		if ($collection === null) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-
-		// Find the latest preview or thumbnail.
-		$thumbnail = $fileModel
-			->where('item_id', $itemId)
-			->whereIn('kind', ['preview', 'thumbnail'])
-			->orderBy('id', 'DESC')
-			->first();
-
-		if ($thumbnail === null) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-
-		$allowedMimeTypes = [
-			'image/jpeg',
-			'image/png',
-			'image/webp',
-		];
-
-		$mimeType = $thumbnail['mime_type'] ?? '';
-
-		if (! in_array($mimeType, $allowedMimeTypes, true)) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-
-		try {
-			$diskName = ! empty($thumbnail['disk'])
-				? $thumbnail['disk']
-				: 'local';
-
-			$disk = service('storage')->disk($diskName);
-			$path = $thumbnail['path'];
-
-			// Verify that the stored object exists.
-			if (! $disk->exists($path)) {
-				throw PageNotFoundException::forPageNotFound();
-			}
-
-			$cacheControl = 'private, max-age=31536000, immutable';
-
-			// Local storage: let CodeIgniter serve the file directly.
-			$localPath = $disk->localPath($path);
-
-			if ($localPath !== null) {
-				if (! is_file($localPath) || ! is_readable($localPath)) {
-					throw PageNotFoundException::forPageNotFound();
-				}
-
-				return $this->response
-					->download($localPath, null)
-					->setFileName(basename($path))
-					->setContentType($mimeType, '')
-					->inline()
-					->setHeader('X-Content-Type-Options', 'nosniff')
-					->setHeader('Cache-Control', $cacheControl);
-			}
-
-			// Remote storage: redirect to a temporary URL.
-			$url = $disk->temporaryUrl(
-				$path,
-				new DateTimeImmutable('+5 minutes'),
-				[
-					'ResponseContentDisposition' => 'inline',
-					'ResponseContentType'         => $mimeType,
-					'ResponseCacheControl'        => 'private, max-age=240',
-				]
-			);
-
-			if ($url === null) {
-				log_message(
-					'error',
-					'Unable to generate temporary thumbnail URL for item {itemId}.',
-					['itemId' => $itemId]
-				);
-
-				return $this->response->setStatusCode(503);
-			}
-
-			return redirect()
-				->to($url)
-				->setHeader('Cache-Control', 'private, max-age=240');
-
-		} catch (FilesystemException $e) {
-			log_message(
-				'error',
-				'Unable to access public thumbnail for item {itemId}: {message}',
-				[
-					'itemId'  => $itemId,
-					'message' => $e->getMessage(),
-				]
-			);
-
-			throw PageNotFoundException::forPageNotFound();
-		}
-	}
-
 
 	/**
 	 * Sanitize a filename for download responses.

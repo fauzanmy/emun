@@ -220,8 +220,12 @@ $sort         = $sort ?? '';
 								<img
 									class="w-auto h-48 object-cover"
 									src="<?= esc(
-										url_to('emun.items.thumbnail', $item['id'])
-										. '?v=' . (int) $item['thumbnail']['id']
+										base_url(
+											'uploads/thumbnails/item-'
+											. (int) $item['id']
+											. '-'
+											. $item['thumbnail']['stored_name']
+										)
 									) ?>"
 									alt="<?= esc($item['title']) ?>"
 									loading="lazy"

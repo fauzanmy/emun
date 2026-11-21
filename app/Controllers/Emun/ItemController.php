@@ -13,11 +13,11 @@ class ItemController extends BaseController
 {
 	public function show(string $identifier)
 	{
-		$itemModel		 = new ItemModel();
+		$itemModel = new ItemModel();
 		$collectionModel = new CollectionModel();
-		$fileModel		 = new ItemFileModel();
+		$fileModel = new ItemFileModel();
 
-		// Lookup by slug first
+		// Lookup by slug first.
 		$item = $itemModel
 			->where('slug', $identifier)
 			->where('status', 'published')
@@ -25,7 +25,7 @@ class ItemController extends BaseController
 
 		$foundByUlid = false;
 
-		// Fallback to ULID
+		// Fallback to ULID.
 		if ($item === null) {
 			$item = $itemModel
 				->where('ulid', $identifier)
@@ -48,7 +48,7 @@ class ItemController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		// Canonical redirect
+		// Canonical redirect.
 		if ($foundByUlid) {
 			return redirect()->route(
 				'emun.items.show',
@@ -56,41 +56,33 @@ class ItemController extends BaseController
 			);
 		}
 
-		// Get the latest thumbnail for this item.
-		$thumbnail = $fileModel
-			->where('item_id', $item['id'])
-			->where('kind', 'thumbnail')
-			->orderBy('id', 'DESC')
-			->first();
+		// Manual thumbnail takes priority over generated thumbnail.
+		$thumbnail = $fileModel->findPreferredThumbnail(
+			(int) $item['id']
+		);
 
-		// Get publicly downloadable files only.
+		// Original and attachment remain PHP-delivered downloads.
 		$files = $fileModel
 			->where('item_id', $item['id'])
 			->whereIn('kind', ItemFileModel::PUBLIC_KINDS)
 			->orderBy('id', 'ASC')
 			->findAll();
 
-		// Counter downloads
 		$counterModel = new ItemCounterModel();
 
-		$counterModel->incrementView(
-			(int) $item['id']
-		);
+		$counterModel->incrementView((int) $item['id']);
 
-		$counter = $counterModel->find(
-			(int) $item['id']
-		);
+		$counter = $counterModel->find((int) $item['id']);
 
 		helper('theme');
 
 		return view(theme_view('page'), [
-			'pageTitle' => $item['title'],
+			'pageTitle'  => $item['title'],
 			'item'       => $item,
 			'collection' => $collection,
 			'thumbnail'  => $thumbnail,
 			'files'      => $files,
 			'counter'    => $counter,
 		]);
-
 	}
 }
