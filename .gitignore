@@ -104,6 +104,9 @@ php_errors.log
 #-------------------------
 /tests/coverage*
 
+# Generated public thumbnails
+/public/uploads/thumbnails/
+
 # Don't save phpunit under version control.
 /phpunit
 
