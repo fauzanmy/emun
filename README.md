@@ -96,7 +96,7 @@ Includes granular permissions and item ownership checks.
 ## Technology Stack
 
 - **PHP** 8.2+
-- **CodeIgniter** 4.7.5
+- **CodeIgniter** 4.7.6
 - **CodeIgniter Shield** 1.4.1
 - **MySQL** / **MariaDB**
 - **PHPUnit** 10
