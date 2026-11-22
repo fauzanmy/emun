@@ -86,6 +86,34 @@ class ItemController extends BaseController
 	}
 
 	/**
+	 * Resolve item status while enforcing transition permissions.
+	 *
+	 * New items default to draft unless the user can publish them.
+	 */
+	private function resolveStatus(
+		string $requestedStatus,
+		?string $currentStatus = null
+	): string {
+		// Editing content without changing status does not require
+		// publish/unpublish permission.
+		if ($currentStatus !== null && $requestedStatus === $currentStatus) {
+			return $currentStatus;
+		}
+
+		if ($requestedStatus === 'published') {
+			$this->requirePermission('items.publish');
+		} elseif (
+			$currentStatus === 'published'
+			|| $requestedStatus === 'archived'
+		) {
+			$this->requirePermission('items.unpublish');
+		}
+
+		// ItemModel validates the allowed status values.
+		return $requestedStatus;
+	}
+
+	/**
 	 * Return the posted collection ID only when that collection exists
 	 * and is not soft-deleted.
 	 */
@@ -708,7 +736,9 @@ class ItemController extends BaseController
 			'slug'             => $this->itemModel->generateUniqueSlug($title),
 			'item_type'        => $this->postString('item_type'),
 			'item_date'        => $itemDate !== '' ? $itemDate : null,
-			'status'           => $this->postString('status'),
+			'status' 		   => $this->resolveStatus(
+									$this->postString('status')
+								  ),
 			'creator'          => $ownerData['creator'],
 			'metadata_schema'  => $selectedSchema,
 			'metadata'         => json_encode($metadata, JSON_UNESCAPED_UNICODE),
@@ -897,9 +927,12 @@ class ItemController extends BaseController
 			];
 		}
 
-		$collectionValue = $this->postString('collection_id');
-		$collectionId = $this->resolveCollectionId();
-		$status = $this->postString('status');
+		$collectionValue	= $this->postString('collection_id');
+		$collectionId		= $this->resolveCollectionId();
+		$status				= $this->resolveStatus(
+							  $this->postString('status'),
+								(string) $item['status']
+							  );
 
 		if ($collectionValue !== '' && $collectionId === null) {
 			return redirect()
