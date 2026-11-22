@@ -791,9 +791,9 @@ class ItemController extends BaseController
 				->route('dashboard.items.index')
 				->with(
 					'warning',
-					'Item updated, but public thumbnail synchronization failed. '
+					'Item created, but public thumbnail synchronization failed. '
 					. 'Please check the application log.'
-				);
+			);
 		}
 
 		return redirect()
@@ -1016,11 +1016,18 @@ class ItemController extends BaseController
 					]
 				);
 
-				$this->thumbnailSynchronizer->sync($id);
+				$thumbnailSynced = $this->thumbnailSynchronizer->sync($id);
+
+				$message = 'Item updated, but thumbnail replacement failed.';
+
+				if (! $thumbnailSynced) {
+					$message .= ' Public thumbnail synchronization also failed. '
+						. 'Please check the application log.';
+				}
 
 				return redirect()
 					->back()
-					->with('warning', 'Item updated, but thumbnail replacement failed.');
+					->with('warning', $message);
 			}
 		} elseif ($this->request->getPost('remove_cover') === '1') {
 			$this->fileUploader->removeManualCover($id);
@@ -1185,7 +1192,7 @@ class ItemController extends BaseController
 				->route('dashboard.items.index')
 				->with(
 					'warning',
-					'Item updated, but public thumbnail synchronization failed. '
+					'Item deleted, but public thumbnail synchronization failed. '
 					. 'Please check the application log.'
 				);
 		}
@@ -1232,7 +1239,7 @@ class ItemController extends BaseController
 				->route('dashboard.items.index')
 				->with(
 					'warning',
-					'Item updated, but public thumbnail synchronization failed. '
+					'Item restored, but public thumbnail synchronization failed. '
 					. 'Please check the application log.'
 				);
 		}
@@ -1337,25 +1344,33 @@ class ItemController extends BaseController
 
 		// Permanently delete selected trashed items.
 		if ($action === 'force_delete') {
-			$deleted = 0;
-			$failed  = 0;
+			$deleted     = 0;
+			$failed      = 0;
+			$syncFailed  = 0;
 
 			foreach ($itemIds as $id) {
-				if ($this->purgeItem($id)) {
-					$deleted++;
-				} else {
+				if (! $this->purgeItem($id)) {
 					$failed++;
+					continue;
+				}
+
+				$deleted++;
+
+				// The item no longer exists in the database.
+				// Synchronization must remove its public thumbnail copies.
+				if (! $this->thumbnailSynchronizer->sync((int) $id)) {
+					$syncFailed++;
 				}
 			}
 
-			if ($failed > 0) {
+			if ($failed > 0 || $syncFailed > 0) {
+				$message = $deleted . ' item(s) permanently deleted; '
+					. $failed . ' deletion(s) failed; '
+					. $syncFailed . ' thumbnail cleanup(s) failed.';
+
 				return redirect()
 					->back()
-					->with(
-						'warning',
-						$deleted . ' item(s) permanently deleted; '
-						. $failed . ' failed.'
-					);
+					->with('warning', $message);
 			}
 
 			return redirect()
@@ -1410,8 +1425,12 @@ class ItemController extends BaseController
 				->with('error', 'Bulk action transaction failed.');
 		}
 
+		$syncFailed = 0;
+
 		foreach ($itemIds as $itemId) {
-			$this->thumbnailSynchronizer->sync((int) $itemId);
+			if (! $this->thumbnailSynchronizer->sync((int) $itemId)) {
+				$syncFailed++;
+			}
 		}
 
 		$messages = [
@@ -1420,6 +1439,18 @@ class ItemController extends BaseController
 			'archive' => 'Items archived.',
 			'delete'  => 'Items deleted.',
 		];
+
+		if ($syncFailed > 0) {
+			return redirect()
+				->back()
+				->with(
+					'warning',
+					$messages[$action]
+					. ' However, public thumbnail synchronization failed for '
+					. $syncFailed
+					. ' item(s). Please check the application log.'
+				);
+		}
 
 		return redirect()
 			->back()
@@ -1437,7 +1468,17 @@ class ItemController extends BaseController
 				->with('error', 'Item not found in trash or deletion failed.');
 		}
 
-		$this->thumbnailSynchronizer->sync($id);
+		$thumbnailSynced = $this->thumbnailSynchronizer->sync($id);
+
+		if (! $thumbnailSynced) {
+			return redirect()
+				->back()
+				->with(
+					'warning',
+					'Item permanently deleted, but public thumbnail cleanup failed. '
+					. 'Please check the application log.'
+				);
+		}
 
 		return redirect()
 			->back()
