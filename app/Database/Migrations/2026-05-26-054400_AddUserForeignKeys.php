@@ -73,31 +73,29 @@ class AddUserForeignKeys extends Migration
 
 	public function down()
 	{
-		// Drop foreign keys in reverse order
+		$constraints = [
+			['item_likes', 'fk_item_likes_user'],
+			['item_events', 'fk_item_events_user'],
+			['activity_logs', 'fk_activity_logs_user'],
+			['items', 'fk_items_uploaded_by'],
+			['collections', 'fk_collections_created_by'],
+		];
 
-		$this->db->query("
-			ALTER TABLE item_likes
-			DROP FOREIGN KEY fk_item_likes_user
-		");
-
-		$this->db->query("
-			ALTER TABLE item_events
-			DROP FOREIGN KEY fk_item_events_user
-		");
-
-		$this->db->query("
-			ALTER TABLE activity_logs
-			DROP FOREIGN KEY fk_activity_logs_user
-		");
-
-		$this->db->query("
-			ALTER TABLE items
-			DROP FOREIGN KEY fk_items_uploaded_by
-		");
-
-		$this->db->query("
-			ALTER TABLE collections
-			DROP FOREIGN KEY fk_collections_created_by
-		");
+		foreach ($constraints as [$table, $constraint]) {
+			if ($this->db->DBDriver === 'Postgre') {
+				$this->db->query(
+					"ALTER TABLE {$table} DROP CONSTRAINT IF EXISTS {$constraint}"
+				);
+			} elseif ($this->db->DBDriver === 'MySQLi') {
+				$this->db->query(
+					"ALTER TABLE {$table} DROP FOREIGN KEY {$constraint}"
+				);
+			} else {
+				throw new \RuntimeException(
+					'Unsupported database driver for foreign key rollback: '
+					. $this->db->DBDriver
+				);
+			}
+		}
 	}
 }
