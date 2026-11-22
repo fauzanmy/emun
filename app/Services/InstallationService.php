@@ -70,10 +70,20 @@ class InstallationService
 	/**
 	 * Check legacy installation.
 	 *
-	 * Used only when no installation marker exists.
+	 * A missing database name means the application has not been
+	 * configured yet. A configured but unreachable database must
+	 * never be treated as a fresh installation.
 	 */
 	protected function hasLegacyInstallation(): bool
 	{
+		$databaseConfig = config('Database')->default;
+		$databaseName = $databaseConfig['database'] ?? '';
+
+		// Fresh installation: no database has been configured yet.
+		if (! is_string($databaseName) || trim($databaseName) === '') {
+			return false;
+		}
+
 		try {
 			$db = Database::connect();
 			$db->initialize();
@@ -86,7 +96,17 @@ class InstallationService
 
 			return true;
 		} catch (Throwable $e) {
-			return false;
+			log_message(
+				'error',
+				'[Installer] Unable to inspect configured database: {message}',
+				['message' => $e->getMessage()]
+			);
+
+			throw new RuntimeException(
+				'Unable to verify the existing database installation.',
+				0,
+				$e
+			);
 		}
 	}
 
