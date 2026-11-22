@@ -262,8 +262,10 @@ class ThumbnailVisibilitySynchronizer
             . 'item-' . $itemId . '-*'
         );
 
-        if (! is_array($files)) {
-            return;
+        if ($files === false) {
+            throw new RuntimeException(
+                'Unable to scan public thumbnail directory.'
+            );
         }
 
         foreach ($files as $file) {
@@ -271,8 +273,27 @@ class ThumbnailVisibilitySynchronizer
                 continue;
             }
 
-            if (is_file($file) && ! is_link($file)) {
-                @unlink($file);
+            // Remove regular files and symbolic links.
+            // unlink() on a symbolic link removes the link,
+            // not the file or directory it points to.
+            if (is_link($file) || is_file($file)) {
+                if (! unlink($file)) {
+                    throw new RuntimeException(
+                        'Unable to remove public thumbnail: '
+                        . basename($file)
+                    );
+                }
+
+                continue;
+            }
+
+            // Unexpected filesystem entries must not be
+            // silently treated as successful cleanup.
+            if (file_exists($file)) {
+                throw new RuntimeException(
+                    'Unexpected entry in public thumbnail directory: '
+                    . basename($file)
+                );
             }
         }
     }
