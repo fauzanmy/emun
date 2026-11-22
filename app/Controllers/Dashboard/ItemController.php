@@ -1166,11 +1166,22 @@ class ItemController extends BaseController
 				->with('error', 'Failed to delete item.');
 		}
 
-		$this->thumbnailSynchronizer->sync($id);
+		// Re-evaluate publication status and collection visibility.
+		$thumbnailSynced = $this->thumbnailSynchronizer->sync($id);
+
+		if (! $thumbnailSynced) {
+			return redirect()
+				->route('dashboard.items.index')
+				->with(
+					'warning',
+					'Item updated, but public thumbnail synchronization failed. '
+					. 'Please check the application log.'
+				);
+		}
 
 		return redirect()
 			->route('dashboard.items.index')
-			->with('success', 'Item deleted.');
+			->with('success', 'Item updated.');
 	}
 
 	// Restore
@@ -1202,11 +1213,22 @@ class ItemController extends BaseController
 				->with('error', 'Failed to restore item.');
 		}
 
-		$this->thumbnailSynchronizer->sync($id);
+		// Re-evaluate publication status and collection visibility.
+		$thumbnailSynced = $this->thumbnailSynchronizer->sync($id);
+
+		if (! $thumbnailSynced) {
+			return redirect()
+				->route('dashboard.items.index')
+				->with(
+					'warning',
+					'Item updated, but public thumbnail synchronization failed. '
+					. 'Please check the application log.'
+				);
+		}
 
 		return redirect()
-			->back()
-			->with('success', 'Item restored.');
+			->route('dashboard.items.index')
+			->with('success', 'Item updated.');
 	}
 
 	// Bulk
