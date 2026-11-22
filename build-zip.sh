@@ -1,4 +1,3 @@
-
 #!/usr/bin/env bash
 
 set -euo pipefail
@@ -10,10 +9,21 @@ SOURCE_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
 SOURCE_PARENT="$(dirname "$SOURCE_DIR")"
 SOURCE_NAME="$(basename "$SOURCE_DIR")"
 
+# --------------------------------------------------
+# Validate environment
+# --------------------------------------------------
+
 if [[ "$SOURCE_NAME" != "$APP_NAME" ]]; then
 	echo "Error: project directory must be named '$APP_NAME'." >&2
 	exit 1
 fi
+
+for cmd in composer rsync zip sha256sum; do
+	if ! command -v "$cmd" >/dev/null 2>&1; then
+		echo "Error: required command '$cmd' not found." >&2
+		exit 1
+	fi
+done
 
 OUTPUT_DIR="$SOURCE_DIR/dist"
 ZIP_FILE="$OUTPUT_DIR/${APP_NAME}-${VERSION}.zip"
@@ -21,59 +31,185 @@ CHECKSUM_FILE="${ZIP_FILE}.sha256"
 
 mkdir -p "$OUTPUT_DIR"
 
-# Create writable placeholders in a temporary directory without changing
-# permissions or files in the working project.
+# --------------------------------------------------
+# Temporary staging directory
+# --------------------------------------------------
+
 TEMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TEMP_DIR"' EXIT
 
+STAGING_PARENT="$TEMP_DIR"
+STAGING_DIR="$STAGING_PARENT/$APP_NAME"
+
+mkdir -p "$STAGING_DIR"
+
+echo
+echo "======================================"
+echo " Emun Production Build"
+echo "======================================"
+echo
+echo "Version: $VERSION"
+echo "Source:  $SOURCE_DIR"
+echo
+
+# --------------------------------------------------
+# 1. Copy application source
+# --------------------------------------------------
+
+echo "[1/6] Preparing production source..."
+
+rsync -a \
+	--exclude='.git/' \
+	--exclude='.github/' \
+	--exclude='.vscode/' \
+	--exclude='.idea/' \
+	--exclude='node_modules/' \
+	--exclude='vendor/' \
+	--exclude='dist/' \
+	--exclude='build/' \
+	--exclude='builds/' \
+	--exclude='tests/' \
+	--exclude='docs/' \
+	--exclude='writable/' \
+	--exclude='.env' \
+	--exclude='.gitignore' \
+	--exclude='.gitattributes' \
+	--exclude='package.json' \
+	--exclude='pnpm-lock.yaml' \
+	--exclude='pnpm-workspace.yaml' \
+	--exclude='phpunit.xml.dist' \
+	--exclude='build-zip.sh' \
+	--exclude='app/Views/themes/default/src/' \
+	--exclude='app/Views/dashboard/src/' \
+	"$SOURCE_DIR/" "$STAGING_DIR/"
+
+# --------------------------------------------------
+# 2. Install production dependencies
+# --------------------------------------------------
+
+echo
+echo "[2/6] Installing production dependencies..."
+
+(
+	cd "$STAGING_DIR"
+
+	composer install \
+		--no-dev \
+		--prefer-dist \
+		--optimize-autoloader \
+		--classmap-authoritative \
+		--no-interaction \
+		--no-progress
+)
+
+# --------------------------------------------------
+# 3. Remove AWS SDK development files
+# --------------------------------------------------
+
+echo
+echo "[3/6] Cleaning AWS SDK..."
+
+AWS_SDK_DIR="$STAGING_DIR/vendor/aws/aws-sdk-php"
+
+if [[ -d "$AWS_SDK_DIR" ]]; then
+
+	for dir in build tests features .git; do
+		if [[ -e "$AWS_SDK_DIR/$dir" ]]; then
+			rm -rf -- "$AWS_SDK_DIR/$dir"
+		fi
+	done
+
+	echo "AWS SDK development files removed."
+
+else
+	echo "Warning: AWS SDK directory not found."
+fi
+
+# --------------------------------------------------
+# 4. Recreate writable directories
+# --------------------------------------------------
+
+echo
+echo "[4/6] Preparing writable directories..."
+
+mkdir -p "$STAGING_DIR/writable"
+
 for dir in cache debugbar logs session uploads; do
-	mkdir -p "$TEMP_DIR/$APP_NAME/writable/$dir"
-	touch "$TEMP_DIR/$APP_NAME/writable/$dir/index.php"
+
+	mkdir -p "$STAGING_DIR/writable/$dir"
+
+	touch "$STAGING_DIR/writable/$dir/index.php"
+
 done
+
+# Preserve writable root placeholder if available.
+if [[ -f "$SOURCE_DIR/writable/index.html" ]]; then
+	cp "$SOURCE_DIR/writable/index.html" \
+	   "$STAGING_DIR/writable/index.html"
+else
+	touch "$STAGING_DIR/writable/index.html"
+fi
+
+# --------------------------------------------------
+# 5. Create production ZIP
+# --------------------------------------------------
+
+echo
+echo "[5/6] Creating production archive..."
 
 rm -f "$ZIP_FILE" "$CHECKSUM_FILE"
 
-# Run zip from the parent directory so the archive has one top-level folder:
-# emun/ rather than placing the application files at the ZIP root.
-cd "$SOURCE_PARENT"
-
-zip -r "$ZIP_FILE" "$APP_NAME" \
-	-x "$APP_NAME/.git/*" \
-	-x "$APP_NAME/.github/*" \
-	-x "$APP_NAME/.vscode/*" \
-	-x "$APP_NAME/.idea/*" \
-	-x "$APP_NAME/node_modules/*" \
-	-x "$APP_NAME/docs/*" \
-	-x "$APP_NAME/tests/*" \
-	-x "$APP_NAME/build/*" \
-	-x "$APP_NAME/builds" \
-	-x "$APP_NAME/app/Views/themes/default/src" \
-	-x "$APP_NAME/app/Views/themes/default/src/*" \
-	-x "$APP_NAME/app/Views/dashboard/src" \
-	-x "$APP_NAME/app/Views/dashboard/src/*" \
-	-x "$APP_NAME/dist/*" \
-	-x "$APP_NAME/writable/cache/*" \
-	-x "$APP_NAME/writable/debugbar/*" \
-	-x "$APP_NAME/writable/logs/*" \
-	-x "$APP_NAME/writable/session/*" \
-	-x "$APP_NAME/writable/uploads/*" \
-	-x "$APP_NAME/.env" \
-	-x "$APP_NAME/.gitignore" \
-	-x "$APP_NAME/.gitattributes" \
-	-x "$APP_NAME/package.json" \
-	-x "$APP_NAME/pnpm-lock.yaml" \
-	-x "$APP_NAME/phpunit.xml.dist" \
-	-x "$APP_NAME/build-zip.sh"
-
-# Append the writable directory structure and placeholder index.php files.
 (
-	cd "$TEMP_DIR"
-	zip -q -r "$ZIP_FILE" "$APP_NAME/writable"
+	cd "$STAGING_PARENT"
+
+	zip -q -r "$ZIP_FILE" "$APP_NAME"
 )
 
-sha256sum "$ZIP_FILE" > "$CHECKSUM_FILE"
+# --------------------------------------------------
+# 6. Generate checksum
+# --------------------------------------------------
 
 echo
-echo "Build completed:"
-echo "  ZIP:     $ZIP_FILE"
-echo "  SHA-256: $CHECKSUM_FILE"
+echo "[6/6] Generating SHA-256 checksum..."
+
+(
+	cd "$OUTPUT_DIR"
+
+	sha256sum "$(basename "$ZIP_FILE")" \
+		> "$(basename "$CHECKSUM_FILE")"
+)
+
+# --------------------------------------------------
+# Build summary
+# --------------------------------------------------
+
+echo
+echo "======================================"
+echo " Production Build Completed"
+echo "======================================"
+echo
+
+echo "Version:"
+echo "  $VERSION"
+
+echo
+echo "Archive:"
+echo "  $ZIP_FILE"
+
+echo
+echo "Checksum:"
+echo "  $CHECKSUM_FILE"
+
+echo
+echo "Archive size:"
+du -h "$ZIP_FILE"
+
+echo
+echo "AWS SDK size:"
+if [[ -d "$AWS_SDK_DIR" ]]; then
+	du -sh "$AWS_SDK_DIR"
+fi
+
+echo
+echo "Build staging directory will be removed automatically."
+echo
