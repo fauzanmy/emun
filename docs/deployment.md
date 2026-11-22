@@ -137,15 +137,26 @@ See [User Management and Account Activation](user-management.md) for the full ac
 
 ## 6. Configure Upload Limits and Storage
 
-Emun stores uploaded repository files under:
+Emun supports two storage disks:
 
-```text
-writable/uploads/
-```
+- `local` — the default disk; stores files beneath `writable/uploads/`.
+- `s3` — an S3-compatible object storage bucket.
 
-Files are organized by detected MIME category and year/month. The application also stores file metadata and SHA-256 checksums in the database. Do not move or rename stored files manually unless the corresponding database paths are updated as well.
+The selected default disk is configured with `STORAGE_DEFAULT`. Each file record also stores its own disk name and relative path, so changing the default affects new uploads and does not migrate existing files.
 
-The current uploader accepts files up to **100 MiB per file** and supports a defined MIME allowlist. The batch upload interface accepts up to **20 files per batch**.
+For complete setup instructions and all supported S3 settings, see [Storage and File Management](storage.md).
+
+### Local storage
+
+When using the local disk, files are organized by detected MIME category and year/month beneath `writable/uploads/`. Keep this directory outside the public web root, writable by PHP, and large enough for the repository's uploads.
+
+### S3-compatible storage
+
+When using the S3 disk, configure the bucket, region, and credentials in `.env`. An endpoint and path-style addressing can be configured for compatible providers. Keep credentials private and grant the application only the bucket permissions it needs.
+
+### Upload limits
+
+The current uploader accepts files up to **100 MiB per file** and the batch upload interface accepts up to **20 files per batch**.
 
 Configure PHP and the web server so their limits do not reject a request before Emun can validate it. Review at least:
 
@@ -166,9 +177,7 @@ max_input_time = 300
 
 These are example PHP values, not a universal requirement. The host may impose lower request-body, storage, execution-time, or account quota limits. Confirm the effective limits with the hosting provider and test realistic uploads.
 
-Ensure `writable/uploads/` is writable by PHP and has enough disk space. Keep this directory outside the public web root; Emun serves repository files through application routes.
-
-The `gd` extension is recommended for automatic thumbnail generation for supported raster images. Thumbnail generation failure does not invalidate the original upload.
+The `gd` extension is recommended for automatic thumbnail generation for supported raster images. Thumbnail generation failure does not invalidate the original upload. Public thumbnail delivery copies are written beneath `public/uploads/thumbnails/`; PHP must be able to create, update, and remove files in that directory when thumbnail synchronization is used.
 
 ## 7. File and Directory Permissions
 
@@ -177,7 +186,8 @@ Grant the PHP process only the access it needs:
 | Path | Required access |
 |---|---|
 | `writable/` | Read/write; create directories and files |
-| `writable/uploads/` | Read/write; create and delete stored uploads |
+| `writable/uploads/` | Read/write when the local storage disk is enabled |
+| `public/uploads/thumbnails/` | Read by the web server; PHP needs write access for synchronized public thumbnail copies |
 | `writable/logs/` | Write application logs |
 | `.env` | Read at runtime; write only when installation or controlled configuration changes require it |
 | Application source and `vendor/` | Read-only at runtime in normal production operation |
@@ -201,12 +211,13 @@ Do not delete `installed.lock` from a live installation. Do not remove or edit i
 
 ## 9. Database and Backup Strategy
 
-A production backup must include both the database and uploaded files. Backing up only the database is insufficient because the database stores paths and metadata for files physically stored under `writable/uploads/`.
+A production backup must include the database and every configured storage disk that contains files referenced by `item_files`. Backing up only the database is insufficient because it stores the disk name and relative path for each physical object.
 
 At minimum, include:
 
 - The complete Emun database, including Shield authentication and identity tables.
-- `writable/uploads/`.
+- The complete local upload directory `writable/uploads/` when local-disk records exist.
+- The configured S3 bucket/prefix when S3-disk records exist; use the storage provider's backup, replication, or object-versioning facilities.
 - The production `.env` file, stored separately and encrypted or otherwise access-restricted because it contains secrets.
 - Any custom theme source files under `app/Views/themes/` that are not tracked in the deployed release.
 - Any other deployment-specific files or configuration maintained outside Git.
@@ -220,7 +231,7 @@ Recommended practice:
 5. Test restoration periodically on a separate environment.
 6. Back up before deploying code changes or running migrations.
 
-The current application documentation does not describe a built-in automated backup/restore workflow. Use your hosting provider's backup facility or a separately managed backup process.
+The public thumbnail copies under `public/uploads/thumbnails/` are delivery files and can be regenerated from the master thumbnails in the configured storage disks with `php spark thumbnails:sync`. They are not a replacement for backing up the master objects. The current application documentation does not describe a built-in automated backup/restore workflow. Use your hosting provider's backup facility or a separately managed backup process.
 
 ## 10. Deployment and Update Checklist
 
