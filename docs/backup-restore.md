@@ -6,14 +6,16 @@ Emun does not currently provide a built-in automated backup or restore interface
 
 ## 1. What Must Be Backed Up
 
-An Emun backup is more than a database dump. The database stores item/file metadata and relative file paths, while the uploaded file contents are stored on disk.
+An Emun backup is more than a database dump. The database stores item/file metadata, the storage disk name, and a relative path. The actual file contents may be stored on the local filesystem or in an S3-compatible bucket. Back up every storage backend referenced by the database.
 
 Back up these resources:
 
 | Resource | Why it matters | Required |
 |---|---|---|
 | Complete Emun database | Users, Shield identities, groups, permissions, collections, items, file records, settings, counters, and other application data | Yes |
-| `writable/uploads/` | Actual uploaded originals, attachments, previews, and generated thumbnails | Yes |
+| `writable/uploads/` | Actual objects for file records stored on the local disk | If local-disk records exist |
+| Configured S3 bucket and prefix | Actual objects for file records whose `disk` is `s3` | If S3-disk records exist |
+| `public/uploads/thumbnails/` | Generated public delivery copies; can be rebuilt from master thumbnails | Optional; regenerate after restore |
 | Production `.env` | Database connection, base URL, SMTP settings, and other deployment secrets | Yes, store securely and separately |
 | Custom theme source in `app/Views/themes/` | Theme templates and custom theme files that are not part of the deployed release | If custom themes are used |
 | Custom deployment files | Hosting-specific configuration or files maintained outside Git | If applicable |
@@ -21,7 +23,7 @@ Back up these resources:
 
 The repository's `.gitignore` excludes uploaded files and non-default themes from Git. Do not assume that a Git clone or release archive contains user uploads or custom themes.
 
-The generated assets under `public/themes/` may be recreated by the theme publishing/activation process, but retaining a copy can make recovery easier. The authoritative custom theme source should be backed up.
+The generated assets under `public/themes/` may be recreated by the theme publishing/activation process, but retaining a copy can make recovery easier. Public thumbnail copies under `public/uploads/thumbnails/` are also generated delivery files; the authoritative thumbnail is the master file recorded in `item_files` on its configured storage disk. Rebuild the public copies after restore with `php spark thumbnails:sync`. The authoritative custom theme source should be backed up.
 
 Do not treat cache, sessions, debug toolbar data, or temporary installation process locks as repository content. Do not restore stale `writable/.installing` or `writable/.install-process.lock` files as part of a normal recovery.
 
@@ -104,7 +106,7 @@ test -s "$BACKUP_ROOT/$DATE/uploads.tar.gz"
 tar -tzf "$BACKUP_ROOT/$DATE/uploads.tar.gz" >/dev/null
 ```
 
-The archive should contain the `uploads/` directory and its contents, preserving the relative paths stored in the `item_files` table.
+This archive captures only files on the local disk. It does not back up S3 objects. If any `item_files.disk` values refer to `s3`, create a matching backup or snapshot of the configured bucket and prefix using the storage provider's supported process. Preserve object keys exactly because the database stores the relative path for each file.
 
 ### 3.4 Preserve installation marker and custom themes
 
@@ -259,7 +261,7 @@ The resulting path must be:
 $APP_ROOT/writable/uploads/
 ```
 
-Do not extract the archive into `public/` or change the relative directory structure. The database file records refer to paths beneath `writable/uploads/`.
+This restores only the local storage disk. If the database contains records whose `disk` is `s3`, restore the corresponding S3 bucket/prefix using the provider's supported process and preserve all object keys. Do not extract the archive into `public/` or change the relative directory structure.
 
 ### 6.6 Restore custom themes and installation marker
 
@@ -327,8 +329,10 @@ Before reopening the application, verify all of the following:
 - [ ] The restored `writable/uploads/` directory exists.
 - [ ] A sample original file exists at the relative path recorded in `item_files.path`.
 - [ ] A sample attachment can be viewed or downloaded through the application.
-- [ ] A sample preview/thumbnail loads where available.
+- [ ] A sample thumbnail loads where available.
 - [ ] File sizes and SHA-256 checksums match the database records for sampled files.
+- [ ] Files from every configured disk referenced by `item_files.disk` can be retrieved.
+- [ ] Public thumbnail delivery copies can be rebuilt with `php spark thumbnails:sync`.
 
 A database dump and upload archive can both be valid while still belonging to different points in time. If file records point to missing files, or files exist without matching records, keep the site offline and restore a coordinated backup set.
 
