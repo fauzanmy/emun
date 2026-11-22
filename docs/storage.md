@@ -19,7 +19,7 @@ The storage layer consists of:
 - `LocalStorage` — local filesystem implementation.
 - `S3Storage` — S3-compatible implementation using Flysystem and the AWS SDK.
 - `StorageManager` — resolves configured disks and provides the default disk.
-- `Config\\Storage` — reads storage settings from the environment.
+- `Config\Storage` — reads storage settings from the environment.
 
 New uploads use the disk selected by `STORAGE_DEFAULT`. Every `item_files` row stores its own `disk` and relative `path`. Reads and deletes use the disk recorded on that row, not whichever disk is currently the default.
 
