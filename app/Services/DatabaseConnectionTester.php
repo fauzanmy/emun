@@ -9,7 +9,9 @@ use Throwable;
 class DatabaseConnectionTester
 {
 	/**
-	 * Test a MySQLi database connection without changing .env.
+	 * Test a database connection without changing .env.
+	 *
+	 * Supports MySQLi and PostgreSQL drivers.
 	 *
 	 * @param array{
 	 *     hostname: string,

@@ -97,8 +97,8 @@
 		>
 
 		<p class="form-help">
-			MySQL/MariaDB biasanya menggunakan port 3306.
-			PostgreSQL biasanya menggunakan port 5432.
+			MySQL/MariaDB typically uses port 3306.
+			PostgreSQL typically uses port 5432.
 		</p>
 	</div>
 
