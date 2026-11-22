@@ -1016,7 +1016,17 @@ class ItemController extends BaseController
 		}
 
 		// Re-evaluate publication status and collection visibility.
-		$this->thumbnailSynchronizer->sync($id);
+		$thumbnailSynced = $this->thumbnailSynchronizer->sync($id);
+
+		if (! $thumbnailSynced) {
+			return redirect()
+				->route('dashboard.items.index')
+				->with(
+					'warning',
+					'Item updated, but public thumbnail synchronization failed. '
+					. 'Please check the application log.'
+				);
+		}
 
 		return redirect()
 			->route('dashboard.items.index')
