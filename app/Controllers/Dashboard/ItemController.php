@@ -783,7 +783,18 @@ class ItemController extends BaseController
 			}
 		}
 
-		$this->thumbnailSynchronizer->sync($itemId);
+		// Re-evaluate publication status and collection visibility.
+		$thumbnailSynced = $this->thumbnailSynchronizer->sync($itemId);
+
+		if (! $thumbnailSynced) {
+			return redirect()
+				->route('dashboard.items.index')
+				->with(
+					'warning',
+					'Item updated, but public thumbnail synchronization failed. '
+					. 'Please check the application log.'
+				);
+		}
 
 		return redirect()
 			->route('dashboard.items.index')
@@ -1181,7 +1192,7 @@ class ItemController extends BaseController
 
 		return redirect()
 			->route('dashboard.items.index')
-			->with('success', 'Item updated.');
+			->with('success', 'Item deleted.');
 	}
 
 	// Restore
@@ -1228,7 +1239,7 @@ class ItemController extends BaseController
 
 		return redirect()
 			->route('dashboard.items.index')
-			->with('success', 'Item updated.');
+			->with('success', 'Item restored.');
 	}
 
 	// Bulk
