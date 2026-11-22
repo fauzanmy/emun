@@ -26,19 +26,30 @@ class ItemCounterModel extends Model
 
 	public function ensureExists(int $itemId): void
 	{
-		$counter = $this->find($itemId);
+		$driver = $this->db->DBDriver;
+		$table  = $this->db->protectIdentifiers($this->table);
+		$now    = date('Y-m-d H:i:s');
 
-		if ($counter !== null) {
-			return;
+		if ($driver === 'MySQLi') {
+			$sql = "
+				INSERT IGNORE INTO {$table}
+					(item_id, view_count, download_count, like_count, updated_at)
+				VALUES (?, 0, 0, 0, ?)
+			";
+		} elseif ($driver === 'Postgre') {
+			$sql = "
+				INSERT INTO {$table}
+					(item_id, view_count, download_count, like_count, updated_at)
+				VALUES (?, 0, 0, 0, ?)
+				ON CONFLICT (item_id) DO NOTHING
+			";
+		} else {
+			throw new \RuntimeException(
+				'Unsupported database driver for item counters: ' . $driver
+			);
 		}
 
-		$this->insert([
-			'item_id'        => $itemId,
-			'view_count'     => 0,
-			'download_count' => 0,
-			'like_count'     => 0,
-			'updated_at'     => date('Y-m-d H:i:s'),
-		]);
+		$this->db->query($sql, [$itemId, $now]);
 	}
 
 	public function incrementView(int $itemId): void
