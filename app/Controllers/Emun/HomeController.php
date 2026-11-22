@@ -19,7 +19,7 @@ class HomeController extends BaseController
 			->join(
 				'items',
 				'items.collection_id = collections.id
-				AND items.status = "published"',
+				AND items.status = \'published\'',
 				'left'
 			)
 			->where('collections.visibility', 'public')
