@@ -1006,16 +1006,62 @@ class ItemFileUploader
 			unset($metadata['source']);
 		}
 
-		$updated = $this->fileModel->update($fileId, [
-			'kind'       => $newKind,
-			'is_primary' => $isPrimary,
-			'metadata'   => $metadata !== []
-				? json_encode($metadata, JSON_THROW_ON_ERROR)
-				: null,
-		]);
+		$db = db_connect();
 
-		if (! $updated) {
-			return false;
+		if (! $db->transBegin()) {
+			throw new RuntimeException(
+				'Unable to start file update transaction.'
+			);
+		}
+
+		try {
+			$updated = $this->fileModel->update($fileId, [
+				'kind'       => $newKind,
+				'is_primary' => $isPrimary,
+				'metadata'   => $metadata !== []
+					? json_encode($metadata, JSON_THROW_ON_ERROR)
+					: null,
+			]);
+
+			if (! $updated) {
+				throw new RuntimeException(
+					'Failed to update file metadata.'
+				);
+			}
+
+			if ($newKind === 'original' && $isPrimary) {
+				$cleared = $db
+					->table('item_files')
+					->where('item_id', $itemId)
+					->where('kind', 'original')
+					->where('id !=', $fileId)
+					->where('is_primary', true)
+					->update([
+						'is_primary' => false,
+					]);
+
+				if ($cleared === false) {
+					throw new RuntimeException(
+						'Failed to update previous primary original files.'
+					);
+				}
+			}
+
+			if ($db->transStatus() === false) {
+				throw new RuntimeException(
+					'File update transaction failed.'
+				);
+			}
+
+			if (! $db->transCommit()) {
+				throw new RuntimeException(
+					'Unable to commit file update transaction.'
+				);
+			}
+		} catch (Throwable $e) {
+			$db->transRollback();
+
+			throw $e;
 		}
 
 		if ($newKind === 'thumbnail') {
