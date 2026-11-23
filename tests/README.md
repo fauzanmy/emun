@@ -1,118 +1,91 @@
 # Running Application Tests
 
-This is the quick-start to CodeIgniter testing. Its intent is to describe what
-it takes to set up your application and get it ready to run unit tests.
-It is not intended to be a full description of the test features that you can
-use to test your application. Those details can be found in the documentation.
+Emun uses PHPUnit 10 for its automated test suite. Install the project dependencies, including development dependencies, before running tests:
 
-## Resources
-
-* [CodeIgniter 4 User Guide on Testing](https://codeigniter.com/user_guide/testing/index.html)
-* [PHPUnit docs](https://phpunit.de/documentation.html)
-* [Any tutorials on Unit testing in CI4?](https://forum.codeigniter.com/showthread.php?tid=81830)
-
-## Requirements
-
-It is recommended to use the latest version of PHPUnit. At the time of this
-writing, we are running version 9.x. Support for this has been built into the
-**composer.json** file that ships with CodeIgniter and can easily be installed
-via [Composer](https://getcomposer.org/) if you don't already have it installed globally.
-
-```console
-> composer install
+```bash
+composer install
 ```
 
-If running under macOS or Linux, you can create a symbolic link to make running tests a touch nicer.
+The PHPUnit version is constrained in `composer.json` (`phpunit/phpunit: ^10.5.16`).
 
-```console
-> ln -s ./vendor/bin/phpunit ./phpunit
+## Run the test suite
+
+From the repository root:
+
+```bash
+vendor/bin/phpunit
 ```
 
-You also need to install [XDebug](https://xdebug.org/docs/install) in order
-for code coverage to be calculated successfully. After installing `XDebug`, you must add `xdebug.mode=coverage` in the **php.ini** file to enable code coverage.
+To run a specific test file or directory:
 
-## Setting Up
-
-A number of the tests use a running database.
-In order to set up the database edit the details for the `tests` group in
-**app/Config/Database.php** or **.env**.
-Make sure that you provide a database engine that is currently running on your machine.
-More details on a test database setup are in the
-[Testing Your Database](https://codeigniter.com/user_guide/testing/database.html) section of the documentation.
-
-## Running the tests
-
-The entire test suite can be run by simply typing one command-line command from the main directory.
-
-```console
-> ./phpunit
+```bash
+vendor/bin/phpunit tests/unit/Libraries/Storage/LocalStorageTest.php
+vendor/bin/phpunit tests/unit/Libraries/Storage
 ```
 
-If you are using Windows, use the following command.
+The root `phpunit.xml.dist` file configures the test bootstrap, test suite, and output locations. PHPUnit writes its cache and reports beneath `build/`.
 
-```console
-> vendor\bin\phpunit
+## Current automated test coverage
+
+The current automated tests include:
+
+- `tests/unit/HealthTest.php`: basic application health/configuration checks.
+- `tests/unit/Libraries/Storage/LocalStorageTest.php`: local filesystem storage behavior.
+- `tests/unit/Libraries/Storage/S3StorageTest.php`: S3 storage validation and behavior.
+- `tests/unit/Libraries/Storage/S3StorageMetadataTest.php`: S3 object metadata operations.
+- `tests/unit/Libraries/Storage/S3StorageOperationsTest.php`: S3 object operations using the AWS SDK test facilities.
+- `tests/unit/Libraries/Storage/StorageManagerTest.php`: storage disk resolution and manager behavior.
+- `tests/unit/Libraries/Storage/StorageServiceTest.php`: CodeIgniter storage service integration.
+- `tests/database/ExampleDatabaseTest.php`: the CodeIgniter database test example.
+
+The S3 unit tests use test/mocked SDK behavior; they do not replace an integration test against a real S3-compatible service.
+
+The current suite does not provide complete automated regression coverage for dashboard upload/edit/delete flows, thumbnail visibility synchronization, the installation wizard, or full application runtime behavior on both MySQL/MariaDB and PostgreSQL. Run the manual regression checks for those areas before release or merge.
+
+## Database tests
+
+The database test group is separate from the application's default database connection. Configure the `tests` group in `app/Config/Database.php` or provide the corresponding `database.tests.*` environment values.
+
+Use a dedicated disposable test database. Database tests may create, modify, or remove tables and records. Never point the test group at a production database or a database containing data that must be preserved.
+
+The project supports MySQL/MariaDB through the `MySQLi` driver and PostgreSQL through the `Postgre` driver. Set `database.tests.DBDriver` to the driver being tested and configure the matching host, database, username, password, and port. For example:
+
+MySQL/MariaDB:
+
+```ini
+database.tests.hostname = localhost
+database.tests.database = emun_test
+database.tests.username = emun_test
+database.tests.password =
+database.tests.DBDriver = MySQLi
+database.tests.port = 3306
+database.tests.DBPrefix = tests_
 ```
 
-You can limit tests to those within a single test directory by specifying the
-directory name after phpunit.
+PostgreSQL:
 
-```console
-> ./phpunit app/Models
+```ini
+database.tests.hostname = localhost
+database.tests.database = emun_test
+database.tests.username = emun_test
+database.tests.password =
+database.tests.DBDriver = Postgre
+database.tests.port = 5432
+database.tests.DBPrefix = tests_
 ```
 
-## Generating Code Coverage
+Run the database test separately when validating a particular database driver:
 
-To generate coverage information, including HTML reports you can view in your browser,
-you can use the following command:
-
-```console
-> ./phpunit --colors --coverage-text=tests/coverage.txt --coverage-html=tests/coverage/ -d memory_limit=1024m
+```bash
+vendor/bin/phpunit tests/database
 ```
 
-This runs all of the tests again collecting information about how many lines,
-functions, and files are tested. It also reports the percentage of the code that is covered by tests.
-It is collected in two formats: a simple text file that provides an overview as well
-as a comprehensive collection of HTML files that show the status of every line of code in the project.
+## Code coverage
 
-The text file can be found at **tests/coverage.txt**.
-The HTML files can be viewed by opening **tests/coverage/index.html** in your favorite browser.
+Code coverage requires Xdebug with coverage mode enabled. For example:
 
-## PHPUnit XML Configuration
+```bash
+XDEBUG_MODE=coverage vendor/bin/phpunit --coverage-text
+```
 
-The repository has a ``phpunit.xml.dist`` file in the project root that's used for
-PHPUnit configuration. This is used to provide a default configuration if you
-do not have your own configuration file in the project root.
-
-The normal practice would be to copy ``phpunit.xml.dist`` to ``phpunit.xml``
-(which is git ignored), and to tailor it as you see fit.
-For instance, you might wish to exclude database tests, or automatically generate
-HTML code coverage reports.
-
-## Test Cases
-
-Every test needs a *test case*, or class that your tests extend. CodeIgniter 4
-provides one class that you may use directly:
-* `CodeIgniter\Test\CIUnitTestCase`
-
-Most of the time you will want to write your own test cases that extend `CIUnitTestCase`
-to hold functions and services common to your test suites.
-
-## Creating Tests
-
-All tests go in the **tests/** directory. Each test file is a class that extends a
-**Test Case** (see above) and contains methods for the individual tests. These method
-names must start with the word "test" and should have descriptive names for precisely what
-they are testing:
-`testUserCanModifyFile()` `testOutputColorMatchesInput()` `testIsLoggedInFailsWithInvalidUser()`
-
-Writing tests is an art, and there are many resources available to help learn how.
-Review the links above and always pay attention to your code coverage.
-
-### Database Tests
-
-Tests can include migrating, seeding, and testing against a mock or live database.
-Be sure to modify the test case (or create your own) to point to your seed and migrations
-and include any additional steps to be run before tests in the `setUp()` method.
-See [Testing Your Database](https://codeigniter.com/user_guide/testing/database.html)
-for details.
+Consult the [PHPUnit documentation](https://docs.phpunit.de/) and the [CodeIgniter 4 testing guide](https://codeigniter.com/user_guide/testing/index.html) for additional PHPUnit and framework testing features.
