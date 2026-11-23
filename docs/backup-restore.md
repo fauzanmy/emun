@@ -287,9 +287,8 @@ createdb \
 Use the actual PostgreSQL administrator account, database name, and ownership policy for the target environment. The application database user must have the privileges required by Emun migrations and runtime operations.
 
 
-### 5. Bagian 6.4 — Import the database dump
+### 6.4 Import the database dump
 
-```bash
 For MySQL/MariaDB:
 
 ```bash
@@ -316,20 +315,7 @@ pg_restore \
 
 Enter the database password when prompted. Use the actual database account and database name for the target environment.
 
-The PostgreSQL restore command assumes the target database has already been created. The --clean --if-exists options remove existing objects included in the dump before recreating them. Use this only with the intended empty or replaceable target database.
-
-Check the import exit status and inspect the database/server logs if it fails. Do not bring the application online with a partially imported database.
-
-### 6.4 Import the database dump
-
-```bash
-gunzip -c database.sql.gz | mysql \
-  --user="emun_restore" \
-  --password \
-  "emun_production"
-```
-
-Enter the database password when prompted. Use the actual database account and database name for the target environment.
+The PostgreSQL restore command assumes the target database has already been created. The `--clean --if-exists` options remove existing objects included in the dump before recreating them. Use this only with the intended empty or replaceable target database.
 
 Check the import exit status and inspect the database/server logs if it fails. Do not bring the application online with a partially imported database.
 
