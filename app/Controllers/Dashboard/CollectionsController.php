@@ -265,15 +265,29 @@ class CollectionsController extends BaseController
 			->findAll();
 
 		$synchronizer = new ThumbnailVisibilitySynchronizer();
+		$syncFailed = 0;
 
 		foreach ($itemRows as $itemRow) {
-			$synchronizer->sync((int) $itemRow['id']);
+			if (! $synchronizer->sync((int) $itemRow['id'])) {
+				$syncFailed++;
+			}
+		}
+
+		if ($syncFailed > 0) {
+			return redirect()
+				->route('dashboard.collections.index')
+				->with(
+					'warning',
+					'Collection updated, but thumbnail synchronization failed for '
+					. $syncFailed
+					. ' item(s). Please check the application log.'
+				);
 		}
 
 		return redirect()
 			->route('dashboard.collections.index')
 			->with('success', 'Collection updated.');
-	}
+			}
 
 	// Delete
 	public function delete(int $id): RedirectResponse
