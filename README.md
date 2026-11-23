@@ -98,7 +98,8 @@ Includes granular permissions and item ownership checks.
 - **PHP** 8.2+
 - **CodeIgniter** 4.7.6
 - **CodeIgniter Shield** 1.4.1
-- **MySQL** / **MariaDB**
+- **MySQL** 8+ / **MariaDB** 10.5+
+- **PostgreSQL**  (supported through CodeIgniter's Postgre driver)
 - **PHPUnit** 10
 
 ---
@@ -139,12 +140,30 @@ Edit `.env` and configure the application and database:
 ```ini
 CI_ENVIRONMENT = development
 app.baseURL = 'http://localhost:8080/'
+```
 
+Choose one database configuration.
+
+MySQL / MariaDB:
+
+```ini
 database.default.hostname = localhost
 database.default.database = emun
 database.default.username = root
 database.default.password =
 database.default.DBDriver = MySQLi
+database.default.port = 3306
+```
+
+PostgreSQL:
+
+```ini
+database.default.hostname = localhost
+database.default.database = emun
+database.default.username = postgres
+database.default.password =
+database.default.DBDriver = Postgre
+database.default.port = 5432
 ```
 
 ### 5. Run Database Migrations

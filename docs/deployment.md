@@ -7,12 +7,17 @@ This guide covers production deployment and operational configuration for a self
 Emun currently requires:
 
 - PHP 8.2 or newer.
-- PHP extensions: `intl`, `mbstring`, `mysqli`, `fileinfo`, and `json`.
-- MySQL 8+ or MariaDB 10.5+.
+- PHP extensions: `intl`, `mbstring`, `mysqli`, `pgsql`, `fileinfo`, and `json`.
+- One supported database server:
+  - MySQL 8+.
+  - MariaDB 10.5+.
+  - PostgreSQL.
 - A web server configured to serve the application's `public/` directory.
 - Composer dependencies installed from the repository's `composer.lock`.
 
-The installation migration runner currently uses CodeIgniter's `MySQLi` driver.
+Emun supports the CodeIgniter `MySQLi` driver for MySQL/MariaDB and the `Postgre` driver for PostgreSQL.
+
+Both `mysqli` and `pgsql` are listed because the current Installation Wizard requirements checker requires the `mysqli` extension even when PostgreSQL is selected. The selected database driver must also have its corresponding PHP extension enabled.
 
 Recommended PHP extensions:
 
@@ -58,8 +63,15 @@ The Installation Wizard writes these settings when it saves the database connect
 - `database.default.database`
 - `database.default.username`
 - `database.default.password`
-- `database.default.DBDriver = MySQLi`
+- `database.default.DBDriver`
 - `database.default.port`
+
+The selected database driver is:
+
+- `MySQLi` for MySQL or MariaDB.
+- `Postgre` for PostgreSQL.
+
+The wizard uses port `3306` as the default for MySQL/MariaDB and `5432` for PostgreSQL.
 
 After installation, review `.env` and set the production URL to the canonical HTTPS address. CodeIgniter's base URL convention includes a trailing slash.
 

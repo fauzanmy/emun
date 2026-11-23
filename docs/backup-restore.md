@@ -2,7 +2,7 @@
 
 This guide describes a manual backup and recovery procedure for a self-hosted Emun installation. It covers the database and uploaded repository files, which must be preserved together.
 
-Emun does not currently provide a built-in automated backup or restore interface. The commands below are examples for a Linux server with MySQL or MariaDB client utilities and `tar` installed. Adapt paths, database names, and account permissions to the hosting environment.
+Emun does not currently provide a built-in automated backup or restore interface. The procedures below are for a Linux server. Database commands are provided separately for MySQL/MariaDB and PostgreSQL. Install the client utilities for the database server in use, along with `tar`. Adapt paths, database names, and account permissions to the hosting environment.
 
 ## 1. What Must Be Backed Up
 
@@ -90,6 +90,34 @@ test -s "$BACKUP_ROOT/$DATE/database.sql.gz"
 gzip -t "$BACKUP_ROOT/$DATE/database.sql.gz"
 ```
 
+For PostgreSQL:
+
+```bash
+DB_HOST="localhost"
+DB_PORT="5432"
+
+pg_dump \
+  --host="$DB_HOST" \
+  --port="$DB_PORT" \
+  --username="$DB_USER" \
+  --format=custom \
+  --no-owner \
+  --no-acl \
+  --file="$BACKUP_ROOT/$DATE/database.dump" \
+  "$DB_NAME"
+```
+
+The command prompts for the PostgreSQL database password when required. Do not put the password directly in the command or commit it to a script.
+
+Verify the dump:
+
+```bash
+test -s "$BACKUP_ROOT/$DATE/database.dump"
+pg_restore --list "$BACKUP_ROOT/$DATE/database.dump" >/dev/null
+```
+The custom-format dump can be restored using pg_restore. It contains the selected database's objects and data, not PostgreSQL server roles or other cluster-wide configuration. Preserve any required roles and permissions separately.
+
+
 ### 3.3 Archive uploaded files
 
 Capture the complete upload directory while writes remain paused:
@@ -161,6 +189,12 @@ Create checksums for the backup artifacts:
 ```bash
 cd "$BACKUP_ROOT/$DATE"
 sha256sum database.sql.gz uploads.tar.gz > SHA256SUMS
+```
+
+For PostgreSQL backups, include `database.dump` in the checksum list:
+
+```bash
+sha256sum database.dump uploads.tar.gz > SHA256SUMS
 ```
 
 Add any optional theme archives and marker files to the checksum list if they exist. Store a copy of the checksum file with the backup.
