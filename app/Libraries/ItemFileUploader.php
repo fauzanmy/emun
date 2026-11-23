@@ -183,6 +183,9 @@ class ItemFileUploader
 			throw new RuntimeException('Invalid file kind.');
 		}
 
+		// Only original files can be marked as primary.
+		$isPrimary = $kind === 'original' && $isPrimary;
+
 		$mimeType = $this->getMimeType($file);
 
 		if (
@@ -1008,6 +1011,9 @@ class ItemFileUploader
 
 		$oldKind = (string) $file['kind'];
 		$itemId = (int) $file['item_id'];
+
+		// Only original files can be marked as primary.
+		$isPrimary = $newKind === 'original' && $isPrimary;
 
 		if (
 			$newKind === 'thumbnail'

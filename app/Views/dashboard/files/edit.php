@@ -59,12 +59,32 @@
 				<input
 					type="checkbox"
 					name="is_primary"
+					id="is_primary"
 					value="1"
 					<?= ! empty($file['is_primary']) ? 'checked' : '' ?>
 				>
 				Primary File
 			</label>
 		</p>
+
+		<script>
+			const kindSelect = document.getElementById('kind');
+			const primaryCheckbox = document.getElementById('is_primary');
+
+			function updatePrimaryAvailability() {
+				const isOriginal = kindSelect.value === 'original';
+
+				primaryCheckbox.disabled = !isOriginal;
+
+				if (!isOriginal) {
+					primaryCheckbox.checked = false;
+				}
+			}
+
+			kindSelect.addEventListener('change', updatePrimaryAvailability);
+
+			updatePrimaryAvailability();
+		</script>
 
 		<button type="submit">
 			Save
