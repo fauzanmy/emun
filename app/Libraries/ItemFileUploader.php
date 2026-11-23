@@ -165,7 +165,8 @@ class ItemFileUploader
 	 *     file_id:int,
 	 *     path:string,
 	 *     mime_type:string,
-	 *     extension:string
+	 *     extension:string,
+	 *     thumbnail_sync_failed:bool
 	 * }
 	 */
 	public function upload(
@@ -225,6 +226,7 @@ class ItemFileUploader
 
 		$fileId = null;
 		$stored = false;
+		$thumbnailSyncFailed = false;
 
 		try {
 			$checksum = hash_file('sha256', $temporaryPath);
@@ -288,21 +290,24 @@ class ItemFileUploader
 					$fileId
 				);
 
-				$this->thumbnailSynchronizer->sync($itemId);
+				$thumbnailSyncFailed = ! $this->thumbnailSynchronizer->sync($itemId);
 			} elseif (
 				$kind === 'original'
 				&& $this->isImageMimeType($mimeType)
 			) {
 				$this->generatePrimaryOriginalThumbnail($itemId);
-				$this->thumbnailSynchronizer->sync($itemId);
+
+				$thumbnailSyncFailed = ! $this->thumbnailSynchronizer->sync($itemId);
 			}
 
 			return [
-				'file_id'   => $fileId,
-				'path'      => $relativePath,
-				'mime_type' => $mimeType,
-				'extension' => $extension,
+				'file_id'                => $fileId,
+				'path'                   => $relativePath,
+				'mime_type'              => $mimeType,
+				'extension'              => $extension,
+				'thumbnail_sync_failed'  => $thumbnailSyncFailed,
 			];
+
 		} catch (Throwable $e) {
 			if ($fileId !== null) {
 				$this->fileModel->delete($fileId);

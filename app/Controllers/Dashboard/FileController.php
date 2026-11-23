@@ -152,7 +152,7 @@ class FileController extends BaseController
 		$kind = $this->request->getPost('kind');
 
 		try {
-			$this->fileUploader->upload(
+			$uploadResult = $this->fileUploader->upload(
 				$itemId,
 				$uploadedFile,
 				$kind,
@@ -174,6 +174,16 @@ class FileController extends BaseController
 				->with('errors', [
 					'file' => $e->getMessage(),
 				]);
+		}
+
+		if ($uploadResult['thumbnail_sync_failed']) {
+			return redirect()
+				->route('dashboard.files.index', [$itemId])
+				->with(
+					'warning',
+					'File uploaded successfully, but public thumbnail synchronization failed. '
+					. 'Please check the application log.'
+				);
 		}
 
 		return redirect()
