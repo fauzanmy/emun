@@ -184,16 +184,18 @@ This example creates an unencrypted copy. The backup destination must therefore 
 
 ### 3.6 Record backup contents and checksums
 
-Create checksums for the backup artifacts:
+Create checksums for the backup artifacts.
+
+For MySQL/MariaDB:
 
 ```bash
 cd "$BACKUP_ROOT/$DATE"
 sha256sum database.sql.gz uploads.tar.gz > SHA256SUMS
 ```
-
-For PostgreSQL backups, include `database.dump` in the checksum list:
+For PostgreSQL:
 
 ```bash
+cd "$BACKUP_ROOT/$DATE"
 sha256sum database.dump uploads.tar.gz > SHA256SUMS
 ```
 
@@ -219,7 +221,7 @@ A backup job that has not been tested by restoring it should not be treated as a
 
 Before restoring:
 
-- Confirm the target server has a compatible PHP version, required extensions, and MySQL/MariaDB support.
+- Confirm the target server has a compatible PHP version, required extensions, and support for the database driver used by the source installation (MySQL/MariaDB or PostgreSQL).
 - Deploy the matching Emun application release and its Composer dependencies.
 - Have the correct production `.env` file and database credentials available.
 - Confirm that the target database is the intended database. A restore overwrites its contents.
@@ -231,7 +233,7 @@ Do not run the Installation Wizard over an existing production database as a res
 
 ## 6. Restore the Database and Files
 
-The following sequence assumes a Linux server, a MySQL/MariaDB database, and a full backup archive created by the procedure above.
+The following sequence assumes a Linux server and a full backup archive created by the procedure above. Select the database-specific restore commands that match the source installation. Do not restore a MySQL/MariaDB dump into PostgreSQL or a PostgreSQL dump into MySQL/MariaDB.
 
 ### 6.1 Put the application offline
 
@@ -245,8 +247,13 @@ From the backup directory:
 
 ```bash
 sha256sum -c SHA256SUMS
-gzip -t database.sql.gz
 tar -tzf uploads.tar.gz >/dev/null
+
+# MySQL / MariaDB
+gzip -t database.sql.gz
+
+# PostgreSQL
+pg_restore --list database.dump >/dev/null
 ```
 
 Do not proceed if a checksum or archive validation fails. Locate another valid backup.
@@ -257,6 +264,8 @@ Create an empty database using a character set and collation compatible with the
 
 Example only:
 
+For MySQL/MariaDB:
+
 ```sql
 CREATE DATABASE emun_production
   CHARACTER SET utf8mb4
@@ -264,6 +273,52 @@ CREATE DATABASE emun_production
 ```
 
 If the database already exists, take a separate backup before replacing its contents. Do not import into a database that contains unrelated application data.
+
+For PostgreSQL, create an empty database owned by the intended application database user:
+
+```bash
+createdb \
+  --host="localhost" \
+  --port="5432" \
+  --username="postgres" \
+  "emun_production"
+```
+
+Use the actual PostgreSQL administrator account, database name, and ownership policy for the target environment. The application database user must have the privileges required by Emun migrations and runtime operations.
+
+
+### 5. Bagian 6.4 — Import the database dump
+
+```bash
+For MySQL/MariaDB:
+
+```bash
+gunzip -c database.sql.gz | mysql \
+  --user="emun_restore" \
+  --password \
+  "emun_production"
+```
+
+For PostgreSQL:
+
+```bash
+pg_restore \
+  --host="localhost" \
+  --port="5432" \
+  --username="postgres" \
+  --dbname="emun_production" \
+  --no-owner \
+  --no-acl \
+  --clean \
+  --if-exists \
+  database.dump
+```
+
+Enter the database password when prompted. Use the actual database account and database name for the target environment.
+
+The PostgreSQL restore command assumes the target database has already been created. The --clean --if-exists options remove existing objects included in the dump before recreating them. Use this only with the intended empty or replaceable target database.
+
+Check the import exit status and inspect the database/server logs if it fails. Do not bring the application online with a partially imported database.
 
 ### 6.4 Import the database dump
 
