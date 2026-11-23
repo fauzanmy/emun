@@ -414,11 +414,13 @@ class FileController extends BaseController
 		$isPrimary = (bool) $this->request->getPost('is_primary');
 
 		try {
-			if (! $this->fileUploader->updateFileKind(
+			$updateResult = $this->fileUploader->updateFileKind(
 				$id,
 				$newKind,
 				$isPrimary
-			)) {
+			);
+
+			if (! $updateResult['updated']) {
 				return redirect()
 					->back()
 					->with('error', 'File could not be updated.');
@@ -439,6 +441,16 @@ class FileController extends BaseController
 				->with('errors', [
 					'kind' => $e->getMessage(),
 				]);
+		}
+
+		if ($updateResult['thumbnail_sync_failed']) {
+			return redirect()
+				->route('dashboard.files.index', [$file['item_id']])
+				->with(
+					'warning',
+					'File updated successfully, but public thumbnail synchronization failed. '
+					. 'Please check the application log.'
+				);
 		}
 
 		return redirect()
@@ -680,10 +692,37 @@ class FileController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		if (! $this->fileUploader->deleteFile($id)) {
+		try {
+			$deleteResult = $this->fileUploader->deleteFile($id);
+		} catch (\Throwable $e) {
+			log_message(
+				'error',
+				'File deletion failed for file {fileId}: {message}',
+				[
+					'fileId'  => $id,
+					'message' => $e->getMessage(),
+				]
+			);
+
 			return redirect()
 				->back()
 				->with('error', 'Failed to delete file.');
+		}
+
+		if (! $deleteResult['deleted']) {
+			return redirect()
+				->back()
+				->with('error', 'Failed to delete file.');
+		}
+
+		if ($deleteResult['thumbnail_sync_failed']) {
+			return redirect()
+				->route('dashboard.files.index', [$file['item_id']])
+				->with(
+					'warning',
+					'File deleted successfully, but public thumbnail synchronization failed. '
+					. 'Please check the application log.'
+				);
 		}
 
 		return redirect()

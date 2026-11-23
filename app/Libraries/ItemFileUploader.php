@@ -898,19 +898,19 @@ class ItemFileUploader
 	/**
 	 * Rebuild generated thumbnail when no manual thumbnail exists.
 	 */
-	public function refreshThumbnail(int $itemId): void
+	public function refreshThumbnail(int $itemId): bool
 	{
 		if ($this->findManualThumbnail($itemId) === null) {
 			$this->generatePrimaryOriginalThumbnail($itemId);
 		}
 
-		$this->thumbnailSynchronizer->sync($itemId);
+		return $this->thumbnailSynchronizer->sync($itemId);
 	}
 
 	/**
 	 * Remove manual thumbnail and restore generated thumbnail if possible.
 	 */
-	public function removeManualCover(int $itemId): void
+	public function removeManualCover(int $itemId): bool
 	{
 		$files = $this->fileModel
 			->where('item_id', $itemId)
@@ -931,20 +931,28 @@ class ItemFileUploader
 
 		$this->deleteRecordsAndFiles($manualFiles);
 
-		$this->refreshThumbnail($itemId);
+		return $this->refreshThumbnail($itemId);
 	}
 
 	/**
 	 * Delete a file record and its physical file.
 	 *
 	 * Removing an original or thumbnail refreshes the preferred thumbnail.
+	 *
+	 * @return array{
+	 *     deleted:bool,
+	 *     thumbnail_sync_failed:bool
+	 * }
 	 */
-	public function deleteFile(int $fileId): bool
+	public function deleteFile(int $fileId): array
 	{
 		$file = $this->fileModel->find($fileId);
 
 		if ($file === null) {
-			return false;
+			return [
+				'deleted' => false,
+				'thumbnail_sync_failed' => false,
+			];
 		}
 
 		$itemId = (int) $file['item_id'];
@@ -952,11 +960,16 @@ class ItemFileUploader
 
 		$this->deleteRecordsAndFiles([$file]);
 
+		$thumbnailSyncFailed = false;
+
 		if (in_array($kind, ['original', 'thumbnail'], true)) {
-			$this->refreshThumbnail($itemId);
+			$thumbnailSyncFailed = ! $this->refreshThumbnail($itemId);
 		}
 
-		return true;
+		return [
+			'deleted' => true,
+			'thumbnail_sync_failed' => $thumbnailSyncFailed,
+		];
 	}
 
 	/**
@@ -964,11 +977,18 @@ class ItemFileUploader
 	 *
 	 * When a file becomes a thumbnail, it is treated as a manual thumbnail.
 	 */
+
+	/**
+	 * @return array{
+	 *     updated:bool,
+	 *     thumbnail_sync_failed:bool
+	 * }
+	 */
 	public function updateFileKind(
 		int $fileId,
 		string $newKind,
 		bool $isPrimary
-	): bool {
+	): array {
 		if (! in_array(
 			$newKind,
 			['original', 'thumbnail', 'attachment'],
@@ -980,7 +1000,10 @@ class ItemFileUploader
 		$file = $this->fileModel->find($fileId);
 
 		if ($file === null) {
-			return false;
+			return [
+				'updated' => false,
+				'thumbnail_sync_failed' => false,
+			];
 		}
 
 		$oldKind = (string) $file['kind'];
@@ -1064,6 +1087,8 @@ class ItemFileUploader
 			throw $e;
 		}
 
+		$thumbnailSyncFailed = false;
+
 		if ($newKind === 'thumbnail') {
 			$this->removePreviousFiles(
 				$itemId,
@@ -1071,20 +1096,19 @@ class ItemFileUploader
 				$fileId
 			);
 
-			$this->thumbnailSynchronizer->sync($itemId);
-
-			return true;
-		}
-
-		if (
+			$thumbnailSyncFailed = ! $this->thumbnailSynchronizer->sync($itemId);
+		} elseif (
 			$oldKind === 'thumbnail'
 			|| $oldKind === 'original'
 			|| $newKind === 'original'
 		) {
-			$this->refreshThumbnail($itemId);
+			$thumbnailSyncFailed = ! $this->refreshThumbnail($itemId);
 		}
 
-		return true;
+		return [
+			'updated' => true,
+			'thumbnail_sync_failed' => $thumbnailSyncFailed,
+		];
 	}
 
 	/**

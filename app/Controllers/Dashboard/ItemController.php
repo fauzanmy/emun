@@ -1030,7 +1030,17 @@ class ItemController extends BaseController
 					->with('warning', $message);
 			}
 		} elseif ($this->request->getPost('remove_cover') === '1') {
-			$this->fileUploader->removeManualCover($id);
+			$thumbnailSynced = $this->fileUploader->removeManualCover($id);
+
+			if (! $thumbnailSynced) {
+				return redirect()
+					->route('dashboard.items.index')
+					->with(
+						'warning',
+						'Item updated and manual cover removed, but public thumbnail synchronization failed. '
+						. 'Please check the application log.'
+					);
+			}
 		}
 
 		// Re-evaluate publication status and collection visibility.
