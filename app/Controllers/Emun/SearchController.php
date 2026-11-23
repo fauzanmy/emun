@@ -66,13 +66,19 @@ class SearchController extends BaseController
 		*/
 
 		if ($keyword !== '') {
+			$db = db_connect();
+
+			$metadataCastType = $db->DBDriver === 'Postgre'
+				? 'TEXT'
+				: 'CHAR';
+
 			$builder
 				->groupStart()
 					->like('items.title', $keyword)
 					->orLike('items.creator', $keyword)
 					->orLike('collections.name', $keyword)
 					->orWhere(
-						'LOWER(CAST(items.metadata AS CHAR)) LIKE',
+						'LOWER(CAST(items.metadata AS ' . $metadataCastType . ')) LIKE',
 						'%' . strtolower($keyword) . '%'
 					)
 				->groupEnd();
