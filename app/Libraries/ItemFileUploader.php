@@ -282,6 +282,24 @@ class ItemFileUploader
 
 			$fileId = (int) $insertedId;
 
+			if ($kind === 'original' && $isPrimary) {
+				$updated = db_connect()
+					->table('item_files')
+					->where('item_id', $itemId)
+					->where('kind', 'original')
+					->where('id !=', $fileId)
+					->where('is_primary', true)
+					->update([
+						'is_primary' => false,
+					]);
+
+				if ($updated === false) {
+					throw new RuntimeException(
+						'Failed to update previous primary original files.'
+					);
+				}
+			}
+
 			if ($kind === 'thumbnail') {
 				// Manual thumbnail replaces all existing thumbnails.
 				$this->removePreviousFiles(
