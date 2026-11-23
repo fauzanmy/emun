@@ -18,6 +18,11 @@ use App\Libraries\ItemFileUploader;
 
 use Config\ItemTypes;
 
+use App\Libraries\Storage\StorageManager;
+use Throwable;
+
+use App\Libraries\ThumbnailVisibilitySynchronizer;
+
 class ItemController extends BaseController
 {
 
@@ -25,6 +30,8 @@ class ItemController extends BaseController
 	protected CollectionModel $collectionModel;
 
 	protected ItemFileUploader $fileUploader;
+
+	protected StorageManager $storageManager;
 
 	protected array $availableItemTypes = [
 		'general'  => 'General',
@@ -36,12 +43,22 @@ class ItemController extends BaseController
 		'dataset'  => 'Dataset',
 	];
 
+	/**
+	 * @var \App\Libraries\ThumbnailVisibilitySynchronizer
+	 */
+	protected $thumbnailSynchronizer;
+
 	// Constructor
 	public function __construct()
 	{
 		$this->itemModel = new ItemModel();
 		$this->collectionModel = new CollectionModel();
 		$this->fileUploader = new ItemFileUploader();
+		$this->storageManager = service('storage');
+
+		$this->thumbnailSynchronizer = new ThumbnailVisibilitySynchronizer(
+			$this->storageManager
+		);
 	}
 
 	// Resolve item Type
@@ -66,6 +83,34 @@ class ItemController extends BaseController
 		$value = $this->request->getPost($key);
 
 		return is_string($value) ? trim($value) : '';
+	}
+
+	/**
+	 * Resolve item status while enforcing transition permissions.
+	 *
+	 * New items default to draft unless the user can publish them.
+	 */
+	private function resolveStatus(
+		string $requestedStatus,
+		?string $currentStatus = null
+	): string {
+		// Editing content without changing status does not require
+		// publish/unpublish permission.
+		if ($currentStatus !== null && $requestedStatus === $currentStatus) {
+			return $currentStatus;
+		}
+
+		if ($requestedStatus === 'published') {
+			$this->requirePermission('items.publish');
+		} elseif (
+			$currentStatus === 'published'
+			|| $requestedStatus === 'archived'
+		) {
+			$this->requirePermission('items.unpublish');
+		}
+
+		// ItemModel validates the allowed status values.
+		return $requestedStatus;
 	}
 
 	/**
@@ -208,8 +253,10 @@ class ItemController extends BaseController
 
 	/**
 	 * Permanently delete a trashed item together with its file records,
-	 * counters, and physical files. Returns false if the item does not
-	 * exist or is not in the trash.
+	 * counters, and physical files.
+	 *
+	 * Physical files are deleted through the configured storage disk,
+	 * after the database transaction has committed.
 	 */
 	private function purgeItem(int $id): bool
 	{
@@ -231,39 +278,97 @@ class ItemController extends BaseController
 
 		$fileModel = new ItemFileModel();
 
-		$paths = array_column(
-			$fileModel->where('item_id', $id)->findAll(),
-			'path'
-		);
+		$files = $fileModel
+			->where('item_id', $id)
+			->findAll();
 
-		$db = \Config\Database::connect();
-		$db->transStart();
+		// Collect storage metadata before deleting database records.
+		$storedFiles = [];
 
-		$fileModel->where('item_id', $id)->delete();
-		(new ItemCounterModel())->where('item_id', $id)->delete();
-		$model->delete($id, true);
+		foreach ($files as $file) {
+			$path = $file['path'] ?? null;
 
-		$db->transComplete();
+			if (! is_string($path) || trim($path) === '') {
+				log_message(
+					'error',
+					'Invalid file path while purging item {itemId}.',
+					['itemId' => $id]
+				);
 
-		if ($db->transStatus() === false) {
-			return false;
-		}
-
-		// Remove physical files only after the database commit succeeded.
-		foreach ($paths as $path) {
-			$fullPath = WRITEPATH . 'uploads/' . $path;
-
-			if (! is_file($fullPath)) {
 				continue;
 			}
 
-			if (! @unlink($fullPath)) {
+			// Legacy records without a disk value are assumed to use
+			// the original local storage disk.
+			$diskName = $file['disk'] ?? 'local';
+
+			if (! is_string($diskName) || trim($diskName) === '') {
+				$diskName = 'local';
+			}
+
+			$storedFiles[] = [
+				'disk' => $diskName,
+				'path' => $path,
+			];
+		}
+
+		$db = \Config\Database::connect();
+
+		if (! $db->transBegin()) {
+			return false;
+		}
+
+		try {
+			$fileModel->where('item_id', $id)->delete();
+
+			(new ItemCounterModel())
+				->where('item_id', $id)
+				->delete();
+
+			$model->delete($id, true);
+
+			if ($db->transStatus() === false) {
+				throw new \RuntimeException(
+					'Database transaction failed while purging item.'
+				);
+			}
+
+			if (! $db->transCommit()) {
+				throw new \RuntimeException(
+					'Unable to commit item purge transaction.'
+				);
+			}
+		} catch (Throwable $e) {
+			$db->transRollback();
+
+			log_message(
+				'error',
+				'Failed to purge item {itemId}: {message}',
+				[
+					'itemId'  => $id,
+					'message' => $e->getMessage(),
+				]
+			);
+
+			return false;
+		}
+
+		// Database deletion succeeded. Remove physical objects afterward.
+		foreach ($storedFiles as $file) {
+			try {
+				$disk = $this->storageManager->disk($file['disk']);
+
+				$disk->delete($file['path']);
+			} catch (Throwable $e) {
 				log_message(
 					'error',
-					'Failed to permanently delete item file: {path} (item ID: {itemId})',
+					'Failed to delete file while purging item {itemId}. '
+					. 'Disk: {disk}, Path: {path}, Error: {message}',
 					[
-						'path'   => $fullPath,
-						'itemId' => $id,
+						'itemId'  => $id,
+						'disk'    => $file['disk'],
+						'path'    => $file['path'],
+						'message' => $e->getMessage(),
 					]
 				);
 			}
@@ -318,7 +423,7 @@ class ItemController extends BaseController
 	}
 
 	/**
-	 * Validate an optional manual cover upload.
+	 * Validate an optional file upload for the item.
 	 */
 	private function validateCover(): bool
 	{
@@ -328,64 +433,62 @@ class ItemController extends BaseController
 			return true;
 		}
 
+		if (! $cover->isValid() || $cover->hasMoved()) {
+			return $this->validate([
+				'cover' => [
+					'rules' => 'uploaded[cover]',
+					'errors' => [
+						'uploaded' => 'The uploaded file is invalid.',
+					],
+				],
+			]);
+		}
+
+		$maxSize = 102400; // 100 MiB, in KB for CI4 max_size
+
 		return $this->validate([
 			'cover' => [
-				'rules' => 'uploaded[cover]|is_image[cover]|mime_in[cover,image/jpeg,image/png,image/webp]|max_size[cover,10240]',
+				'rules' => "uploaded[cover]|max_size[cover,{$maxSize}]",
 				'errors' => [
-					'uploaded' => 'Please select a cover image.',
-					'is_image' => 'The cover must be a valid image.',
-					'mime_in'  => 'Cover must be JPEG, PNG, or WebP.',
-					'max_size' => 'Cover image must not exceed 10 MB.',
+					'uploaded' => 'Please select a file.',
+					'max_size' => 'The uploaded file must not exceed 100 MB.',
 				],
 			],
 		]);
 	}
 
 	/**
-	 * Find the manually uploaded cover.
+	 * Find the manually uploaded thumbnail.
 	 */
 	private function findManualCover(int $itemId): ?array
 	{
-		return (new ItemFileModel())
+		$files = (new ItemFileModel())
 			->where('item_id', $itemId)
-			->where('kind', 'preview')
+			->where('kind', 'thumbnail')
 			->orderBy('id', 'DESC')
-			->first();
+			->findAll();
+
+		foreach ($files as $file) {
+			$metadata = ItemFileModel::decodeMetadata(
+				$file['metadata'] ?? null
+			);
+
+			if (($metadata['source'] ?? null) === 'manual') {
+				return $file;
+			}
+		}
+
+		return null;
 	}
 
 	/**
-	 * Find the best available image for the dashboard cover.
+	 * Find the preferred thumbnail for dashboard display.
 	 *
-	 * Priority:
-	 * 1. Generated thumbnail from manual cover.
-	 * 2. Original manual cover.
-	 * 3. Generated thumbnail from original file.
+	 * Manual thumbnail has priority over generated thumbnail.
 	 */
 	private function findCoverImage(int $itemId): ?array
 	{
-		$coverThumbnail = (new ItemFileModel())
-			->where('item_id', $itemId)
-			->where('kind', 'thumbnail')
-			->like('original_name', 'Cover Thumbnail - ', 'after')
-			->orderBy('id', 'DESC')
-			->first();
-
-		if ($coverThumbnail !== null) {
-			return $coverThumbnail;
-		}
-
-		$manualCover = $this->findManualCover($itemId);
-
-		if ($manualCover !== null) {
-			return $manualCover;
-		}
-
-		return (new ItemFileModel())
-			->where('item_id', $itemId)
-			->where('kind', 'thumbnail')
-			->like('original_name', 'Thumbnail - ', 'after')
-			->orderBy('id', 'DESC')
-			->first();
+		return (new ItemFileModel())->findPreferredThumbnail($itemId);
 	}
 
 	// Index
@@ -633,7 +736,9 @@ class ItemController extends BaseController
 			'slug'             => $this->itemModel->generateUniqueSlug($title),
 			'item_type'        => $this->postString('item_type'),
 			'item_date'        => $itemDate !== '' ? $itemDate : null,
-			'status'           => $this->postString('status'),
+			'status' 		   => $this->resolveStatus(
+									$this->postString('status')
+								  ),
 			'creator'          => $ownerData['creator'],
 			'metadata_schema'  => $selectedSchema,
 			'metadata'         => json_encode($metadata, JSON_UNESCAPED_UNICODE),
@@ -659,12 +764,13 @@ class ItemController extends BaseController
 				$this->fileUploader->upload(
 					$itemId,
 					$cover,
-					'preview'
+					'original',
+					true
 				);
 			} catch (\Throwable $e) {
 				log_message(
 					'error',
-					'Cover upload failed for item {itemId}: {message}',
+					'File upload failed for item {itemId}: {message}',
 					[
 						'itemId'  => $itemId,
 						'message' => $e->getMessage(),
@@ -673,8 +779,21 @@ class ItemController extends BaseController
 
 				return redirect()
 					->route('dashboard.items.edit', [$itemId])
-					->with('warning', 'Item created, but cover upload failed.');
+					->with('warning', 'Item created, but file upload failed.');
 			}
+		}
+
+		// Re-evaluate publication status and collection visibility.
+		$thumbnailSynced = $this->thumbnailSynchronizer->sync($itemId);
+
+		if (! $thumbnailSynced) {
+			return redirect()
+				->route('dashboard.items.index')
+				->with(
+					'warning',
+					'Item created, but public thumbnail synchronization failed. '
+					. 'Please check the application log.'
+			);
 		}
 
 		return redirect()
@@ -710,11 +829,7 @@ class ItemController extends BaseController
 
 		$fileModel = new ItemFileModel();
 
-		$manualCover = $fileModel
-			->where('item_id', $id)
-			->where('kind', 'preview')
-			->orderBy('id', 'DESC')
-			->first();
+		$manualCover = $this->findManualCover($id);
 
 		return view('dashboard/items/edit', [
 			'item'           => $item,
@@ -793,7 +908,7 @@ class ItemController extends BaseController
 			! auth()->user()->can('items.edit.all')
 			&& (int) $item['owner_id'] !== (int) auth()->id()
 		) {
-			throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+			throw PageNotFoundException::forPageNotFound();
 		}
 
 		$selectedSchema = $this->resolveItemType(
@@ -817,18 +932,19 @@ class ItemController extends BaseController
 					->with('errors', $ownerData['errors']);
 			}
 		} else {
-			// Author cannot change the ownership of an existing item.
 			$ownerData = [
 				'owner_id' => $item['owner_id'],
 				'creator'  => $item['creator'],
 			];
 		}
 
-		$collectionValue = $this->postString('collection_id');
-		$collectionId    = $this->resolveCollectionId();
-		$status          = $this->postString('status');
+		$collectionValue	= $this->postString('collection_id');
+		$collectionId		= $this->resolveCollectionId();
+		$status				= $this->resolveStatus(
+							  $this->postString('status'),
+								(string) $item['status']
+							  );
 
-		// Reject an invalid non-empty Collection value.
 		if ($collectionValue !== '' && $collectionId === null) {
 			return redirect()
 				->back()
@@ -838,7 +954,6 @@ class ItemController extends BaseController
 				]);
 		}
 
-		// Only Draft items may be saved without a Collection.
 		if ($status !== 'draft' && $collectionId === null) {
 			return redirect()
 				->back()
@@ -848,14 +963,10 @@ class ItemController extends BaseController
 				]);
 		}
 
-		$metadata = $this->collectMetadata(
-			$selectedSchema
-		);
+		$metadata = $this->collectMetadata($selectedSchema);
 
 		$title = $this->postString('title');
-
 		$description = $this->postString('description');
-
 		$itemDate = $this->postString('item_date');
 
 		$data = [
@@ -869,7 +980,10 @@ class ItemController extends BaseController
 			'status'          => $status,
 			'creator'         => $ownerData['creator'],
 			'metadata_schema' => $selectedSchema,
-			'metadata'        => json_encode($metadata, JSON_UNESCAPED_UNICODE),
+			'metadata'        => json_encode(
+				$metadata,
+				JSON_UNESCAPED_UNICODE
+			),
 		];
 
 		if (! $this->itemModel->update($id, $data)) {
@@ -890,24 +1004,56 @@ class ItemController extends BaseController
 				$this->fileUploader->upload(
 					$id,
 					$cover,
-					'preview'
+					'thumbnail'
 				);
 			} catch (\Throwable $e) {
 				log_message(
 					'error',
-					'Cover replacement failed for item {itemId}: {message}',
+					'Thumbnail replacement failed for item {itemId}: {message}',
 					[
 						'itemId'  => $id,
 						'message' => $e->getMessage(),
 					]
 				);
 
+				$thumbnailSynced = $this->thumbnailSynchronizer->sync($id);
+
+				$message = 'Item updated, but thumbnail replacement failed.';
+
+				if (! $thumbnailSynced) {
+					$message .= ' Public thumbnail synchronization also failed. '
+						. 'Please check the application log.';
+				}
+
 				return redirect()
 					->back()
-					->with('warning', 'Item updated, but cover replacement failed.');
+					->with('warning', $message);
 			}
 		} elseif ($this->request->getPost('remove_cover') === '1') {
-			$this->fileUploader->removeManualCover($id);
+			$thumbnailSynced = $this->fileUploader->removeManualCover($id);
+
+			if (! $thumbnailSynced) {
+				return redirect()
+					->route('dashboard.items.index')
+					->with(
+						'warning',
+						'Item updated and manual cover removed, but public thumbnail synchronization failed. '
+						. 'Please check the application log.'
+					);
+			}
+		}
+
+		// Re-evaluate publication status and collection visibility.
+		$thumbnailSynced = $this->thumbnailSynchronizer->sync($id);
+
+		if (! $thumbnailSynced) {
+			return redirect()
+				->route('dashboard.items.index')
+				->with(
+					'warning',
+					'Item updated, but public thumbnail synchronization failed. '
+					. 'Please check the application log.'
+				);
 		}
 
 		return redirect()
@@ -930,7 +1076,7 @@ class ItemController extends BaseController
 			! auth()->user()->can('items.view.all')
 			&& (int) $item['owner_id'] !== (int) auth()->id()
 		) {
-			throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+			throw PageNotFoundException::forPageNotFound();
 		}
 
 		$coverImage = $this->findCoverImage($id);
@@ -945,28 +1091,88 @@ class ItemController extends BaseController
 			'image/webp',
 		];
 
-		if (! in_array($coverImage['mime_type'], $allowedMimeTypes, true)) {
+		$mimeType = strtolower($coverImage['mime_type'] ?? '');
+
+		if (! in_array($mimeType, $allowedMimeTypes, true)) {
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$fullPath = WRITEPATH . 'uploads/' . $coverImage['path'];
+		try {
+			$diskName = ! empty($coverImage['disk'])
+				? $coverImage['disk']
+				: 'local';
 
-		if (! is_file($fullPath) || ! is_readable($fullPath)) {
-			throw PageNotFoundException::forPageNotFound();
+			$disk = $this->storageManager->disk($diskName);
+			$path = $coverImage['path'];
+
+			if (! $disk->exists($path)) {
+				throw PageNotFoundException::forPageNotFound();
+			}
+
+			$localPath = $disk->localPath($path);
+
+			// Local storage: serve the file directly through DownloadResponse.
+			if ($localPath !== null) {
+				if (! is_file($localPath) || ! is_readable($localPath)) {
+					throw PageNotFoundException::forPageNotFound();
+				}
+
+				return $this->response
+					->download($localPath, null)
+					->setFileName(
+						$coverImage['stored_name'] ?? basename($path)
+					)
+					->setContentType($mimeType, '')
+					->inline()
+					->setHeader('X-Content-Type-Options', 'nosniff')
+					->setHeader(
+						'Cache-Control',
+						'private, max-age=31536000, immutable'
+					);
+			}
+
+			// Remote storage: redirect to a short-lived signed URL.
+			$url = $disk->temporaryUrl(
+				$path,
+				new \DateTimeImmutable('+5 minutes'),
+				[
+					'ResponseContentDisposition' => 'inline',
+					'ResponseContentType' => $mimeType,
+					'ResponseCacheControl' => 'private, max-age=240',
+				]
+			);
+
+			if ($url === null) {
+				log_message(
+					'error',
+					'Unable to generate thumbnail URL for item {itemId}.',
+					['itemId' => $id]
+				);
+
+				return $this->response->setStatusCode(503);
+			}
+
+			return redirect()
+				->to($url)
+				->setHeader(
+					'Cache-Control',
+					'private, max-age=240'
+				);
+
+		} catch (\League\Flysystem\FilesystemException $e) {
+			log_message(
+				'error',
+				'Unable to read dashboard thumbnail for item {itemId}: {message}',
+				[
+					'itemId'  => $id,
+					'message' => $e->getMessage(),
+				]
+			);
+
+			return $this->response->setStatusCode(503);
 		}
-
-		$image = file_get_contents($fullPath);
-
-		if ($image === false) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-
-		return $this->response
-			->setHeader('Content-Type', $coverImage['mime_type'])
-			->setHeader('X-Content-Type-Options', 'nosniff')
-			->setHeader('Cache-Control', 'private, no-store')
-			->setBody($image);
 	}
+
 
 	// Delete
 	public function delete(int $id): RedirectResponse
@@ -986,6 +1192,19 @@ class ItemController extends BaseController
 			return redirect()
 				->back()
 				->with('error', 'Failed to delete item.');
+		}
+
+		// Re-evaluate publication status and collection visibility.
+		$thumbnailSynced = $this->thumbnailSynchronizer->sync($id);
+
+		if (! $thumbnailSynced) {
+			return redirect()
+				->route('dashboard.items.index')
+				->with(
+					'warning',
+					'Item deleted, but public thumbnail synchronization failed. '
+					. 'Please check the application log.'
+				);
 		}
 
 		return redirect()
@@ -1022,8 +1241,21 @@ class ItemController extends BaseController
 				->with('error', 'Failed to restore item.');
 		}
 
+		// Re-evaluate publication status and collection visibility.
+		$thumbnailSynced = $this->thumbnailSynchronizer->sync($id);
+
+		if (! $thumbnailSynced) {
+			return redirect()
+				->route('dashboard.items.index')
+				->with(
+					'warning',
+					'Item restored, but public thumbnail synchronization failed. '
+					. 'Please check the application log.'
+				);
+		}
+
 		return redirect()
-			->back()
+			->route('dashboard.items.index')
 			->with('success', 'Item restored.');
 	}
 
@@ -1122,25 +1354,33 @@ class ItemController extends BaseController
 
 		// Permanently delete selected trashed items.
 		if ($action === 'force_delete') {
-			$deleted = 0;
-			$failed  = 0;
+			$deleted     = 0;
+			$failed      = 0;
+			$syncFailed  = 0;
 
 			foreach ($itemIds as $id) {
-				if ($this->purgeItem($id)) {
-					$deleted++;
-				} else {
+				if (! $this->purgeItem($id)) {
 					$failed++;
+					continue;
+				}
+
+				$deleted++;
+
+				// The item no longer exists in the database.
+				// Synchronization must remove its public thumbnail copies.
+				if (! $this->thumbnailSynchronizer->sync((int) $id)) {
+					$syncFailed++;
 				}
 			}
 
-			if ($failed > 0) {
+			if ($failed > 0 || $syncFailed > 0) {
+				$message = $deleted . ' item(s) permanently deleted; '
+					. $failed . ' deletion(s) failed; '
+					. $syncFailed . ' thumbnail cleanup(s) failed.';
+
 				return redirect()
 					->back()
-					->with(
-						'warning',
-						$deleted . ' item(s) permanently deleted; '
-						. $failed . ' failed.'
-					);
+					->with('warning', $message);
 			}
 
 			return redirect()
@@ -1195,12 +1435,32 @@ class ItemController extends BaseController
 				->with('error', 'Bulk action transaction failed.');
 		}
 
+		$syncFailed = 0;
+
+		foreach ($itemIds as $itemId) {
+			if (! $this->thumbnailSynchronizer->sync((int) $itemId)) {
+				$syncFailed++;
+			}
+		}
+
 		$messages = [
 			'restore' => 'Items restored.',
 			'publish' => 'Items published.',
 			'archive' => 'Items archived.',
 			'delete'  => 'Items deleted.',
 		];
+
+		if ($syncFailed > 0) {
+			return redirect()
+				->back()
+				->with(
+					'warning',
+					$messages[$action]
+					. ' However, public thumbnail synchronization failed for '
+					. $syncFailed
+					. ' item(s). Please check the application log.'
+				);
+		}
 
 		return redirect()
 			->back()
@@ -1216,6 +1476,18 @@ class ItemController extends BaseController
 			return redirect()
 				->back()
 				->with('error', 'Item not found in trash or deletion failed.');
+		}
+
+		$thumbnailSynced = $this->thumbnailSynchronizer->sync($id);
+
+		if (! $thumbnailSynced) {
+			return redirect()
+				->back()
+				->with(
+					'warning',
+					'Item permanently deleted, but public thumbnail cleanup failed. '
+					. 'Please check the application log.'
+				);
 		}
 
 		return redirect()

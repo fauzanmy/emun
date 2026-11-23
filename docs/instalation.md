@@ -11,6 +11,7 @@ This guide explains how to install Emun on a local development environment or a 
   - `intl`
   - `mbstring`
   - `mysqli`
+  - `pgsql`
   - `fileinfo`
   - `json`
 
@@ -23,10 +24,15 @@ The wizard checks the required PHP version and extensions, the writable director
 
 ### Database
 
-- MySQL 8+
-- MariaDB 10.5+
+Emun supports:
 
-The current installation migration runner uses the CodeIgniter `MySQLi` database driver.
+- MySQL 8+ through the CodeIgniter `MySQLi` driver.
+- MariaDB 10.5+ through the CodeIgniter `MySQLi` driver.
+- PostgreSQL through the CodeIgniter `Postgre` driver.
+
+The corresponding PHP database extensions must be enabled.
+
+The current Installation Wizard requirements checker also requires the `mysqli` extension, including when PostgreSQL is selected. Therefore, both `mysqli` and `pgsql` must currently be available to install Emun with PostgreSQL through the wizard.
 
 ### Web server
 
@@ -135,7 +141,12 @@ php spark db:seed DatabaseSeeder
 
 ### Database connection fails
 
-Check the database host, port, database name, username, password, and ensure the MySQL/MariaDB service is running. Confirm that the database user has permission to create and modify tables.
+Check the selected database server and its connection settings:
+
+- MySQL/MariaDB: verify the host, port (default `3306`), database name, username, and password.
+- PostgreSQL: verify the host, port (default `5432`), database name, username, and password.
+
+Ensure the selected database service is running, the corresponding PHP extension is enabled, and the database user has permission to create and modify tables.
 
 ### Requirements check fails
 

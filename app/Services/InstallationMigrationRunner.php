@@ -20,10 +20,10 @@ class InstallationMigrationRunner
 
 			$db->initialize();
 
-			if ($db->DBDriver !== 'MySQLi') {
+			if (! in_array($db->DBDriver, ['MySQLi', 'Postgre'], true)) {
 				return [
 					'passed'  => false,
-					'message' => 'Only MySQLi database connections are supported.',
+					'message' => 'Unsupported database driver: ' . $db->DBDriver,
 				];
 			}
 

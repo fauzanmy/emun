@@ -1,11 +1,7 @@
 <?php
-
 /**
- * @file app/Views/dashboard/files/edit.php
- * 
- * @var array<string,mixed> $file
+ * @var array<string, mixed> $file
  */
-
 ?>
 
 <?= $this->extend('dashboard/baseof') ?>
@@ -13,6 +9,7 @@
 <?= $this->section('content') ?>
 
 <section>
+
 	<h1>Edit File</h1>
 
 	<p>
@@ -24,100 +21,82 @@
 	</p>
 
 	<form
-		action="<?= url_to(
-			'dashboard.files.update',
-			$file['id']
-		) ?>"
+		action="<?= url_to('dashboard.files.update', $file['id']) ?>"
 		method="post"
 	>
-
 		<?= csrf_field() ?>
 
 		<p>
-
-			<label for="kind">
-				Kind
-			</label>
-
+			<label for="kind">Kind</label>
 			<br>
 
-			<select
-				name="kind"
-				id="kind"
-			>
-
+			<select name="kind" id="kind" required>
 				<option
 					value="original"
-					<?= $file['kind'] === 'original'
-						? 'selected'
-						: '' ?>
+					<?= $file['kind'] === 'original' ? 'selected' : '' ?>
 				>
 					Original
 				</option>
 
 				<option
-					value="preview"
-					<?= $file['kind'] === 'preview'
-						? 'selected'
-						: '' ?>
-				>
-					Preview
-				</option>
-
-				<option
 					value="thumbnail"
-					<?= $file['kind'] === 'thumbnail'
-						? 'selected'
-						: '' ?>
+					<?= $file['kind'] === 'thumbnail' ? 'selected' : '' ?>
 				>
 					Thumbnail
 				</option>
 
 				<option
 					value="attachment"
-					<?= $file['kind'] === 'attachment'
-						? 'selected'
-						: '' ?>
+					<?= $file['kind'] === 'attachment' ? 'selected' : '' ?>
 				>
 					Attachment
 				</option>
-
 			</select>
-
 		</p>
 
 		<p>
-
 			<label>
-
 				<input
 					type="checkbox"
 					name="is_primary"
+					id="is_primary"
 					value="1"
-					<?= $file['is_primary']
-						? 'checked'
-						: '' ?>
+					<?= ! empty($file['is_primary']) ? 'checked' : '' ?>
 				>
-
 				Primary File
-
 			</label>
-
 		</p>
+
+		<script>
+			const kindSelect = document.getElementById('kind');
+			const primaryCheckbox = document.getElementById('is_primary');
+
+			function updatePrimaryAvailability() {
+				const isOriginal = kindSelect.value === 'original';
+
+				primaryCheckbox.disabled = !isOriginal;
+
+				if (!isOriginal) {
+					primaryCheckbox.checked = false;
+				}
+			}
+
+			kindSelect.addEventListener('change', updatePrimaryAvailability);
+
+			updatePrimaryAvailability();
+		</script>
 
 		<button type="submit">
 			Save
 		</button>
-
 	</form>
 
 	<p>
-		<a href="<?= url_to(
-			'dashboard.files.index',
-			$file['item_id']
-		) ?>">
+		<a href="<?= url_to('dashboard.files.index', $file['item_id']) ?>">
 			Cancel
 		</a>
 	</p>
+
 </section>
+
 <?= $this->endSection() ?>

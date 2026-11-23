@@ -86,6 +86,11 @@ class ItemFiles extends BaseMigration
 				'null'       => true,
 			],
 
+			'metadata' => [
+				'type' => 'JSON',
+				'null' => true,
+			],
+
 			'created_at' => [
 				'type' => 'DATETIME',
 				'null' => true,
@@ -117,7 +122,6 @@ class ItemFiles extends BaseMigration
 			CHECK (
 				kind IN (
 					'original',
-					'preview',
 					'thumbnail',
 					'attachment'
 				)

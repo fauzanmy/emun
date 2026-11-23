@@ -249,6 +249,41 @@ This ensures that only one theme's assets are publicly available at a time.
 
 ---
 
+# File Storage Architecture
+
+Emun separates file operations from the physical storage backend through a storage abstraction.
+
+The configured disks are:
+
+- `local` — stores objects beneath `writable/uploads/`.
+- `s3` — stores objects in an S3-compatible bucket, optionally beneath a configured prefix.
+
+`STORAGE_DEFAULT` selects the disk used for new uploads. Each `item_files` record also stores its own `disk` and relative `path`, so existing files continue to be read from the disk recorded for that file. Changing the default disk does not move existing objects.
+
+The storage layer is implemented by `StorageInterface`, with `LocalStorage` and `S3Storage` drivers resolved through `StorageManager`. Application file operations use this abstraction rather than assuming that every object is a local path.
+
+### File records and kinds
+
+The `item_files` table stores the file kind, original/stored names, disk, relative path, MIME type, extension, size, checksum, and optional JSON `metadata`.
+
+Allowed kinds are:
+
+- `original` — uploaded source file.
+- `thumbnail` — generated thumbnail or manually uploaded cover image.
+- `attachment` — additional file associated with an Item.
+
+A manual cover is not a separate `preview` kind. Both manual and generated thumbnails use `kind = thumbnail`; `metadata.source` distinguishes `manual` from `generated`.
+
+For supported raster images, metadata may contain `width`, `height`, and `format`. Thumbnail records also include `source`. Metadata is nullable and is not populated with image dimensions for non-image files.
+
+### Thumbnail delivery
+
+The master thumbnail remains on the storage disk recorded in `item_files`. A delivery copy is synchronized to `public/uploads/thumbnails/` only when the Item is published and its Collection is public. This public copy is generated output, not the authoritative master file.
+
+Use `php spark thumbnails:sync` to rebuild/synchronize public thumbnail copies after a restore or when required. See [Storage and File Management](storage.md) for disk configuration, upload paths, thumbnail generation, and operational details.
+
+---
+
 # Search Architecture
 
 The search engine operates on repository content.

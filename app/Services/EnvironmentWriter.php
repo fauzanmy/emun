@@ -33,8 +33,15 @@ class EnvironmentWriter
 		array $config,
 		string $baseURL
 	): bool {
-		$required = ['hostname', 'database', 'username', 'password', 'port'];
-
+		
+		$required = [
+			'driver',
+			'hostname',
+			'database',
+			'username',
+			'password',
+			'port',
+		];
 		foreach ($required as $key) {
 			if (! array_key_exists($key, $config)) {
 				throw new RuntimeException(
@@ -76,6 +83,17 @@ class EnvironmentWriter
 
 		$baseURL = rtrim($baseURL, '/') . '/';
 
+		$driver = $config['driver'] ?? null;
+
+		if (
+			! is_string($driver)
+			|| ! in_array($driver, ['MySQLi', 'Postgre'], true)
+		) {
+			throw new RuntimeException(
+				'Unsupported database driver.'
+			);
+		}
+
 		$values = [
 			'CI_ENVIRONMENT'              => 'production',
 			'app.baseURL'                 => $baseURL,
@@ -83,9 +101,16 @@ class EnvironmentWriter
 			'database.default.database'   => (string) $config['database'],
 			'database.default.username'   => (string) $config['username'],
 			'database.default.password'   => (string) $config['password'],
-			'database.default.DBDriver'   => 'MySQLi',
+			'database.default.DBDriver'   => $driver,
 			'database.default.port'       => (string) $port,
 		];
+
+		if ($driver === 'MySQLi') {
+			$values['database.default.charset'] = 'utf8mb4';
+		} else {
+			$values['database.default.charset'] = 'utf8';
+			$values['database.default.schema']  = 'public';
+		}
 
 		$content = $this->readEnvironmentFile();
 

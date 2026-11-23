@@ -6,286 +6,357 @@ namespace App\Libraries;
 
 class ThumbnailGenerator
 {
-    private const MAX_SIZE = 480;
+	private const MAX_SIZE = 480;
 
-    private const WEBP_QUALITY = 80;
+	private const WEBP_QUALITY = 80;
 
-    private const JPEG_QUALITY = 85;
+	private const JPEG_QUALITY = 85;
 
-    /**
-     * Generate a thumbnail from a raster image.
-     *
-     * Returns generated file information, or null on failure.
-     *
-     * @return array{
-     *     stored_name: string,
-     *     extension: string,
-     *     mime_type: string,
-     *     width: int,
-     *     height: int,
-     *     file_size: int,
-     *     full_path: string
-     * }|null
-     */
-    public function generate(
-        string $sourcePath,
-        string $destinationDirectory
-    ): ?array {
-        if (
-            ! extension_loaded('gd')
-            || ! is_file($sourcePath)
-            || ! is_readable($sourcePath)
-        ) {
-            return null;
-        }
+	private const MAX_SOURCE_DIMENSION = 10000;
 
-        $imageInfo = @getimagesize($sourcePath);
+	private const MAX_SOURCE_PIXELS = 8_000_000;
 
-        if ($imageInfo === false) {
-            return null;
-        }
+	private const MEMORY_BYTES_PER_PIXEL = 8;
 
-        $sourceContent = @file_get_contents($sourcePath);
+	private const MEMORY_RESERVE_BYTES = 8 * 1024 * 1024;
 
-        if ($sourceContent === false) {
-            return null;
-        }
+	/**
+	 * Generate a thumbnail from a raster image.
+	 *
+	 * Returns generated file information, or null on failure.
+	 *
+	 * @return array{
+	 *     stored_name: string,
+	 *     extension: string,
+	 *     mime_type: string,
+	 *     width: int,
+	 *     height: int,
+	 *     file_size: int,
+	 *     full_path: string
+	 * }|null
+	 */
+	public function generate(
+		string $sourcePath,
+		string $destinationDirectory
+	): ?array {
+		if (
+			! extension_loaded('gd')
+			|| ! is_file($sourcePath)
+			|| ! is_readable($sourcePath)
+		) {
+			return null;
+		}
 
-        $sourceImage = @imagecreatefromstring($sourceContent);
+		$imageInfo = @getimagesize($sourcePath);
 
-        unset($sourceContent);
+		if ($imageInfo === false) {
+			return null;
+		}
 
-        if ($sourceImage === false) {
-            return null;
-        }
+		$sourceWidth  = (int) ($imageInfo[0] ?? 0);
+		$sourceHeight = (int) ($imageInfo[1] ?? 0);
 
-        try {
-            // Apply JPEG EXIF orientation when the EXIF extension is available.
-            if (
-                ($imageInfo['mime'] ?? null) === 'image/jpeg'
-                && function_exists('exif_read_data')
-            ) {
-                $exif = @exif_read_data($sourcePath);
+		if (
+			$sourceWidth < 1
+			|| $sourceHeight < 1
+			|| $sourceWidth > self::MAX_SOURCE_DIMENSION
+			|| $sourceHeight > self::MAX_SOURCE_DIMENSION
+			|| $sourceWidth > intdiv(
+				self::MAX_SOURCE_PIXELS,
+				$sourceHeight
+			)
+		) {
+			return null;
+		}
 
-                $orientation = (int) ($exif['Orientation'] ?? 1);
+		if (! $this->hasEnoughMemory($sourceWidth, $sourceHeight)) {
+			return null;
+		}
 
-                $orientedImage = $this->applyExifOrientation(
-                    $sourceImage,
-                    $orientation
-                );
+		$sourceImage = match ($imageInfo['mime'] ?? '') {
+			'image/jpeg' => function_exists('imagecreatefromjpeg')
+				? @imagecreatefromjpeg($sourcePath)
+				: false,
 
-                if ($orientedImage === false) {
-                    return null;
-                }
+			'image/png' => function_exists('imagecreatefrompng')
+				? @imagecreatefrompng($sourcePath)
+				: false,
 
-                if ($orientedImage !== $sourceImage) {
-                    imagedestroy($sourceImage);
-                    $sourceImage = $orientedImage;
-                }
-            }
+			'image/webp' => function_exists('imagecreatefromwebp')
+				? @imagecreatefromwebp($sourcePath)
+				: false,
 
-            $sourceWidth  = imagesx($sourceImage);
-            $sourceHeight = imagesy($sourceImage);
+			default => false,
+		};
 
-            if ($sourceWidth < 1 || $sourceHeight < 1) {
-                return null;
-            }
+		if (! $sourceImage instanceof \GdImage) {
+			return null;
+		}
 
-            // Keep the original aspect ratio and never upscale.
-            $scale = min(
-                1,
-                self::MAX_SIZE / max($sourceWidth, $sourceHeight)
-            );
+		try {
+			// Apply JPEG EXIF orientation when the EXIF extension is available.
+			if (
+				($imageInfo['mime'] ?? null) === 'image/jpeg'
+				&& function_exists('exif_read_data')
+			) {
+				$exif = @exif_read_data($sourcePath);
 
-            $width  = max(1, (int) round($sourceWidth * $scale));
-            $height = max(1, (int) round($sourceHeight * $scale));
+				$orientation = (int) ($exif['Orientation'] ?? 1);
 
-            $thumbnail = imagecreatetruecolor($width, $height);
+				$orientedImage = $this->applyExifOrientation(
+					$sourceImage,
+					$orientation
+				);
 
-            if ($thumbnail === false) {
-                return null;
-            }
+				if ($orientedImage === false) {
+					return null;
+				}
 
-            try {
-                // Preserve transparency for formats that support alpha.
-                imagealphablending($thumbnail, false);
-                imagesavealpha($thumbnail, true);
+				if ($orientedImage !== $sourceImage) {
+					imagedestroy($sourceImage);
+					$sourceImage = $orientedImage;
+				}
+			}
 
-                $transparent = imagecolorallocatealpha(
-                    $thumbnail,
-                    0,
-                    0,
-                    0,
-                    127
-                );
+			$sourceWidth  = imagesx($sourceImage);
+			$sourceHeight = imagesy($sourceImage);
 
-                imagefill($thumbnail, 0, 0, $transparent);
+			if ($sourceWidth < 1 || $sourceHeight < 1) {
+				return null;
+			}
 
-                if (! imagecopyresampled(
-                    $thumbnail,
-                    $sourceImage,
-                    0,
-                    0,
-                    0,
-                    0,
-                    $width,
-                    $height,
-                    $sourceWidth,
-                    $sourceHeight
-                )) {
-                    return null;
-                }
+			// Keep the original aspect ratio and never upscale.
+			$scale = min(
+				1,
+				self::MAX_SIZE / max($sourceWidth, $sourceHeight)
+			);
 
-                if (! is_dir($destinationDirectory)) {
-                    if (
-                        ! @mkdir($destinationDirectory, 0755, true)
-                        && ! is_dir($destinationDirectory)
-                    ) {
-                        return null;
-                    }
-                }
+			$width  = max(1, (int) round($sourceWidth * $scale));
+			$height = max(1, (int) round($sourceHeight * $scale));
 
-                if (! is_writable($destinationDirectory)) {
-                    return null;
-                }
+			$thumbnail = imagecreatetruecolor($width, $height);
 
-                $storedName = bin2hex(random_bytes(16));
+			if ($thumbnail === false) {
+				return null;
+			}
 
-                $fullPath = rtrim($destinationDirectory, DIRECTORY_SEPARATOR)
-                    . DIRECTORY_SEPARATOR
-                    . $storedName;
+			try {
+				// Preserve transparency for formats that support alpha.
+				imagealphablending($thumbnail, false);
+				imagesavealpha($thumbnail, true);
 
-                // Prefer WebP. Fall back to JPEG if WebP encoding is unavailable
-                // or fails at runtime.
-                if (
-                    function_exists('imagewebp')
-                    && @imagewebp(
-                        $thumbnail,
-                        $fullPath . '.webp',
-                        self::WEBP_QUALITY
-                    )
-                ) {
-                    $extension = 'webp';
-                    $mimeType  = 'image/webp';
-                    $fullPath .= '.webp';
-                } else {
+				$transparent = imagecolorallocatealpha(
+					$thumbnail,
+					0,
+					0,
+					0,
+					127
+				);
 
-                    // Remove an incomplete WebP file before falling back to JPEG.
-                    @unlink($fullPath . '.webp');
+				imagefill($thumbnail, 0, 0, $transparent);
 
-                    // JPEG does not support transparency, so use a white background.
-                    $jpeg = imagecreatetruecolor($width, $height);
+				if (! imagecopyresampled(
+					$thumbnail,
+					$sourceImage,
+					0,
+					0,
+					0,
+					0,
+					$width,
+					$height,
+					$sourceWidth,
+					$sourceHeight
+				)) {
+					return null;
+				}
 
-                    if ($jpeg === false) {
-                        return null;
-                    }
+				if (! is_dir($destinationDirectory)) {
+					if (
+						! @mkdir($destinationDirectory, 0755, true)
+						&& ! is_dir($destinationDirectory)
+					) {
+						return null;
+					}
+				}
 
-                    try {
-                        $white = imagecolorallocate($jpeg, 255, 255, 255);
-                        imagefill($jpeg, 0, 0, $white);
+				if (! is_writable($destinationDirectory)) {
+					return null;
+				}
 
-                        if (! imagecopy(
-                            $jpeg,
-                            $thumbnail,
-                            0,
-                            0,
-                            0,
-                            0,
-                            $width,
-                            $height
-                        )) {
-                            return null;
-                        }
+				$storedName = bin2hex(random_bytes(16));
 
-                        if (! @imagejpeg(
-                            $jpeg,
-                            $fullPath . '.jpg',
-                            self::JPEG_QUALITY
-                        )) {
-                            @unlink($fullPath . '.jpg');
-                            return null;
-                        }
-                    } finally {
-                        imagedestroy($jpeg);
-                    }
+				$fullPath = rtrim($destinationDirectory, DIRECTORY_SEPARATOR)
+					. DIRECTORY_SEPARATOR
+					. $storedName;
 
-                    $extension = 'jpg';
-                    $mimeType  = 'image/jpeg';
-                    $fullPath .= '.jpg';
-                }
+				// Prefer WebP. Fall back to JPEG if WebP encoding is unavailable
+				// or fails at runtime.
+				if (
+					function_exists('imagewebp')
+					&& @imagewebp(
+						$thumbnail,
+						$fullPath . '.webp',
+						self::WEBP_QUALITY
+					)
+				) {
+					$extension = 'webp';
+					$mimeType  = 'image/webp';
+					$fullPath .= '.webp';
+				} else {
 
-                if (! is_file($fullPath)) {
-                    return null;
-                }
+					// Remove an incomplete WebP file before falling back to JPEG.
+					@unlink($fullPath . '.webp');
 
-                return [
-                    'stored_name' => basename($fullPath),
-                    'extension'   => $extension,
-                    'mime_type'   => $mimeType,
-                    'width'       => $width,
-                    'height'      => $height,
-                    'file_size'   => (int) filesize($fullPath),
-                    'full_path'   => $fullPath,
-                ];
-            } finally {
-                imagedestroy($thumbnail);
-            }
-        } catch (\Throwable $e) {
-            return null;
-        } finally {
-            imagedestroy($sourceImage);
-        }
-    }
+					// JPEG does not support transparency, so use a white background.
+					$jpeg = imagecreatetruecolor($width, $height);
 
-    /**
-     * Apply the orientation stored in JPEG EXIF metadata.
-     *
-     * @param \GdImage $image
-     * @return \GdImage|false
-     */
-    private function applyExifOrientation($image, int $orientation)
-    {
-        switch ($orientation) {
-            case 2:
-                imageflip($image, IMG_FLIP_HORIZONTAL);
-                break;
+					if ($jpeg === false) {
+						return null;
+					}
 
-            case 3:
-                return imagerotate($image, 180, 0);
+					try {
+						$white = imagecolorallocate($jpeg, 255, 255, 255);
+						imagefill($jpeg, 0, 0, $white);
 
-            case 4:
-                imageflip($image, IMG_FLIP_VERTICAL);
-                break;
+						if (! imagecopy(
+							$jpeg,
+							$thumbnail,
+							0,
+							0,
+							0,
+							0,
+							$width,
+							$height
+						)) {
+							return null;
+						}
 
-            case 5:
-                $rotated = imagerotate($image, -90, 0);
+						if (! @imagejpeg(
+							$jpeg,
+							$fullPath . '.jpg',
+							self::JPEG_QUALITY
+						)) {
+							@unlink($fullPath . '.jpg');
+							return null;
+						}
+					} finally {
+						imagedestroy($jpeg);
+					}
 
-                if ($rotated === false) {
-                    return false;
-                }
+					$extension = 'jpg';
+					$mimeType  = 'image/jpeg';
+					$fullPath .= '.jpg';
+				}
 
-                imageflip($rotated, IMG_FLIP_HORIZONTAL);
+				if (! is_file($fullPath)) {
+					return null;
+				}
 
-                return $rotated;
+				return [
+					'stored_name' => basename($fullPath),
+					'extension'   => $extension,
+					'mime_type'   => $mimeType,
+					'width'       => $width,
+					'height'      => $height,
+					'file_size'   => (int) filesize($fullPath),
+					'full_path'   => $fullPath,
+				];
+			} finally {
+				imagedestroy($thumbnail);
+			}
+		} catch (\Throwable $e) {
+			return null;
+		} finally {
+			imagedestroy($sourceImage);
+		}
+	}
 
-            case 6:
-                return imagerotate($image, -90, 0);
+	/**
+	 * Apply the orientation stored in JPEG EXIF metadata.
+	 *
+	 * @param \GdImage $image
+	 * @return \GdImage|false
+	 */
+	private function applyExifOrientation($image, int $orientation)
+	{
+		switch ($orientation) {
+			case 2:
+				imageflip($image, IMG_FLIP_HORIZONTAL);
+				break;
 
-            case 7:
-                $rotated = imagerotate($image, -90, 0);
+			case 3:
+				return imagerotate($image, 180, 0);
 
-                if ($rotated === false) {
-                    return false;
-                }
+			case 4:
+				imageflip($image, IMG_FLIP_VERTICAL);
+				break;
 
-                imageflip($rotated, IMG_FLIP_VERTICAL);
+			case 5:
+				$rotated = imagerotate($image, -90, 0);
 
-                return $rotated;
+				if ($rotated === false) {
+					return false;
+				}
 
-            case 8:
-                return imagerotate($image, 90, 0);
-        }
+				imageflip($rotated, IMG_FLIP_HORIZONTAL);
 
-        return $image;
-    }
+				return $rotated;
+
+			case 6:
+				return imagerotate($image, -90, 0);
+
+			case 7:
+				$rotated = imagerotate($image, -90, 0);
+
+				if ($rotated === false) {
+					return false;
+				}
+
+				imageflip($rotated, IMG_FLIP_VERTICAL);
+
+				return $rotated;
+
+			case 8:
+				return imagerotate($image, 90, 0);
+		}
+
+		return $image;
+	}
+
+	/**
+	 * Check whether enough PHP memory is available for image decoding.
+	 */
+	private function hasEnoughMemory(
+		int $width,
+		int $height
+	): bool {
+		$memoryLimit = trim((string) ini_get('memory_limit'));
+
+		// PHP memory limit is unlimited.
+		if ($memoryLimit === '' || $memoryLimit === '-1') {
+			return true;
+		}
+
+		$unit = strtolower(substr($memoryLimit, -1));
+		$value = (float) $memoryLimit;
+
+		$multiplier = match ($unit) {
+			'g'     => 1024 ** 3,
+			'm'     => 1024 ** 2,
+			'k'     => 1024,
+			default => 1,
+		};
+
+		$limitBytes = (int) ($value * $multiplier);
+
+		$requiredBytes = (
+			$width
+			* $height
+			* self::MEMORY_BYTES_PER_PIXEL
+		) + self::MEMORY_RESERVE_BYTES;
+
+		$availableBytes = $limitBytes - memory_get_usage(true);
+
+		return $requiredBytes <= $availableBytes;
+	}
 }

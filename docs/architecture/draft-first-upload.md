@@ -1,7 +1,7 @@
 # Emun — Draft-first File Upload
 ## Development Contract
 
-**Status:** Proposed — Implementation Baseline  
+**Status:** Development contract — original proposal; current storage behavior is documented in [Storage and File Management](../storage.md).  
 **Target:** Emun v0.2.0  
 **Baseline:** Emun v0.1.0  
 **Scope:** Dashboard Item Upload and Draft Management
@@ -152,22 +152,22 @@ Setiap perubahan database harus memiliki migration yang dapat dijalankan dan diu
 
 ## 4. File Storage Contract
 
-File disimpan menggunakan mekanisme repository yang sudah ada:
+File disimpan melalui storage abstraction dan disk yang dikonfigurasi. Disk default untuk upload baru ditentukan oleh `STORAGE_DEFAULT`; saat ini tersedia disk `local` dan `s3`. Setiap record `item_files` menyimpan nama disk dan relative path agar file dapat dibaca kembali dari backend yang sama.
 
-`writable/uploads/repository/YYYY/mm/`
-
-Ketentuan:
+Ketentuan implementasi saat ini:
 
 - File asli disimpan sebagai record `item_files` dengan `kind = original`.
-- Thumbnail otomatis tetap menggunakan `kind = thumbnail`.
-- Manual cover tetap menggunakan `kind = preview`.
-- File tambahan tetap menggunakan `kind = attachment`.
+- Thumbnail otomatis dan manual cover sama-sama menggunakan `kind = thumbnail`.
+- File tambahan menggunakan `kind = attachment`.
+- Nilai `preview` bukan lagi file kind yang valid.
+- Thumbnail manual dibedakan dari thumbnail otomatis melalui `metadata.source = manual`; thumbnail otomatis menggunakan `metadata.source = generated`.
 - `stored_name` tidak menggunakan nama asli file.
-- Checksum dihitung setelah file berhasil disimpan.
+- Checksum SHA-256 dihitung dan disimpan bersama record file.
+- Kolom `item_files.metadata` menyimpan JSON metadata bila tersedia; untuk gambar yang didukung, metadata mencakup dimensi dan format.
 - File yang gagal dicatat ke database tidak boleh meninggalkan file yatim.
 - Kegagalan pembuatan thumbnail tidak boleh menggagalkan penyimpanan file asli.
 
-Tidak menggunakan temporary storage sebagai bagian dari alur normal Draft-first.
+Path relatif disusun berdasarkan kategori MIME dan tahun/bulan. Thumbnail otomatis disimpan di subdirektori `thumbnails/` dari direktori file sumber. Rincian format path dan konfigurasi disk dijelaskan di [Storage and File Management](../storage.md).
 
 ## 5. Upload Batch Contract
 

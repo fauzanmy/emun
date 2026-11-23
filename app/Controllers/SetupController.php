@@ -51,120 +51,141 @@ class SetupController extends BaseController
 	}
 
 
-/**
- * Test database connection and save configuration.
- */
-public function saveDatabase()
-{
-	$config = [
-		'hostname' => $this->request->getPost('hostname'),
-		'database' => $this->request->getPost('database'),
-		'username' => $this->request->getPost('username'),
-		'password' => $this->request->getPost('password') ?? '',
-		'port'     => $this->request->getPost('port'),
-	];
+	/**
+	 * Test database connection and save configuration.
+	 */
+	public function saveDatabase()
+	{
+		$driver = $this->request->getPost('driver');
 
-	// Keep non-sensitive values for the form.
-	$old = [
-		'hostname' => $config['hostname'],
-		'database' => $config['database'],
-		'username' => $config['username'],
-		'port'     => $config['port'],
-	];
-
-	try {
-		$result = (new InstallationService())->withInstallationLock(
-			function () use ($config): array {
-				$installation = new InstallationService();
-
-				if ($installation->isInstalled()) {
-					return [
-						'passed'  => false,
-						'message' => 'Emun is already installed.',
-					];
-				}
-
-				// Do not reuse an existing installation progress marker.
-				if ($installation->isInstallationInProgress()) {
-					return [
-						'passed'  => false,
-						'message' => 'An installation is already in progress.',
-					];
-				}
-
-				// Test the submitted database configuration.
-				$test = (new DatabaseConnectionTester())->test($config);
-
-				if (! $test['passed']) {
-					return $test;
-				}
-
-				// Resolve base URL before creating the progress marker.
-				$baseURL = $this->getApplicationBaseURL();
-
-				// Create installation progress marker.
-				if (! $installation->beginInstallation()) {
-					return [
-						'passed'  => false,
-						'message' => 'An existing installation was detected. Setup cannot continue.',
-					];
-				}
-
-				try {
-					// Save database configuration to .env.
-					$written = (new EnvironmentWriter())->writeDatabaseConfig(
-						$config,
-						$baseURL
-					);
-
-					if (! $written) {
-						$installation->cancelInstallation();
-
-						return [
-							'passed'  => false,
-							'message' => 'Unable to write database configuration.',
-						];
-					}
-				} catch (Throwable $e) {
-					// Remove the marker created by this request.
-					if (! $installation->cancelInstallation()) {
-						log_message(
-							'error',
-							'[Installer] Unable to remove installation progress marker.'
-						);
-					}
-
-					throw $e;
-				}
-
-				return [
-					'passed'  => true,
-					'message' => 'Database configuration saved.',
-				];
-			}
-		);
-
-		if (! $result['passed']) {
-			return redirect()
-				->to($this->appPath('setup/database'))
-				->with('setup_error', $result['message'])
-				->with('setup_old', $old);
+		if (! is_string($driver)) {
+			$driver = '';
 		}
 
-		// A new request is required to load the updated .env.
-		return redirect()->to($this->appPath('setup/migration'));
+		$defaultPort = $driver === 'Postgre'
+			? '5432'
+			: '3306';
 
-	} catch (Throwable $e) {
-		log_message('error', '[Installer] Database setup failed: {message}', [
-			'message' => $e->getMessage(),
-		]);
+		$port = $this->request->getPost('port');
 
-		return redirect()
-			->to($this->appPath('setup/database'))
-			->with('setup_error', 'Unable to save database configuration. Please try again.')
-			->with('setup_old', $old);
+		if (
+			(! is_string($port) && ! is_int($port))
+			|| (string) $port === ''
+		) {
+			$port = $defaultPort;
+		}
+
+		$config = [
+			'driver'   => $driver,
+			'hostname' => $this->request->getPost('hostname'),
+			'database' => $this->request->getPost('database'),
+			'username' => $this->request->getPost('username'),
+			'password' => $this->request->getPost('password') ?? '',
+			'port'     => $port,
+		];
+
+		// Keep non-sensitive values for the form.
+		$old = [
+			'driver'   => $config['driver'],
+			'hostname' => $config['hostname'],
+			'database' => $config['database'],
+			'username' => $config['username'],
+			'port'     => $config['port'],
+		];
+
+		try {
+			$result = (new InstallationService())->withInstallationLock(
+				function () use ($config): array {
+					$installation = new InstallationService();
+
+					if ($installation->isInstalled()) {
+						return [
+							'passed'  => false,
+							'message' => 'Emun is already installed.',
+						];
+					}
+
+					// Do not reuse an existing installation progress marker.
+					if ($installation->isInstallationInProgress()) {
+						return [
+							'passed'  => false,
+							'message' => 'An installation is already in progress.',
+						];
+					}
+
+					// Test the submitted database configuration.
+					$test = (new DatabaseConnectionTester())->test($config);
+
+					if (! $test['passed']) {
+						return $test;
+					}
+
+					// Resolve base URL before creating the progress marker.
+					$baseURL = $this->getApplicationBaseURL();
+
+					// Create installation progress marker.
+					if (! $installation->beginInstallation()) {
+						return [
+							'passed'  => false,
+							'message' => 'An existing installation was detected. Setup cannot continue.',
+						];
+					}
+
+					try {
+						// Save database configuration to .env.
+						$written = (new EnvironmentWriter())->writeDatabaseConfig(
+							$config,
+							$baseURL
+						);
+
+						if (! $written) {
+							$installation->cancelInstallation();
+
+							return [
+								'passed'  => false,
+								'message' => 'Unable to write database configuration.',
+							];
+						}
+					} catch (Throwable $e) {
+						// Remove the marker created by this request.
+						if (! $installation->cancelInstallation()) {
+							log_message(
+								'error',
+								'[Installer] Unable to remove installation progress marker.'
+							);
+						}
+
+						throw $e;
+					}
+
+					return [
+						'passed'  => true,
+						'message' => 'Database configuration saved.',
+					];
+				}
+			);
+
+			if (! $result['passed']) {
+				return redirect()
+					->to($this->appPath('setup/database'))
+					->with('setup_error', $result['message'])
+					->with('setup_old', $old);
+			}
+
+			// A new request is required to load the updated .env.
+			return redirect()->to($this->appPath('setup/migration'));
+
+		} catch (Throwable $e) {
+			log_message('error', '[Installer] Database setup failed: {message}', [
+				'message' => $e->getMessage(),
+			]);
+
+			return redirect()
+				->to($this->appPath('setup/database'))
+				->with('setup_error', 'Unable to save database configuration. Please try again.')
+				->with('setup_old', $old);
+		}
 	}
-}
 
 
 	/**

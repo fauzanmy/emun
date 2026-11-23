@@ -9,6 +9,8 @@ use App\Libraries\ItemFileUploader;
 use App\Models\ItemCounterModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\Files\UploadedFile;
+use DateTimeImmutable;
+use League\Flysystem\FilesystemException;
 
 class FileController extends BaseController
 {
@@ -80,7 +82,7 @@ class FileController extends BaseController
 	 */
 	protected array $rules = [
 		'kind' => [
-			'rules' => 'required|in_list[original,preview,attachment]',
+			'rules' => 'required|in_list[original,thumbnail,attachment]',
 		],
 
 		'file' => [
@@ -150,7 +152,7 @@ class FileController extends BaseController
 		$kind = $this->request->getPost('kind');
 
 		try {
-			$this->fileUploader->upload(
+			$uploadResult = $this->fileUploader->upload(
 				$itemId,
 				$uploadedFile,
 				$kind,
@@ -172,6 +174,16 @@ class FileController extends BaseController
 				->with('errors', [
 					'file' => $e->getMessage(),
 				]);
+		}
+
+		if ($uploadResult['thumbnail_sync_failed']) {
+			return redirect()
+				->route('dashboard.files.index', [$itemId])
+				->with(
+					'warning',
+					'File uploaded successfully, but public thumbnail synchronization failed. '
+					. 'Please check the application log.'
+				);
 		}
 
 		return redirect()
@@ -385,13 +397,9 @@ class FileController extends BaseController
 	{
 		$file = $this->findAccessibleFile($id);
 
-		if ($file === null) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-
 		$validationRules = [
 			'kind' => [
-				'rules' => 'required|in_list[original,preview,thumbnail,attachment]',
+				'rules' => 'required|in_list[original,thumbnail,attachment]',
 			],
 		];
 
@@ -402,24 +410,48 @@ class FileController extends BaseController
 				->with('errors', $this->validator->getErrors());
 		}
 
-		$newKind = $this->request->getPost('kind');
+		$newKind = (string) $this->request->getPost('kind');
+		$isPrimary = (bool) $this->request->getPost('is_primary');
 
-		if (
-			in_array($newKind, ['preview', 'thumbnail'], true)
-			&& ! $this->fileUploader->isImageMimeType($file['mime_type'])
-		) {
+		try {
+			$updateResult = $this->fileUploader->updateFileKind(
+				$id,
+				$newKind,
+				$isPrimary
+			);
+
+			if (! $updateResult['updated']) {
+				return redirect()
+					->back()
+					->with('error', 'File could not be updated.');
+			}
+		} catch (\Throwable $e) {
+			log_message(
+				'error',
+				'File update failed for file {fileId}: {message}',
+				[
+					'fileId'  => $id,
+					'message' => $e->getMessage(),
+				]
+			);
+
 			return redirect()
 				->back()
 				->withInput()
 				->with('errors', [
-					'kind' => 'Only JPEG, PNG, or WebP images can be used as preview or thumbnail.',
+					'kind' => $e->getMessage(),
 				]);
 		}
 
-		$this->fileModel->update($id, [
-			'kind'       => $newKind,
-			'is_primary' => (bool) $this->request->getPost('is_primary'),
-		]);
+		if ($updateResult['thumbnail_sync_failed']) {
+			return redirect()
+				->route('dashboard.files.index', [$file['item_id']])
+				->with(
+					'warning',
+					'File updated successfully, but public thumbnail synchronization failed. '
+					. 'Please check the application log.'
+				);
+		}
 
 		return redirect()
 			->route('dashboard.files.index', [$file['item_id']])
@@ -437,47 +469,111 @@ class FileController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$fullPath = WRITEPATH . 'uploads/' . $file['path'];
+		try {
+			$diskName = ! empty($file['disk'])
+				? $file['disk']
+				: 'local';
 
-		if (! is_file($fullPath)) {
-			throw PageNotFoundException::forPageNotFound();
-		}
+			$disk = service('storage')->disk($diskName);
+			$path = $file['path'];
 
-		$mimeType = $this->detectMimeType($fullPath)
-			?? 'application/octet-stream';
+			if (! $disk->exists($path)) {
+				throw PageNotFoundException::forPageNotFound();
+			}
 
-		$filename = $this->sanitizeFilename(
-			$file['original_name']
-		);
+			$filename = $this->sanitizeFilename(
+				$file['original_name']
+			);
 
-		// Only allow safe raster images and PDF to be displayed inline.
-		$inlineTypes = [
-			'image/jpeg',
-			'image/png',
-			'image/gif',
-			'image/webp',
-			'application/pdf',
-		];
+			$inlineTypes = [
+				'image/jpeg',
+				'image/png',
+				'image/gif',
+				'image/webp',
+				'application/pdf',
+			];
 
-		$this->counterModel->incrementView(
-			(int) $file['item_id']
-		);
+			// Remote storage: use a temporary URL.
+			$localPath = $disk->localPath($path);
 
-		if (! in_array($mimeType, $inlineTypes, true)) {
+			if ($localPath === null) {
+				$mimeType = strtolower(
+					$file['mime_type'] ?? 'application/octet-stream'
+				);
+
+				$disposition = in_array(
+					$mimeType,
+					$inlineTypes,
+					true
+				) ? 'inline' : 'attachment';
+
+				$url = $disk->temporaryUrl(
+					$path,
+					new DateTimeImmutable('+5 minutes'),
+					[
+						'ResponseContentDisposition' => $this->contentDisposition(
+							$filename,
+							$disposition
+						),
+						'ResponseContentType' => $mimeType,
+					]
+				);
+
+				if ($url === null) {
+					log_message(
+						'error',
+						'Unable to generate temporary view URL for file {fileId}.',
+						['fileId' => $id]
+					);
+
+					return $this->response->setStatusCode(503);
+				}
+
+				$this->counterModel->incrementView(
+					(int) $file['item_id']
+				);
+
+				return redirect()->to($url);
+			}
+
+			// Local storage: preserve the existing response behavior.
+			if (! is_file($localPath) || ! is_readable($localPath)) {
+				throw PageNotFoundException::forPageNotFound();
+			}
+
+			$mimeType = $this->detectMimeType($localPath)
+				?? 'application/octet-stream';
+
+			$this->counterModel->incrementView(
+				(int) $file['item_id']
+			);
+
+			if (! in_array($mimeType, $inlineTypes, true)) {
+				return $this->response
+					->download($localPath, null)
+					->setFileName($filename)
+					->setHeader('X-Content-Type-Options', 'nosniff');
+			}
+
 			return $this->response
-				->download($fullPath, null)
+				->download($localPath, null)
 				->setFileName($filename)
+				->setContentType($mimeType, '')
+				->inline()
 				->setHeader('X-Content-Type-Options', 'nosniff');
-		}
 
-		return $this->response
-			->setHeader('Content-Type', $mimeType)
-			->setHeader(
-				'Content-Disposition',
-				$this->contentDisposition($filename, 'inline')
-			)
-			->setHeader('X-Content-Type-Options', 'nosniff')
-			->setBody(file_get_contents($fullPath));
+		} catch (FilesystemException $e) {
+			log_message(
+				'error',
+				'Unable to view stored file {fileId}: {message}',
+				[
+					'fileId'  => $id,
+					'message' => $e->getMessage(),
+				]
+			);
+
+			return $this->response->setStatusCode(503);
+		}
 	}
 
 	/**
@@ -491,26 +587,99 @@ class FileController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$fullPath = WRITEPATH . 'uploads/' . $file['path'];
+		try {
+			$diskName = ! empty($file['disk'])
+				? $file['disk']
+				: 'local';
 
-		if (! is_file($fullPath)) {
-			throw PageNotFoundException::forPageNotFound();
+			$disk = service('storage')->disk($diskName);
+			$path = $file['path'];
+
+			if (! $disk->exists($path)) {
+				throw PageNotFoundException::forPageNotFound();
+			}
+
+			$filename = $this->sanitizeFilename(
+				$file['original_name']
+			);
+
+			$localPath = $disk->localPath($path);
+
+			// Local storage.
+			if ($localPath !== null) {
+				if (! is_file($localPath) || ! is_readable($localPath)) {
+					throw PageNotFoundException::forPageNotFound();
+				}
+
+				$this->counterModel->incrementDownload(
+					(int) $file['item_id']
+				);
+
+				return $this->response
+					->download($localPath, null)
+					->setFileName($filename)
+					->setHeader('X-Content-Type-Options', 'nosniff');
+			}
+
+			// Remote storage.
+			$asciiFilename = preg_replace(
+				'/[^\x20-\x7E]/',
+				'_',
+				$filename
+			) ?? 'file';
+
+			$asciiFilename = str_replace(
+				['\\', '"'],
+				'_',
+				$asciiFilename
+			);
+
+			$contentDisposition = sprintf(
+				'attachment; filename="%s"; filename*=UTF-8\'\'%s',
+				$asciiFilename,
+				rawurlencode($filename)
+			);
+
+			$url = $disk->temporaryUrl(
+				$path,
+				new DateTimeImmutable('+5 minutes'),
+				[
+					'ResponseContentDisposition' => $contentDisposition,
+					'ResponseContentType' => $file['mime_type']
+						?? 'application/octet-stream',
+				]
+			);
+
+			if ($url === null) {
+				log_message(
+					'error',
+					'Unable to generate temporary download URL for file {fileId}.',
+					['fileId' => $id]
+				);
+
+				return $this->response->setStatusCode(503);
+			}
+
+			$this->counterModel->incrementDownload(
+				(int) $file['item_id']
+			);
+
+			return redirect()->to($url);
+
+		} catch (FilesystemException $e) {
+			log_message(
+				'error',
+				'Unable to download stored file {fileId}: {message}',
+				[
+					'fileId'  => $id,
+					'message' => $e->getMessage(),
+				]
+			);
+
+			return $this->response->setStatusCode(503);
 		}
-
-		$this->counterModel->incrementDownload(
-			(int) $file['item_id']
-		);
-
-		$filename = $this->sanitizeFilename(
-			$file['original_name']
-		);
-
-		return $this->response
-			->download($fullPath, null)
-			->setFileName($filename)
-			->setHeader('X-Content-Type-Options', 'nosniff');
-
 	}
+
 
 	/**
 	 * Delete file.
@@ -523,10 +692,37 @@ class FileController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		if (! $this->fileUploader->deleteFile($id)) {
+		try {
+			$deleteResult = $this->fileUploader->deleteFile($id);
+		} catch (\Throwable $e) {
+			log_message(
+				'error',
+				'File deletion failed for file {fileId}: {message}',
+				[
+					'fileId'  => $id,
+					'message' => $e->getMessage(),
+				]
+			);
+
 			return redirect()
 				->back()
 				->with('error', 'Failed to delete file.');
+		}
+
+		if (! $deleteResult['deleted']) {
+			return redirect()
+				->back()
+				->with('error', 'Failed to delete file.');
+		}
+
+		if ($deleteResult['thumbnail_sync_failed']) {
+			return redirect()
+				->route('dashboard.files.index', [$file['item_id']])
+				->with(
+					'warning',
+					'File deleted successfully, but public thumbnail synchronization failed. '
+					. 'Please check the application log.'
+				);
 		}
 
 		return redirect()

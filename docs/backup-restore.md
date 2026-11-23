@@ -2,18 +2,20 @@
 
 This guide describes a manual backup and recovery procedure for a self-hosted Emun installation. It covers the database and uploaded repository files, which must be preserved together.
 
-Emun does not currently provide a built-in automated backup or restore interface. The commands below are examples for a Linux server with MySQL or MariaDB client utilities and `tar` installed. Adapt paths, database names, and account permissions to the hosting environment.
+Emun does not currently provide a built-in automated backup or restore interface. The procedures below are for a Linux server. Database commands are provided separately for MySQL/MariaDB and PostgreSQL. Install the client utilities for the database server in use, along with `tar`. Adapt paths, database names, and account permissions to the hosting environment.
 
 ## 1. What Must Be Backed Up
 
-An Emun backup is more than a database dump. The database stores item/file metadata and relative file paths, while the uploaded file contents are stored on disk.
+An Emun backup is more than a database dump. The database stores item/file metadata, the storage disk name, and a relative path. The actual file contents may be stored on the local filesystem or in an S3-compatible bucket. Back up every storage backend referenced by the database.
 
 Back up these resources:
 
 | Resource | Why it matters | Required |
 |---|---|---|
 | Complete Emun database | Users, Shield identities, groups, permissions, collections, items, file records, settings, counters, and other application data | Yes |
-| `writable/uploads/` | Actual uploaded originals, attachments, previews, and generated thumbnails | Yes |
+| `writable/uploads/` | Actual objects for file records stored on the local disk | If local-disk records exist |
+| Configured S3 bucket and prefix | Actual objects for file records whose `disk` is `s3` | If S3-disk records exist |
+| `public/uploads/thumbnails/` | Generated public delivery copies; can be rebuilt from master thumbnails | Optional; regenerate after restore |
 | Production `.env` | Database connection, base URL, SMTP settings, and other deployment secrets | Yes, store securely and separately |
 | Custom theme source in `app/Views/themes/` | Theme templates and custom theme files that are not part of the deployed release | If custom themes are used |
 | Custom deployment files | Hosting-specific configuration or files maintained outside Git | If applicable |
@@ -21,7 +23,7 @@ Back up these resources:
 
 The repository's `.gitignore` excludes uploaded files and non-default themes from Git. Do not assume that a Git clone or release archive contains user uploads or custom themes.
 
-The generated assets under `public/themes/` may be recreated by the theme publishing/activation process, but retaining a copy can make recovery easier. The authoritative custom theme source should be backed up.
+The generated assets under `public/themes/` may be recreated by the theme publishing/activation process, but retaining a copy can make recovery easier. Public thumbnail copies under `public/uploads/thumbnails/` are also generated delivery files; the authoritative thumbnail is the master file recorded in `item_files` on its configured storage disk. Rebuild the public copies after restore with `php spark thumbnails:sync`. The authoritative custom theme source should be backed up.
 
 Do not treat cache, sessions, debug toolbar data, or temporary installation process locks as repository content. Do not restore stale `writable/.installing` or `writable/.install-process.lock` files as part of a normal recovery.
 
@@ -88,6 +90,34 @@ test -s "$BACKUP_ROOT/$DATE/database.sql.gz"
 gzip -t "$BACKUP_ROOT/$DATE/database.sql.gz"
 ```
 
+For PostgreSQL:
+
+```bash
+DB_HOST="localhost"
+DB_PORT="5432"
+
+pg_dump \
+  --host="$DB_HOST" \
+  --port="$DB_PORT" \
+  --username="$DB_USER" \
+  --format=custom \
+  --no-owner \
+  --no-acl \
+  --file="$BACKUP_ROOT/$DATE/database.dump" \
+  "$DB_NAME"
+```
+
+The command prompts for the PostgreSQL database password when required. Do not put the password directly in the command or commit it to a script.
+
+Verify the dump:
+
+```bash
+test -s "$BACKUP_ROOT/$DATE/database.dump"
+pg_restore --list "$BACKUP_ROOT/$DATE/database.dump" >/dev/null
+```
+The custom-format dump can be restored using pg_restore. It contains the selected database's objects and data, not PostgreSQL server roles or other cluster-wide configuration. Preserve any required roles and permissions separately.
+
+
 ### 3.3 Archive uploaded files
 
 Capture the complete upload directory while writes remain paused:
@@ -104,7 +134,7 @@ test -s "$BACKUP_ROOT/$DATE/uploads.tar.gz"
 tar -tzf "$BACKUP_ROOT/$DATE/uploads.tar.gz" >/dev/null
 ```
 
-The archive should contain the `uploads/` directory and its contents, preserving the relative paths stored in the `item_files` table.
+This archive captures only files on the local disk. It does not back up S3 objects. If any `item_files.disk` values refer to `s3`, create a matching backup or snapshot of the configured bucket and prefix using the storage provider's supported process. Preserve object keys exactly because the database stores the relative path for each file.
 
 ### 3.4 Preserve installation marker and custom themes
 
@@ -154,11 +184,19 @@ This example creates an unencrypted copy. The backup destination must therefore 
 
 ### 3.6 Record backup contents and checksums
 
-Create checksums for the backup artifacts:
+Create checksums for the backup artifacts.
+
+For MySQL/MariaDB:
 
 ```bash
 cd "$BACKUP_ROOT/$DATE"
 sha256sum database.sql.gz uploads.tar.gz > SHA256SUMS
+```
+For PostgreSQL:
+
+```bash
+cd "$BACKUP_ROOT/$DATE"
+sha256sum database.dump uploads.tar.gz > SHA256SUMS
 ```
 
 Add any optional theme archives and marker files to the checksum list if they exist. Store a copy of the checksum file with the backup.
@@ -183,7 +221,7 @@ A backup job that has not been tested by restoring it should not be treated as a
 
 Before restoring:
 
-- Confirm the target server has a compatible PHP version, required extensions, and MySQL/MariaDB support.
+- Confirm the target server has a compatible PHP version, required extensions, and support for the database driver used by the source installation (MySQL/MariaDB or PostgreSQL).
 - Deploy the matching Emun application release and its Composer dependencies.
 - Have the correct production `.env` file and database credentials available.
 - Confirm that the target database is the intended database. A restore overwrites its contents.
@@ -195,7 +233,7 @@ Do not run the Installation Wizard over an existing production database as a res
 
 ## 6. Restore the Database and Files
 
-The following sequence assumes a Linux server, a MySQL/MariaDB database, and a full backup archive created by the procedure above.
+The following sequence assumes a Linux server and a full backup archive created by the procedure above. Select the database-specific restore commands that match the source installation. Do not restore a MySQL/MariaDB dump into PostgreSQL or a PostgreSQL dump into MySQL/MariaDB.
 
 ### 6.1 Put the application offline
 
@@ -209,8 +247,13 @@ From the backup directory:
 
 ```bash
 sha256sum -c SHA256SUMS
-gzip -t database.sql.gz
 tar -tzf uploads.tar.gz >/dev/null
+
+# MySQL / MariaDB
+gzip -t database.sql.gz
+
+# PostgreSQL
+pg_restore --list database.dump >/dev/null
 ```
 
 Do not proceed if a checksum or archive validation fails. Locate another valid backup.
@@ -221,6 +264,8 @@ Create an empty database using a character set and collation compatible with the
 
 Example only:
 
+For MySQL/MariaDB:
+
 ```sql
 CREATE DATABASE emun_production
   CHARACTER SET utf8mb4
@@ -229,7 +274,22 @@ CREATE DATABASE emun_production
 
 If the database already exists, take a separate backup before replacing its contents. Do not import into a database that contains unrelated application data.
 
+For PostgreSQL, create an empty database owned by the intended application database user:
+
+```bash
+createdb \
+  --host="localhost" \
+  --port="5432" \
+  --username="postgres" \
+  "emun_production"
+```
+
+Use the actual PostgreSQL administrator account, database name, and ownership policy for the target environment. The application database user must have the privileges required by Emun migrations and runtime operations.
+
+
 ### 6.4 Import the database dump
+
+For MySQL/MariaDB:
 
 ```bash
 gunzip -c database.sql.gz | mysql \
@@ -238,7 +298,24 @@ gunzip -c database.sql.gz | mysql \
   "emun_production"
 ```
 
+For PostgreSQL:
+
+```bash
+pg_restore \
+  --host="localhost" \
+  --port="5432" \
+  --username="postgres" \
+  --dbname="emun_production" \
+  --no-owner \
+  --no-acl \
+  --clean \
+  --if-exists \
+  database.dump
+```
+
 Enter the database password when prompted. Use the actual database account and database name for the target environment.
+
+The PostgreSQL restore command assumes the target database has already been created. The `--clean --if-exists` options remove existing objects included in the dump before recreating them. Use this only with the intended empty or replaceable target database.
 
 Check the import exit status and inspect the database/server logs if it fails. Do not bring the application online with a partially imported database.
 
@@ -259,7 +336,7 @@ The resulting path must be:
 $APP_ROOT/writable/uploads/
 ```
 
-Do not extract the archive into `public/` or change the relative directory structure. The database file records refer to paths beneath `writable/uploads/`.
+This restores only the local storage disk. If the database contains records whose `disk` is `s3`, restore the corresponding S3 bucket/prefix using the provider's supported process and preserve all object keys. Do not extract the archive into `public/` or change the relative directory structure.
 
 ### 6.6 Restore custom themes and installation marker
 
@@ -327,8 +404,10 @@ Before reopening the application, verify all of the following:
 - [ ] The restored `writable/uploads/` directory exists.
 - [ ] A sample original file exists at the relative path recorded in `item_files.path`.
 - [ ] A sample attachment can be viewed or downloaded through the application.
-- [ ] A sample preview/thumbnail loads where available.
+- [ ] A sample thumbnail loads where available.
 - [ ] File sizes and SHA-256 checksums match the database records for sampled files.
+- [ ] Files from every configured disk referenced by `item_files.disk` can be retrieved.
+- [ ] Public thumbnail delivery copies can be rebuilt with `php spark thumbnails:sync`.
 
 A database dump and upload archive can both be valid while still belonging to different points in time. If file records point to missing files, or files exist without matching records, keep the site offline and restore a coordinated backup set.
 

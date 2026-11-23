@@ -2,6 +2,7 @@
 
 namespace Config;
 
+use App\Libraries\Storage\StorageManager;
 use CodeIgniter\Config\BaseService;
 
 /**
@@ -13,20 +14,22 @@ use CodeIgniter\Config\BaseService;
  * the rest of your application.
  *
  * This file holds any application-specific services, or service overrides
- * that you might need. An example has been included with the general
- * method format you should use for your service methods. For more examples,
- * see the core Services file at system/Config/Services.php.
+ * that you might need.
  */
 class Services extends BaseService
 {
-    /*
-     * public static function example($getShared = true)
-     * {
-     *     if ($getShared) {
-     *         return static::getSharedInstance('example');
-     *     }
-     *
-     *     return new \CodeIgniter\Example();
-     * }
-     */
+	/**
+	 * Return the storage manager service.
+	 *
+	 * @param bool $getShared Whether to return the shared instance.
+	 */
+	public static function storage(
+		bool $getShared = true
+	): StorageManager {
+		if ($getShared) {
+			return static::getSharedInstance('storage');
+		}
+
+		return new StorageManager(config(Storage::class));
+	}
 }

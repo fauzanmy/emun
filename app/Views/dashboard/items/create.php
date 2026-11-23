@@ -133,16 +133,19 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 		<?php endif ?>
 
 		<p>
-			<label>Cover Image (Optional)</label><br>
+			<label for="cover">Upload File (Optional)</label><br>
 
 			<input
 				type="file"
 				name="cover"
-				accept="image/jpeg,image/png,image/webp"
+				id="cover"
 			>
 
 			<small>
-				JPEG, PNG, or WebP. Maximum size: 10 MB.
+				Supported formats include images, PDF, Office documents,
+				text files, archives, audio, and video.
+				Maximum size: 100 MB.
+				Images may generate a thumbnail automatically.
 			</small>
 		</p>
 

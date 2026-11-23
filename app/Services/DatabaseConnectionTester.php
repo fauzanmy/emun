@@ -9,7 +9,9 @@ use Throwable;
 class DatabaseConnectionTester
 {
 	/**
-	 * Test a MySQLi database connection without changing .env.
+	 * Test a database connection without changing .env.
+	 *
+	 * Supports MySQLi and PostgreSQL drivers.
 	 *
 	 * @param array{
 	 *     hostname: string,
@@ -69,6 +71,7 @@ class DatabaseConnectionTester
 	protected function buildConnectionConfig(array $config): array
 	{
 		$required = [
+			'driver',
 			'hostname',
 			'database',
 			'username',
@@ -82,6 +85,17 @@ class DatabaseConnectionTester
 					'Incomplete database configuration.'
 				);
 			}
+		}
+
+		$driver = $config['driver'];
+
+		if (
+			! is_string($driver)
+			|| ! in_array($driver, ['MySQLi', 'Postgre'], true)
+		) {
+			throw new RuntimeException(
+				'Unsupported database driver.'
+			);
 		}
 
 		foreach (['hostname', 'database', 'username', 'password'] as $key) {
@@ -128,22 +142,17 @@ class DatabaseConnectionTester
 			throw new RuntimeException('Invalid database port.');
 		}
 
-		return [
+		$connectionConfig = [
 			'DSN'        => '',
 			'hostname'   => $config['hostname'],
 			'username'   => $config['username'],
 			'password'   => $config['password'],
 			'database'   => $config['database'],
-			'DBDriver'   => 'MySQLi',
+			'DBDriver'   => $driver,
 			'DBPrefix'   => '',
 			'pConnect'   => false,
 			'DBDebug'    => false,
-			'charset'    => 'utf8mb4',
-			'DBCollat'   => 'utf8mb4_general_ci',
 			'port'       => $port,
-			'encrypt'    => false,
-			'compress'   => false,
-			'strictOn'   => false,
 			'failover'   => [],
 			'dateFormat' => [
 				'date'     => 'Y-m-d',
@@ -151,5 +160,28 @@ class DatabaseConnectionTester
 				'time'     => 'H:i:s',
 			],
 		];
+
+		if ($driver === 'MySQLi') {
+			$connectionConfig = array_merge(
+				$connectionConfig,
+				[
+					'charset'  => 'utf8mb4',
+					'DBCollat' => 'utf8mb4_general_ci',
+					'encrypt'  => false,
+					'compress' => false,
+					'strictOn' => false,
+				]
+			);
+		} else {
+			$connectionConfig = array_merge(
+				$connectionConfig,
+				[
+					'schema'  => 'public',
+					'charset' => 'utf8',
+				]
+			);
+		}
+
+		return $connectionConfig;
 	}
 }

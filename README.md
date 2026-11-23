@@ -25,7 +25,9 @@ Emun can be used for:
 
 - Collection management with nested collections
 - Item management
-- Digital file management
+- Digital file management with local and S3-compatible storage
+- Automatic image thumbnail generation
+- File metadata and SHA-256 checksum support
 - JSON metadata support
 - ULID-based item identification
 - Automatic slug generation
@@ -94,9 +96,10 @@ Includes granular permissions and item ownership checks.
 ## Technology Stack
 
 - **PHP** 8.2+
-- **CodeIgniter** 4.7.5
+- **CodeIgniter** 4.7.6
 - **CodeIgniter Shield** 1.4.1
-- **MySQL** / **MariaDB**
+- **MySQL** 8+ / **MariaDB** 10.5+
+- **PostgreSQL**  (supported through CodeIgniter's Postgre driver)
 - **PHPUnit** 10
 
 ---
@@ -137,12 +140,30 @@ Edit `.env` and configure the application and database:
 ```ini
 CI_ENVIRONMENT = development
 app.baseURL = 'http://localhost:8080/'
+```
 
+Choose one database configuration.
+
+MySQL / MariaDB:
+
+```ini
 database.default.hostname = localhost
 database.default.database = emun
 database.default.username = root
 database.default.password =
 database.default.DBDriver = MySQLi
+database.default.port = 3306
+```
+
+PostgreSQL:
+
+```ini
+database.default.hostname = localhost
+database.default.database = emun
+database.default.username = postgres
+database.default.password =
+database.default.DBDriver = Postgre
+database.default.port = 5432
 ```
 
 ### 5. Run Database Migrations
@@ -324,9 +345,8 @@ Research Papers
 	↓
 The Impact of AI on Education
 	↓
-PDF
+Original
 Thumbnail
-Preview
 Attachments
 ```
 
@@ -355,6 +375,8 @@ tags
 item_tags
 activity_logs
 ```
+
+File storage uses the configured local or S3-compatible disk. File records keep the disk and relative path used for each stored object. See [Storage and File Management](docs/storage.md) for configuration, thumbnail behavior, and backup considerations.
 
 ---
 
@@ -608,10 +630,11 @@ This keeps template source files private while allowing frontend assets to be se
 - [x] User Management
 - [x] Email Account Activation
 - [x] Browser-Based Installation Wizard
+- [x] Storage Abstraction (Local and S3-Compatible)
+- [x] Automatic Image Thumbnails and Image Metadata
 
 ### Planned
 
-- [ ] S3 Storage Integration
 - [ ] Advanced setting information
 - [ ] Auto Update (GitHub Release Based)
 - [ ] REST API
