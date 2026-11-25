@@ -134,6 +134,9 @@ final class ItemFileUploaderAttachmentTest extends CIUnitTestCase
         $this->assertCount(1, $records);
         $this->assertSame('test', $records[0]['disk']);
         $this->assertSame('images/source.jpg', $records[0]['path']);
+        $this->assertFalse(
+            $this->storageManager->disk('test')->exists('images/source.jpg')
+        );
         $this->assertSame(2, (new ItemFileModel())->countAllResults());
     }
 
