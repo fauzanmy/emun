@@ -141,16 +141,17 @@ class ItemFileUploader
 
 	private ThumbnailVisibilitySynchronizer $thumbnailSynchronizer;
 
-	public function __construct(?StorageManager $storageManager = null)
-	{
+	public function __construct(
+		?StorageManager $storageManager = null,
+		?ThumbnailVisibilitySynchronizer $thumbnailSynchronizer = null
+	) {
 		$this->fileModel = new ItemFileModel();
 		$this->storageManager = $storageManager ?? service('storage');
 		$this->thumbnailGenerator = new ThumbnailGenerator();
 		$this->metadataExtractor = new ImageMetadataExtractor();
 
-		$this->thumbnailSynchronizer = new ThumbnailVisibilitySynchronizer(
-			$this->storageManager
-		);
+		$this->thumbnailSynchronizer = $thumbnailSynchronizer
+			?? new ThumbnailVisibilitySynchronizer($this->storageManager);
 	}
 
 	/**
@@ -668,8 +669,12 @@ class ItemFileUploader
 		try {
 			// Lock the source row so a concurrent delete cannot remove
 			// the object between validation and insert.
+			$lockClause = $db->DBDriver === 'SQLite3'
+				? ''
+				: ' FOR UPDATE';
+
 			$source = $db->query(
-				'SELECT * FROM item_files WHERE id = ? FOR UPDATE',
+				'SELECT * FROM item_files WHERE id = ?' . $lockClause,
 				[$sourceFileId]
 			)->getRowArray();
 
