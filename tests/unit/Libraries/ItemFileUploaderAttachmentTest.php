@@ -20,7 +20,7 @@ final class ItemFileUploaderAttachmentTest extends CIUnitTestCase
     {
         parent::setUp();
 
-        $forge = \\Config\\Database::forge();
+        $forge = \Config\Database::forge();
         $forge->dropTable('item_files', true);
         $forge->addField([
             'id' => [
@@ -103,7 +103,7 @@ final class ItemFileUploaderAttachmentTest extends CIUnitTestCase
 
     protected function tearDown(): void
     {
-        \\Config\\Database::forge()->dropTable('item_files', true);
+        \Config\Database::forge()->dropTable('item_files', true);
 
         $this->removeDirectory($this->storageRoot);
 
