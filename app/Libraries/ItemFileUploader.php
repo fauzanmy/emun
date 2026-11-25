@@ -659,7 +659,11 @@ class ItemFileUploader
 	): array {
 		$db = db_connect();
 
-		$db->transBegin();
+		if (! $db->transBegin()) {
+			throw new RuntimeException(
+				'Unable to begin media attachment transaction.'
+			);
+		}
 
 		try {
 			// Lock the source row so a concurrent delete cannot remove
@@ -683,6 +687,10 @@ class ItemFileUploader
 				$source['kind'] !== 'thumbnail'
 				|| ($sourceMetadata['source'] ?? null) !== 'manual'
 				|| ! $this->isImageMimeType((string) $source['mime_type'])
+				|| ! is_string($source['disk'] ?? null)
+				|| trim($source['disk']) === ''
+				|| ! is_string($source['path'] ?? null)
+				|| trim($source['path']) === ''
 			) {
 				throw new RuntimeException(
 					'The selected file cannot be used as a thumbnail.'
@@ -697,46 +705,53 @@ class ItemFileUploader
 				->first();
 
 			if ($existing !== null) {
-				$db->transCommit();
+				$fileId = (int) $existing['id'];
+			} else {
+				$insertedId = $this->fileModel->insert([
+					'item_id'       => $itemId,
+					'kind'          => 'thumbnail',
+					'original_name' => $source['original_name'],
+					'stored_name'   => $source['stored_name'],
+					'is_primary'    => false,
+					'disk'          => $source['disk'],
+					'path'          => $source['path'],
+					'mime_type'     => $source['mime_type'],
+					'extension'     => $source['extension'],
+					'file_size'     => $source['file_size'],
+					'checksum'      => $source['checksum'],
+					'metadata'      => $source['metadata'],
+				]);
 
-				return [
-					'file_id'               => (int) $existing['id'],
-					'thumbnail_sync_failed' => false,
-				];
+				if ($insertedId === false) {
+					throw new RuntimeException(
+						'Failed to save file record: '
+						. json_encode($this->fileModel->errors())
+					);
+				}
+
+				$fileId = (int) $insertedId;
 			}
 
-			$insertedId = $this->fileModel->insert([
-				'item_id'       => $itemId,
-				'kind'          => 'thumbnail',
-				'original_name' => $source['original_name'],
-				'stored_name'   => $source['stored_name'],
-				'is_primary'    => false,
-				'disk'          => $source['disk'],
-				'path'          => $source['path'],
-				'mime_type'     => $source['mime_type'],
-				'extension'     => $source['extension'],
-				'file_size'     => $source['file_size'],
-				'checksum'      => $source['checksum'],
-				'metadata'      => $source['metadata'],
-			]);
-
-			if ($insertedId === false) {
+			if ($db->transStatus() === false) {
 				throw new RuntimeException(
-					'Failed to save file record: '
-					. json_encode($this->fileModel->errors())
+					'Media attachment transaction failed.'
 				);
 			}
 
-			$db->transCommit();
+			if (! $db->transCommit()) {
+				throw new RuntimeException(
+					'Unable to commit media attachment transaction.'
+				);
+			}
 		} catch (Throwable $e) {
 			$db->transRollback();
 
 			throw $e;
 		}
 
-		$fileId = (int) $insertedId;
-
 		// Manual thumbnail replaces all existing thumbnails of the item.
+		// Run this for both new and already-existing relations so repeated
+		// selections converge to the same single-cover state.
 		$this->removePreviousFiles($itemId, 'thumbnail', $fileId);
 
 		return [
