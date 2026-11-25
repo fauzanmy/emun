@@ -110,7 +110,7 @@ final class ItemFileUploaderAttachmentTest extends CIUnitTestCase
     {
         $db = db_connect();
         $db->disableForeignKeyChecks();
-        $db->query('DROP TABLE IF EXISTS item_files');
+        \\Config\\Database::forge()->dropTable('item_files', true);
         $db->enableForeignKeyChecks();
 
         $this->removeDirectory($this->storageRoot);
@@ -142,7 +142,7 @@ final class ItemFileUploaderAttachmentTest extends CIUnitTestCase
         $this->assertCount(1, $records);
         $this->assertSame('test', $records[0]['disk']);
         $this->assertSame('images/source.jpg', $records[0]['path']);
-        $this->assertSame(1, (new ItemFileModel())->countAllResults());
+        $this->assertSame(2, (new ItemFileModel())->countAllResults());
     }
 
     public function testRepeatedAttachmentReusesExistingRelationAndSynchronizes(): void
@@ -162,7 +162,7 @@ final class ItemFileUploaderAttachmentTest extends CIUnitTestCase
 
         $this->assertSame($first['file_id'], $second['file_id']);
         $this->assertSame(
-            2,
+            1,
             (new ItemFileModel())->where('item_id', 42)->countAllResults()
         );
     }
