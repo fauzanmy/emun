@@ -132,6 +132,50 @@ class ItemFileModel extends Model
 	}
 
 	/**
+	 * Build a stable key for a physical object identity.
+	 */
+	public static function objectKey(string $disk, string $path): string
+	{
+		return $disk . '|' . $path;
+	}
+
+	/**
+	 * Find which physical objects are still referenced by any record.
+	 *
+	 * Identity is (disk, path). Uses idx_item_files_path_disk and
+	 * runs one query per 100 objects instead of one per object.
+	 *
+	 * @param array<int, array{disk:string, path:string}> $objects
+	 * @return array<string, true> Keys built by objectKey()
+	 */
+	public function findReferencedObjects(array $objects): array
+	{
+		$referenced = [];
+
+		foreach (array_chunk($objects, 100) as $chunk) {
+			$builder = $this->builder()
+				->select('disk, path')
+				->distinct();
+
+			foreach ($chunk as $object) {
+				$builder->orGroupStart()
+					->where('path', $object['path'])
+					->where('disk', $object['disk'])
+					->groupEnd();
+			}
+
+			foreach ($builder->get()->getResultArray() as $row) {
+				$referenced[self::objectKey(
+					(string) $row['disk'],
+					(string) $row['path']
+				)] = true;
+			}
+		}
+
+		return $referenced;
+	}
+
+	/**
 	 * Decode file metadata safely.
 	 *
 	 * @return array<string, mixed>

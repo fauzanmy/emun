@@ -223,7 +223,8 @@ class ItemFileUploader
 			$mimeType
 		);
 
-		if ($kind === 'thumbnail' && $metadata !== null) {
+		if ($kind === 'thumbnail') {
+			$metadata ??= [];
 			$metadata['source'] = 'manual';
 		}
 
@@ -726,7 +727,36 @@ class ItemFileUploader
 			throw $e;
 		}
 
+		// A physical object may be shared by other item_files records.
+		// Delete only objects that no record references any longer.
+		try {
+			$stillReferenced = $this->fileModel
+				->findReferencedObjects($records);
+		} catch (Throwable $e) {
+			// An orphaned object is safer than deleting one in use.
+			log_message(
+				'error',
+				'Reference check failed; physical deletion skipped: {message}',
+				['message' => $e->getMessage()]
+			);
+
+			return;
+		}
+
+		$handled = [];
+
 		foreach ($records as $record) {
+			$key = ItemFileModel::objectKey(
+				$record['disk'],
+				$record['path']
+			);
+
+			if (isset($stillReferenced[$key]) || isset($handled[$key])) {
+				continue;
+			}
+
+			$handled[$key] = true;
+
 			try {
 				$this->storageManager
 					->disk($record['disk'])

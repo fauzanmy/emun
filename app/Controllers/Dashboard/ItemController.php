@@ -353,8 +353,36 @@ class ItemController extends BaseController
 			return false;
 		}
 
-		// Database deletion succeeded. Remove physical objects afterward.
+		// Database deletion succeeded. Remove physical objects afterward,
+		// but only those no other item_files record references.
+		try {
+			$stillReferenced = $fileModel
+				->findReferencedObjects($storedFiles);
+		} catch (Throwable $e) {
+			log_message(
+				'error',
+				'Reference check failed while purging item {itemId}; '
+				. 'physical deletion skipped: {message}',
+				[
+					'itemId'  => $id,
+					'message' => $e->getMessage(),
+				]
+			);
+
+			return true;
+		}
+
+		$handled = [];
+
 		foreach ($storedFiles as $file) {
+			$key = ItemFileModel::objectKey($file['disk'], $file['path']);
+
+			if (isset($stillReferenced[$key]) || isset($handled[$key])) {
+				continue;
+			}
+
+			$handled[$key] = true;
+
 			try {
 				$disk = $this->storageManager->disk($file['disk']);
 
