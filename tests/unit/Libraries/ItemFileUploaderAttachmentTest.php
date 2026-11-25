@@ -4,7 +4,6 @@ use App\Libraries\ItemFileUploader;
 use App\Libraries\Storage\StorageManager;
 use App\Libraries\ThumbnailVisibilitySynchronizer;
 use App\Models\ItemFileModel;
-use CodeIgniter\Config\Factories;
 use CodeIgniter\Test\CIUnitTestCase;
 use Config\Storage;
 
@@ -21,12 +20,8 @@ final class ItemFileUploaderAttachmentTest extends CIUnitTestCase
     {
         parent::setUp();
 
-        $db = db_connect();
-        $db->disableForeignKeyChecks();
-        $db->table('item_files')->truncate();
-        $db->query('DROP TABLE IF EXISTS item_files');
-
-        $forge = ConfigDatabase::forge();
+        $forge = \\Config\\Database::forge();
+        $forge->dropTable('item_files', true);
         $forge->addField([
             'id' => [
                 'type'           => 'INTEGER',
@@ -108,10 +103,7 @@ final class ItemFileUploaderAttachmentTest extends CIUnitTestCase
 
     protected function tearDown(): void
     {
-        $db = db_connect();
-        $db->disableForeignKeyChecks();
         \\Config\\Database::forge()->dropTable('item_files', true);
-        $db->enableForeignKeyChecks();
 
         $this->removeDirectory($this->storageRoot);
 
