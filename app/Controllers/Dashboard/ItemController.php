@@ -510,6 +510,60 @@ class ItemController extends BaseController
 	}
 
 	/**
+	 * Find manual thumbnails that the current user may reuse.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	private function getReusableMediaFiles(int $targetItemId): array
+	{
+		$user = auth()->user();
+
+		if (
+			! $user->can('files.manage.all')
+			&& ! $user->can('files.manage.own')
+		) {
+			return [];
+		}
+
+		$model = new ItemFileModel();
+
+		$query = $model
+			->select([
+				'item_files.id',
+				'item_files.item_id',
+				'item_files.original_name',
+				'item_files.mime_type',
+				'item_files.metadata',
+				'items.title AS source_item_title',
+			])
+			->join(
+				'items',
+				'items.id = item_files.item_id'
+			)
+			->where('item_files.kind', 'thumbnail')
+			->where('item_files.item_id !=', $targetItemId)
+			->where('items.deleted_at', null)
+			->orderBy('item_files.id', 'DESC');
+
+		if (! $user->can('files.manage.all')) {
+			$query->where('items.owner_id', auth()->id());
+		}
+
+		$files = $query->findAll();
+
+		return array_values(array_filter(
+			$files,
+			static function (array $file): bool {
+				$metadata = ItemFileModel::decodeMetadata(
+					$file['metadata'] ?? null
+				);
+
+				return ($metadata['source'] ?? null) === 'manual';
+			}
+		));
+	}
+
+	/**
 	 * Check whether the current user may reuse a media source file.
 	 */
 	private function canUseMediaSource(array $source): bool
@@ -877,7 +931,7 @@ class ItemController extends BaseController
 			$item['metadata_schema'] ?? ($item['item_type'] ?? 'general')
 		);
 
-		$fileModel = new ItemFileModel();
+		$availableMedia = $this->getReusableMediaFiles($id);
 
 		$manualCover = $this->findManualCover($id);
 
@@ -889,6 +943,7 @@ class ItemController extends BaseController
 			'selectedSchema' => $selectedSchema,
 			'manualCover'    => $manualCover,
 			'coverImage'     => $coverImage,
+			'availableMedia' => $availableMedia,
 			'owners' => $this->canAssignOwner()
 				? $this->getOwnerAccounts()
 				: [],

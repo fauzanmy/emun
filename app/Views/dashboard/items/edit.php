@@ -7,6 +7,7 @@
  * @var array<int, array<string, mixed>> $collections
  * @var array<string, string> $itemTypes
  * @var array<string, array<int, string>> $metadataFields
+ * @var array<string, array<int, string>> $availableMedia
  * @var array<string, array<int, string>> $owners
  * @var string $selectedSchema
  */
@@ -215,6 +216,39 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 			<small>
 				JPEG, PNG, or WebP. Maximum size: 10 MB.
 				Upload a new image to replace the current cover.
+			</small>
+		</p>
+
+		<p>
+			<label for="library_file_id">
+				Choose from Media Library
+			</label>
+			<br>
+
+			<select
+				name="library_file_id"
+				id="library_file_id">
+
+				<option value="">
+					Do not change current cover
+				</option>
+
+				<?php foreach ($availableMedia as $media): ?>
+					<option value="<?= esc($media['id']) ?>">
+						<?= esc($media['original_name']) ?>
+						— from
+						<?= esc($media['source_item_title']) ?>
+					</option>
+				<?php endforeach ?>
+			</select>
+
+			<br>
+
+			<small>
+				Select an existing manual thumbnail from another item.
+				The selected media will be attached without copying the
+				physical file.
+				Uploading a new cover takes priority over this selection.
 			</small>
 		</p>
 
