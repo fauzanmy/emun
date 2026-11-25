@@ -646,6 +646,106 @@ class ItemFileUploader
 	}
 
 	/**
+	 * Attach an existing manual thumbnail to another item.
+	 *
+	 * No physical file is copied. The new item_files record points to the
+	 * same (disk, path) object as the source record.
+	 *
+	 * @return array{file_id:int, thumbnail_sync_failed:bool}
+	 */
+	public function attachManualThumbnail(
+		int $itemId,
+		int $sourceFileId
+	): array {
+		$db = db_connect();
+
+		$db->transBegin();
+
+		try {
+			// Lock the source row so a concurrent delete cannot remove
+			// the object between validation and insert.
+			$source = $db->query(
+				'SELECT * FROM item_files WHERE id = ? FOR UPDATE',
+				[$sourceFileId]
+			)->getRowArray();
+
+			if ($source === null) {
+				throw new RuntimeException(
+					'The selected media is no longer available.'
+				);
+			}
+
+			$sourceMetadata = ItemFileModel::decodeMetadata(
+				$source['metadata'] ?? null
+			);
+
+			if (
+				$source['kind'] !== 'thumbnail'
+				|| ($sourceMetadata['source'] ?? null) !== 'manual'
+				|| ! $this->isImageMimeType((string) $source['mime_type'])
+			) {
+				throw new RuntimeException(
+					'The selected file cannot be used as a thumbnail.'
+				);
+			}
+
+			$existing = $this->fileModel
+				->where('item_id', $itemId)
+				->where('kind', 'thumbnail')
+				->where('disk', $source['disk'])
+				->where('path', $source['path'])
+				->first();
+
+			if ($existing !== null) {
+				$db->transCommit();
+
+				return [
+					'file_id'               => (int) $existing['id'],
+					'thumbnail_sync_failed' => false,
+				];
+			}
+
+			$insertedId = $this->fileModel->insert([
+				'item_id'       => $itemId,
+				'kind'          => 'thumbnail',
+				'original_name' => $source['original_name'],
+				'stored_name'   => $source['stored_name'],
+				'is_primary'    => false,
+				'disk'          => $source['disk'],
+				'path'          => $source['path'],
+				'mime_type'     => $source['mime_type'],
+				'extension'     => $source['extension'],
+				'file_size'     => $source['file_size'],
+				'checksum'      => $source['checksum'],
+				'metadata'      => $source['metadata'],
+			]);
+
+			if ($insertedId === false) {
+				throw new RuntimeException(
+					'Failed to save file record: '
+					. json_encode($this->fileModel->errors())
+				);
+			}
+
+			$db->transCommit();
+		} catch (Throwable $e) {
+			$db->transRollback();
+
+			throw $e;
+		}
+
+		$fileId = (int) $insertedId;
+
+		// Manual thumbnail replaces all existing thumbnails of the item.
+		$this->removePreviousFiles($itemId, 'thumbnail', $fileId);
+
+		return [
+			'file_id'               => $fileId,
+			'thumbnail_sync_failed' => ! $this->thumbnailSynchronizer->sync($itemId),
+		];
+	}
+
+	/**
 	 * Delete database records transactionally, then remove physical files.
 	 *
 	 * @param array<int, array<string, mixed>> $files

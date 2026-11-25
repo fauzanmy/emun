@@ -510,6 +510,28 @@ class ItemController extends BaseController
 	}
 
 	/**
+	 * Check whether the current user may reuse a media source file.
+	 */
+	private function canUseMediaSource(array $source): bool
+	{
+		$user = auth()->user();
+
+		if ($user->can('files.manage.all')) {
+			return true;
+		}
+
+		if (! $user->can('files.manage.own')) {
+			return false;
+		}
+
+		// find() skips soft-deleted items.
+		$sourceItem = $this->itemModel->find((int) $source['item_id']);
+
+		return $sourceItem !== null
+			&& (int) $sourceItem['owner_id'] === (int) auth()->id();
+	}
+
+	/**
 	 * Find the preferred thumbnail for dashboard display.
 	 *
 	 * Manual thumbnail has priority over generated thumbnail.
@@ -1056,6 +1078,46 @@ class ItemController extends BaseController
 				return redirect()
 					->back()
 					->with('warning', $message);
+			}
+		} elseif ((int) $this->request->getPost('library_file_id') > 0) {
+			$source = (new ItemFileModel())->find(
+				(int) $this->request->getPost('library_file_id')
+			);
+
+			if ($source === null || ! $this->canUseMediaSource($source)) {
+				$this->thumbnailSynchronizer->sync($id);
+
+				return redirect()
+					->back()
+					->with(
+						'warning',
+						'Item updated, but the selected media is not available.'
+					);
+			}
+
+			try {
+				$this->fileUploader->attachManualThumbnail(
+					$id,
+					(int) $source['id']
+				);
+			} catch (\Throwable $e) {
+				log_message(
+					'error',
+					'Attaching media failed for item {itemId}: {message}',
+					[
+						'itemId'  => $id,
+						'message' => $e->getMessage(),
+					]
+				);
+
+				$this->thumbnailSynchronizer->sync($id);
+
+				return redirect()
+					->back()
+					->with(
+						'warning',
+						'Item updated, but the selected media could not be attached.'
+					);
 			}
 		} elseif ($this->request->getPost('remove_cover') === '1') {
 			$thumbnailSynced = $this->fileUploader->removeManualCover($id);
