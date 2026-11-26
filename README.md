@@ -224,6 +224,22 @@ Or use the CodeIgniter test command:
 php spark test
 ```
 
+### Release Version
+
+Before creating a production build, make sure the application version is updated.
+
+Update the version property in:
+
+`app/Config/Emun.php`
+
+For example:
+
+```php
+public string $version = '0.6.0';
+```
+
+Make sure the version matches the release version used when generating the ZIP archive.
+
 ### Production Build
 
 Before creating a production package, install only production dependencies:
@@ -234,13 +250,13 @@ composer install --no-dev --optimize-autoloader
 
 This excludes packages declared under `require-dev` while optimizing Composer's autoloader.
 
-Then generate the distribution ZIP:
+Then generate the distribution ZIP using the same version:
 
 ```bash
-./build-zip.sh 0.3.0
+./build-zip.sh 0.6.0
 ```
 
-Replace `0.3.0` with the desired release version.
+Replace `0.6.0` with the desired release version.
 
 The build script packages the application into a ZIP archive and generates its SHA-256 checksum.
 
@@ -632,6 +648,7 @@ This keeps template source files private while allowing frontend assets to be se
 - [x] Browser-Based Installation Wizard
 - [x] Storage Abstraction (Local and S3-Compatible)
 - [x] Automatic Image Thumbnails and Image Metadata
+- [x] Media Library
 
 ### Planned
 
