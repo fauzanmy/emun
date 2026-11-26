@@ -184,6 +184,56 @@ final class ItemFileUploaderAttachTest extends CIUnitTestCase
 		]);
 	}
 
+	public function testManualThumbnailsOnlyExcludesGeneratedThumbnails(): void
+	{
+		$manual = $this->createThumbnail($this->itemA, 'manual');
+		$this->createThumbnail($this->itemB, 'generated');
+
+		$rows = (new ItemFileModel())->manualThumbnailsOnly()->findAll();
+
+		$this->assertCount(1, $rows);
+		$this->assertSame($manual['id'], (int) $rows[0]['id']);
+	}
+
+	public function testCountObjectReferencesCountsActiveItemsOnly(): void
+	{
+		$source = $this->createThumbnail($this->itemA, 'manual');
+		$this->uploader->attachManualThumbnail($this->itemB, $source['id']);
+
+		$objects = [['disk' => 'local', 'path' => $source['path']]];
+		$key     = ItemFileModel::objectKey('local', $source['path']);
+
+		$counts = (new ItemFileModel())->countObjectReferences($objects);
+		$this->assertSame(2, $counts[$key]);
+
+		// A soft-deleted item no longer counts as a user of the media.
+		$this->db->table('items')
+			->where('id', $this->itemB)
+			->update(['deleted_at' => date('Y-m-d H:i:s')]);
+
+		$counts = (new ItemFileModel())->countObjectReferences($objects);
+		$this->assertSame(1, $counts[$key]);
+	}
+
+	public function testCountObjectReferencesHandlesMoreThanOneChunk(): void
+	{
+		$objects = [];
+
+		for ($i = 0; $i < 120; $i++) {
+			$path = 'images/2026/11/bulk-' . $i . '.jpg';
+
+			// Records only; no physical files are needed here.
+			$this->insertFile($this->itemA, 'thumbnail', 'manual', 'local', $path, 'c' . $i);
+
+			$objects[] = ['disk' => 'local', 'path' => $path];
+		}
+
+		$counts = (new ItemFileModel())->countObjectReferences($objects);
+
+		$this->assertCount(120, $counts);
+		$this->assertSame(1, $counts[ItemFileModel::objectKey('local', 'images/2026/11/bulk-119.jpg')]);
+	}
+
 	// ------------------------------------------------------------------
 	// Helpers
 	// ------------------------------------------------------------------
