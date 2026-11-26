@@ -510,77 +510,6 @@ class ItemController extends BaseController
 	}
 
 	/**
-	 * Find manual thumbnails that the current user may reuse.
-	 *
-	 * @return array<int, array<string, mixed>>
-	 */
-	private function getReusableMediaFiles(int $targetItemId): array
-	{
-		$user = auth()->user();
-
-		if (
-			! $user->can('files.manage.all')
-			&& ! $user->can('files.manage.own')
-		) {
-			return [];
-		}
-
-		$model = new ItemFileModel();
-
-		$query = $model
-			->select([
-				'item_files.id',
-				'item_files.item_id',
-				'item_files.disk',
-				'item_files.path',
-				'item_files.original_name',
-				'item_files.mime_type',
-				'item_files.metadata',
-				'items.title AS source_item_title',
-			])
-			->join(
-				'items',
-				'items.id = item_files.item_id'
-			)
-			->manualThumbnailsOnly()
-			->where('item_files.item_id !=', $targetItemId)
-			->where('items.deleted_at', null)
-			->orderBy('item_files.id', 'DESC')
-			->limit(100);
-
-		if (! $user->can('files.manage.all')) {
-			$query->where('items.owner_id', auth()->id());
-		}
-
-		$files = $query->findAll();
-
-		$seen  = [];
-		$media = [];
-
-		foreach ($files as $file) {
-			$metadata = ItemFileModel::decodeMetadata(
-				$file['metadata'] ?? null
-			);
-
-			if (($metadata['source'] ?? null) !== 'manual') {
-				continue;
-			}
-
-			// One entry per physical object, not per relation.
-			$key = ItemFileModel::objectKey($file['disk'], $file['path']);
-
-			if (isset($seen[$key])) {
-				continue;
-			}
-
-			$seen[$key] = true;
-			$media[]    = $file;
-		}
-
-		return $media;
-	}
-
-	/**
 	 * Check whether the current user may reuse a media source file.
 	 */
 	private function canUseMediaSource(array $source): bool
@@ -927,14 +856,11 @@ class ItemController extends BaseController
 	public function edit(int $id): string
 	{
 		$item = $this->itemModel->find($id);
-		$manualCover = $this->findManualCover($id);
-		$coverImage  = $this->findCoverImage($id);
 
 		if (! $item) {
 			throw PageNotFoundException::forPageNotFound();
 		}
-
-
+		
 		if (
 			! auth()->user()->can('items.edit.all')
 			&& (int) $item['owner_id'] !== (int) auth()->id()
@@ -949,7 +875,28 @@ class ItemController extends BaseController
 			$item['metadata_schema'] ?? ($item['item_type'] ?? 'general')
 		);
 
-		$availableMedia = $this->getReusableMediaFiles($id);
+		$user = auth()->user();
+
+		$canUseLibrary = $user->can('files.manage.all')
+			|| $user->can('files.manage.own');
+
+		$manualCover = $this->findManualCover($id);
+		$coverImage  = $this->findCoverImage($id);
+
+		// How many active items use the manual cover's physical object.
+		$coverUsageCount = 0;
+
+		if ($manualCover !== null) {
+			$usage = (new ItemFileModel())->countObjectReferences([[
+				'disk' => (string) $manualCover['disk'],
+				'path' => (string) $manualCover['path'],
+			]]);
+
+			$coverUsageCount = $usage[ItemFileModel::objectKey(
+				(string) $manualCover['disk'],
+				(string) $manualCover['path']
+			)] ?? 1;
+		}
 
 		return view('dashboard/items/edit', [
 			'item'           => $item,
@@ -959,7 +906,8 @@ class ItemController extends BaseController
 			'selectedSchema' => $selectedSchema,
 			'manualCover'    => $manualCover,
 			'coverImage'     => $coverImage,
-			'availableMedia' => $availableMedia,
+			'canUseLibrary'   => $canUseLibrary,
+			'coverUsageCount' => $coverUsageCount,
 			'owners' => $this->canAssignOwner()
 				? $this->getOwnerAccounts()
 				: [],

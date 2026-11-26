@@ -12,9 +12,35 @@ class MediaController extends BaseController
 	private const PER_PAGE = 30;
 
 	/**
-	 * Media Library catalog: one entry per physical object.
+	 * Media Library catalog page.
 	 */
 	public function index(): string
+	{
+		return view('dashboard/media/index', $this->catalog() + [
+			'selectable' => false,
+		]);
+	}
+
+	/**
+	 * Catalog fragment loaded into the picker dialog on the item edit page.
+	 */
+	public function picker(): string
+	{
+		return view('dashboard/media/picker', $this->catalog() + [
+			'selectable' => true,
+		]);
+	}
+
+	/**
+	 * One entry per physical object, scoped to what the user may manage.
+	 *
+	 * @return array{
+	 *     media: array<int, array<string, mixed>>,
+	 *     pager: \CodeIgniter\Pager\Pager,
+	 *     keyword: string
+	 * }
+	 */
+	private function catalog(): array
 	{
 		$user    = auth()->user();
 		$keyword = $this->request->getGet('q');
@@ -93,10 +119,10 @@ class MediaController extends BaseController
 			];
 		}
 
-		return view('dashboard/media/index', [
+		return [
 			'media'   => $media,
 			'pager'   => $pager,
 			'keyword' => $keyword,
-		]);
+		];
 	}
 }

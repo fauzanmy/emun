@@ -302,6 +302,12 @@ $routes->group('dash', ['filter' => 'auth'], static function ($routes) {
 		'filter' => 'permission:files.manage.all,files.manage.own',
 	]);
 
+	// Picker (HTML fragment for the item edit page)
+	$routes->get('media/picker', 'Dashboard\\MediaController::picker', [
+		'as'     => 'dashboard.media.picker',
+		'filter' => 'permission:files.manage.all,files.manage.own',
+	]);
+
 
 	// ------------------------------------------------------------
 	// Themes
