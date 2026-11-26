@@ -777,6 +777,12 @@ class ItemController extends BaseController
 
 		$itemDate = $this->postString('item_date');
 
+		$requestedStatus = $this->postString('status');
+
+		$status = $this->resolveStatus(
+			$requestedStatus !== '' ? $requestedStatus : 'draft'
+		);
+
 		$data = [
 			'ulid'             => generate_ulid(),
 			'collection_id'    => $collectionId,
@@ -787,9 +793,7 @@ class ItemController extends BaseController
 			'slug'             => $this->itemModel->generateUniqueSlug($title),
 			'item_type'        => $this->postString('item_type'),
 			'item_date'        => $itemDate !== '' ? $itemDate : null,
-			'status' 		   => $this->resolveStatus(
-									$this->postString('status')
-								  ),
+			'status'		   => $status,
 			'creator'          => $ownerData['creator'],
 			'metadata_schema'  => $selectedSchema,
 			'metadata'         => json_encode($metadata, JSON_UNESCAPED_UNICODE),
