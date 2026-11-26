@@ -91,6 +91,10 @@ Vagrantfile
 
 php_errors.log
 
+# Installation lock files
+/writable/.install-process.lock
+/writable/installed.lock
+
 #-------------------------
 # User Guide Temp Files
 #-------------------------
