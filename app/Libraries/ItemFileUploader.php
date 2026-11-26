@@ -141,16 +141,17 @@ class ItemFileUploader
 
 	private ThumbnailVisibilitySynchronizer $thumbnailSynchronizer;
 
-	public function __construct(?StorageManager $storageManager = null)
-	{
+	public function __construct(
+		?StorageManager $storageManager = null,
+		?ThumbnailVisibilitySynchronizer $thumbnailSynchronizer = null
+	) {
 		$this->fileModel = new ItemFileModel();
 		$this->storageManager = $storageManager ?? service('storage');
 		$this->thumbnailGenerator = new ThumbnailGenerator();
 		$this->metadataExtractor = new ImageMetadataExtractor();
 
-		$this->thumbnailSynchronizer = new ThumbnailVisibilitySynchronizer(
-			$this->storageManager
-		);
+		$this->thumbnailSynchronizer = $thumbnailSynchronizer
+			?? new ThumbnailVisibilitySynchronizer($this->storageManager);
 	}
 
 	/**
@@ -223,7 +224,8 @@ class ItemFileUploader
 			$mimeType
 		);
 
-		if ($kind === 'thumbnail' && $metadata !== null) {
+		if ($kind === 'thumbnail') {
+			$metadata ??= [];
 			$metadata['source'] = 'manual';
 		}
 
@@ -645,6 +647,125 @@ class ItemFileUploader
 	}
 
 	/**
+	 * Attach an existing manual thumbnail to another item.
+	 *
+	 * No physical file is copied. The new item_files record points to the
+	 * same (disk, path) object as the source record.
+	 *
+	 * @return array{file_id:int, thumbnail_sync_failed:bool}
+	 */
+	public function attachManualThumbnail(
+		int $itemId,
+		int $sourceFileId
+	): array {
+		$db = db_connect();
+
+		if (! $db->transBegin()) {
+			throw new RuntimeException(
+				'Unable to begin media attachment transaction.'
+			);
+		}
+
+		try {
+			// Lock the source row so a concurrent delete cannot remove
+			// the object between validation and insert.
+			$lockClause = $db->DBDriver === 'SQLite3'
+				? ''
+				: ' FOR UPDATE';
+
+			$source = $db->query(
+				'SELECT * FROM item_files WHERE id = ?' . $lockClause,
+				[$sourceFileId]
+			)->getRowArray();
+
+			if ($source === null) {
+				throw new RuntimeException(
+					'The selected media is no longer available.'
+				);
+			}
+
+			$sourceMetadata = ItemFileModel::decodeMetadata(
+				$source['metadata'] ?? null
+			);
+
+			if (
+				$source['kind'] !== 'thumbnail'
+				|| ($sourceMetadata['source'] ?? null) !== 'manual'
+				|| ! $this->isImageMimeType((string) $source['mime_type'])
+				|| ! is_string($source['disk'] ?? null)
+				|| trim($source['disk']) === ''
+				|| ! is_string($source['path'] ?? null)
+				|| trim($source['path']) === ''
+			) {
+				throw new RuntimeException(
+					'The selected file cannot be used as a thumbnail.'
+				);
+			}
+
+			$existing = $this->fileModel
+				->where('item_id', $itemId)
+				->where('kind', 'thumbnail')
+				->where('disk', $source['disk'])
+				->where('path', $source['path'])
+				->first();
+
+			if ($existing !== null) {
+				$fileId = (int) $existing['id'];
+			} else {
+				$insertedId = $this->fileModel->insert([
+					'item_id'       => $itemId,
+					'kind'          => 'thumbnail',
+					'original_name' => $source['original_name'],
+					'stored_name'   => $source['stored_name'],
+					'is_primary'    => false,
+					'disk'          => $source['disk'],
+					'path'          => $source['path'],
+					'mime_type'     => $source['mime_type'],
+					'extension'     => $source['extension'],
+					'file_size'     => $source['file_size'],
+					'checksum'      => $source['checksum'],
+					'metadata'      => $source['metadata'],
+				]);
+
+				if ($insertedId === false) {
+					throw new RuntimeException(
+						'Failed to save file record: '
+						. json_encode($this->fileModel->errors())
+					);
+				}
+
+				$fileId = (int) $insertedId;
+			}
+
+			if ($db->transStatus() === false) {
+				throw new RuntimeException(
+					'Media attachment transaction failed.'
+				);
+			}
+
+			if (! $db->transCommit()) {
+				throw new RuntimeException(
+					'Unable to commit media attachment transaction.'
+				);
+			}
+		} catch (Throwable $e) {
+			$db->transRollback();
+
+			throw $e;
+		}
+
+		// Manual thumbnail replaces all existing thumbnails of the item.
+		// Run this for both new and already-existing relations so repeated
+		// selections converge to the same single-cover state.
+		$this->removePreviousFiles($itemId, 'thumbnail', $fileId);
+
+		return [
+			'file_id'               => $fileId,
+			'thumbnail_sync_failed' => ! $this->thumbnailSynchronizer->sync($itemId),
+		];
+	}
+
+	/**
 	 * Delete database records transactionally, then remove physical files.
 	 *
 	 * @param array<int, array<string, mixed>> $files
@@ -726,7 +847,36 @@ class ItemFileUploader
 			throw $e;
 		}
 
+		// A physical object may be shared by other item_files records.
+		// Delete only objects that no record references any longer.
+		try {
+			$stillReferenced = $this->fileModel
+				->findReferencedObjects($records);
+		} catch (Throwable $e) {
+			// An orphaned object is safer than deleting one in use.
+			log_message(
+				'error',
+				'Reference check failed; physical deletion skipped: {message}',
+				['message' => $e->getMessage()]
+			);
+
+			return;
+		}
+
+		$handled = [];
+
 		foreach ($records as $record) {
+			$key = ItemFileModel::objectKey(
+				$record['disk'],
+				$record['path']
+			);
+
+			if (isset($stillReferenced[$key]) || isset($handled[$key])) {
+				continue;
+			}
+
+			$handled[$key] = true;
+
 			try {
 				$this->storageManager
 					->disk($record['disk'])

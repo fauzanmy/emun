@@ -61,6 +61,17 @@
 		</li>
 	<?php endif ?>
 
+	<?php if (
+		$user?->can('files.manage.all')
+		|| $user?->can('files.manage.own')
+	) : ?>
+		<li class="menu-item hidden">
+			<a href="<?= url_to('dashboard.media.index') ?>">
+				Media Library
+			</a>
+		</li>
+	<?php endif ?>
+
 	<?php if ($user?->can('collections.view')) : ?>
 		<li class="menu-item hidden">
 			<a href="<?= url_to('dashboard.collections.index') ?>">

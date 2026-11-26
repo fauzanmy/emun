@@ -353,8 +353,36 @@ class ItemController extends BaseController
 			return false;
 		}
 
-		// Database deletion succeeded. Remove physical objects afterward.
+		// Database deletion succeeded. Remove physical objects afterward,
+		// but only those no other item_files record references.
+		try {
+			$stillReferenced = $fileModel
+				->findReferencedObjects($storedFiles);
+		} catch (Throwable $e) {
+			log_message(
+				'error',
+				'Reference check failed while purging item {itemId}; '
+				. 'physical deletion skipped: {message}',
+				[
+					'itemId'  => $id,
+					'message' => $e->getMessage(),
+				]
+			);
+
+			return true;
+		}
+
+		$handled = [];
+
 		foreach ($storedFiles as $file) {
+			$key = ItemFileModel::objectKey($file['disk'], $file['path']);
+
+			if (isset($stillReferenced[$key]) || isset($handled[$key])) {
+				continue;
+			}
+
+			$handled[$key] = true;
+
 			try {
 				$disk = $this->storageManager->disk($file['disk']);
 
@@ -479,6 +507,29 @@ class ItemController extends BaseController
 		}
 
 		return null;
+	}
+
+	/**
+	 * Check whether the current user may reuse a media source file.
+	 */
+	private function canUseMediaSource(array $source): bool
+	{
+		$user = auth()->user();
+
+		// find() skips soft-deleted items: media of trashed items
+		// is not reusable by anyone.
+		$sourceItem = $this->itemModel->find((int) $source['item_id']);
+
+		if ($sourceItem === null) {
+			return false;
+		}
+
+		if ($user->can('files.manage.all')) {
+			return true;
+		}
+
+		return $user->can('files.manage.own')
+			&& (int) $sourceItem['owner_id'] === (int) auth()->id();
 	}
 
 	/**
@@ -726,6 +777,12 @@ class ItemController extends BaseController
 
 		$itemDate = $this->postString('item_date');
 
+		$requestedStatus = $this->postString('status');
+
+		$status = $this->resolveStatus(
+			$requestedStatus !== '' ? $requestedStatus : 'draft'
+		);
+
 		$data = [
 			'ulid'             => generate_ulid(),
 			'collection_id'    => $collectionId,
@@ -736,9 +793,7 @@ class ItemController extends BaseController
 			'slug'             => $this->itemModel->generateUniqueSlug($title),
 			'item_type'        => $this->postString('item_type'),
 			'item_date'        => $itemDate !== '' ? $itemDate : null,
-			'status' 		   => $this->resolveStatus(
-									$this->postString('status')
-								  ),
+			'status'		   => $status,
 			'creator'          => $ownerData['creator'],
 			'metadata_schema'  => $selectedSchema,
 			'metadata'         => json_encode($metadata, JSON_UNESCAPED_UNICODE),
@@ -805,14 +860,11 @@ class ItemController extends BaseController
 	public function edit(int $id): string
 	{
 		$item = $this->itemModel->find($id);
-		$manualCover = $this->findManualCover($id);
-		$coverImage  = $this->findCoverImage($id);
 
 		if (! $item) {
 			throw PageNotFoundException::forPageNotFound();
 		}
-
-
+		
 		if (
 			! auth()->user()->can('items.edit.all')
 			&& (int) $item['owner_id'] !== (int) auth()->id()
@@ -827,9 +879,28 @@ class ItemController extends BaseController
 			$item['metadata_schema'] ?? ($item['item_type'] ?? 'general')
 		);
 
-		$fileModel = new ItemFileModel();
+		$user = auth()->user();
+
+		$canUseLibrary = $user->can('files.manage.all')
+			|| $user->can('files.manage.own');
 
 		$manualCover = $this->findManualCover($id);
+		$coverImage  = $this->findCoverImage($id);
+
+		// How many active items use the manual cover's physical object.
+		$coverUsageCount = 0;
+
+		if ($manualCover !== null) {
+			$usage = (new ItemFileModel())->countObjectReferences([[
+				'disk' => (string) $manualCover['disk'],
+				'path' => (string) $manualCover['path'],
+			]]);
+
+			$coverUsageCount = $usage[ItemFileModel::objectKey(
+				(string) $manualCover['disk'],
+				(string) $manualCover['path']
+			)] ?? 1;
+		}
 
 		return view('dashboard/items/edit', [
 			'item'           => $item,
@@ -839,6 +910,8 @@ class ItemController extends BaseController
 			'selectedSchema' => $selectedSchema,
 			'manualCover'    => $manualCover,
 			'coverImage'     => $coverImage,
+			'canUseLibrary'   => $canUseLibrary,
+			'coverUsageCount' => $coverUsageCount,
 			'owners' => $this->canAssignOwner()
 				? $this->getOwnerAccounts()
 				: [],
@@ -1028,6 +1101,46 @@ class ItemController extends BaseController
 				return redirect()
 					->back()
 					->with('warning', $message);
+			}
+		} elseif ((int) $this->request->getPost('library_file_id') > 0) {
+			$source = (new ItemFileModel())->find(
+				(int) $this->request->getPost('library_file_id')
+			);
+
+			if ($source === null || ! $this->canUseMediaSource($source)) {
+				$this->thumbnailSynchronizer->sync($id);
+
+				return redirect()
+					->back()
+					->with(
+						'warning',
+						'Item updated, but the selected media is not available.'
+					);
+			}
+
+			try {
+				$this->fileUploader->attachManualThumbnail(
+					$id,
+					(int) $source['id']
+				);
+			} catch (\Throwable $e) {
+				log_message(
+					'error',
+					'Attaching media failed for item {itemId}: {message}',
+					[
+						'itemId'  => $id,
+						'message' => $e->getMessage(),
+					]
+				);
+
+				$this->thumbnailSynchronizer->sync($id);
+
+				return redirect()
+					->back()
+					->with(
+						'warning',
+						'Item updated, but the selected media could not be attached.'
+					);
 			}
 		} elseif ($this->request->getPost('remove_cover') === '1') {
 			$thumbnailSynced = $this->fileUploader->removeManualCover($id);

@@ -21,6 +21,10 @@ if (! array_key_exists($selectedSchema, $itemTypes)) {
 
 $canAssignOwner = auth()->user()->can('items.assign_owner');
 
+$canPublish = auth()->user()->can('items.publish');
+
+$canUnpublish = auth()->user()->can('items.unpublish');
+
 ?>
 
 <?= $this->extend('dashboard/baseof') ?>
@@ -221,15 +225,33 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 			<label>Status</label><br>
 
 			<select name="status">
-				<?php foreach (['draft', 'published', 'archived'] as $status) : ?>
+				<option
+					value="draft"
+					<?= old('status', 'draft') === 'draft'
+						? 'selected'
+						: '' ?>>
+					Draft
+				</option>
+
+				<?php if ($canPublish): ?>
 					<option
-						value="<?= esc($status) ?>"
-						<?= old('status', 'draft') === $status
+						value="published"
+						<?= old('status') === 'published'
 							? 'selected'
 							: '' ?>>
-						<?= esc(ucfirst($status)) ?>
+						Published
 					</option>
-				<?php endforeach ?>
+				<?php endif ?>
+
+				<?php if ($canUnpublish): ?>
+					<option
+						value="archived"
+						<?= old('status') === 'archived'
+							? 'selected'
+							: '' ?>>
+						Archived
+					</option>
+				<?php endif ?>
 			</select>
 		</p>
 

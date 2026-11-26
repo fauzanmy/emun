@@ -103,6 +103,16 @@ class ItemFiles extends BaseMigration
 		$this->forge->addKey('kind');
 		$this->forge->addKey('checksum');
 
+		// Composite index for physical object identity (path, disk).
+		// Non-unique because one physical object may be referenced
+		// by multiple item_files records.
+		$this->forge->addKey(
+			['path', 'disk'],
+			false,
+			false,
+			'idx_item_files_path_disk'
+		);
+
 		// Foreign key
 		$this->forge->addForeignKey(
 			'item_id',

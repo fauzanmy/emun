@@ -7,6 +7,8 @@
  * @var array<int, array<string, mixed>> $collections
  * @var array<string, string> $itemTypes
  * @var array<string, array<int, string>> $metadataFields
+ * @var bool $canUseLibrary
+ * @var int $coverUsageCount
  * @var array<string, array<int, string>> $owners
  * @var string $selectedSchema
  */
@@ -174,8 +176,20 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 							name="remove_cover"
 							value="1"
 						>
-						Remove manual cover
+						Remove manual cover from this item
 					</label>
+
+					<br>
+
+					<small>
+						<?php if ((int) $coverUsageCount > 1) : ?>
+							Also used by <?= (int) $coverUsageCount - 1 ?>
+							other item(s). Removing it here keeps the file for them.
+						<?php else : ?>
+							No other active item uses this image. Removing it may
+							delete the file from storage.
+						<?php endif ?>
+					</small>
 
 				<?php else : ?>
 
@@ -213,10 +227,41 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 			<br>
 
 			<small>
-				JPEG, PNG, or WebP. Maximum size: 10 MB.
+				JPEG, PNG, or WebP. Maximum size: 100 MB.
 				Upload a new image to replace the current cover.
 			</small>
 		</p>
+
+				<?php if ($canUseLibrary) : ?>
+		<p>
+			<button type="button" data-media-open>
+				Choose from Media Library
+			</button>
+
+			<input type="hidden" name="library_file_id" id="library_file_id" value="">
+
+			<span data-media-selected hidden>
+				<br>
+				<img
+					data-media-selected-img
+					alt=""
+					style="max-width: 160px; height: auto;">
+				<br>
+				<small>
+					Selected: <span data-media-selected-name></span>
+				</small>
+				<button type="button" data-media-clear>Clear selection</button>
+			</span>
+
+			<br>
+
+			<small>
+				Reuse an existing manual thumbnail without copying the file.
+				The selection is applied when you press Update. Uploading a
+				new cover takes priority over this selection.
+			</small>
+		</p>
+		<?php endif ?>
 
 		<p>
 			<label>Item Type</label><br>
@@ -306,43 +351,23 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 			Update
 		</button>
 	</form>
+
+	<?php if ($canUseLibrary) : ?>
+		<?php // Outside the main form: the dialog contains its own search form. ?>
+		<dialog data-media-dialog style="width:min(960px, 95vw);">
+			<p>
+				<strong>Media Library</strong>
+				<button type="button" data-media-close style="float:right;">
+					Close
+				</button>
+			</p>
+
+			<div data-media-content></div>
+		</dialog>
+	<?php endif ?>
 </section>
 
 <script>
-
-	(function () {
-		const input = document.querySelector('[data-cover-input]');
-		const preview = document.querySelector('[data-cover-preview]');
-		const empty = document.querySelector('[data-cover-empty]');
-
-		if (!input || !preview) {
-			return;
-		}
-
-		let previewUrl = null;
-
-		input.addEventListener('change', function () {
-			const file = input.files[0];
-
-			if (!file) {
-				return;
-			}
-
-			if (previewUrl) {
-				URL.revokeObjectURL(previewUrl);
-			}
-
-			previewUrl = URL.createObjectURL(file);
-
-			preview.src = previewUrl;
-			preview.style.display = 'block';
-
-			if (empty) {
-				empty.style.display = 'none';
-			}
-		});
-	}());
-
 
 	(function () {
 		const accountSelect = document.querySelector('[data-owner-account]');
@@ -403,6 +428,125 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 
 		typeSelect.addEventListener('change', syncMetadataFields);
 		syncMetadataFields();
+	}());
+
+	(function () {
+		const dialog = document.querySelector('[data-media-dialog]');
+		const openButton = document.querySelector('[data-media-open]');
+		const content = document.querySelector('[data-media-content]');
+		const field = document.getElementById('library_file_id');
+		const selected = document.querySelector('[data-media-selected]');
+		const selectedImg = document.querySelector('[data-media-selected-img]');
+		const selectedName = document.querySelector('[data-media-selected-name]');
+		const clearButton = document.querySelector('[data-media-clear]');
+		const closeButton = document.querySelector('[data-media-close]');
+		const coverInput = document.getElementById('cover-upload');
+		const pickerUrl = <?= json_encode(url_to('dashboard.media.picker')) ?>;
+
+		if (!dialog || !openButton || !content || !field) {
+			return;
+		}
+
+		function load(url) {
+			content.textContent = 'Loading...';
+
+			fetch(url, {
+				credentials: 'same-origin',
+				headers: { 'X-Requested-With': 'XMLHttpRequest' }
+			})
+				.then(function (response) {
+					if (!response.ok) {
+						throw new Error('HTTP ' + response.status);
+					}
+
+					return response.text();
+				})
+				.then(function (html) {
+					content.innerHTML = html;
+				})
+				.catch(function () {
+					content.textContent = 'Unable to load the media library.';
+				});
+		}
+
+		function select(id, name, src) {
+			field.value = id;
+			selectedImg.src = src;
+			selectedName.textContent = name;
+			selected.hidden = false;
+
+			// An uploaded file would take priority on the server.
+			if (coverInput) {
+				coverInput.value = '';
+			}
+		}
+
+		function clearSelection() {
+			field.value = '';
+			selected.hidden = true;
+			selectedImg.removeAttribute('src');
+			selectedName.textContent = '';
+		}
+
+		openButton.addEventListener('click', function () {
+			dialog.showModal();
+			load(pickerUrl);
+		});
+
+		if (closeButton) {
+			closeButton.addEventListener('click', function () {
+				dialog.close();
+			});
+		}
+
+		content.addEventListener('click', function (event) {
+			const card = event.target.closest('[data-media-id]');
+
+			if (card) {
+				select(
+					card.dataset.mediaId,
+					card.dataset.mediaName,
+					card.dataset.mediaSrc
+				);
+				dialog.close();
+
+				return;
+			}
+
+			const link = event.target.closest('a[href]');
+
+			if (link) {
+				event.preventDefault();
+				load(link.href);
+			}
+		});
+
+		content.addEventListener('submit', function (event) {
+			const form = event.target.closest('[data-media-search]');
+
+			if (!form) {
+				return;
+			}
+
+			event.preventDefault();
+
+			load(
+				form.getAttribute('action') + '?'
+				+ new URLSearchParams(new FormData(form)).toString()
+			);
+		});
+
+		if (clearButton) {
+			clearButton.addEventListener('click', clearSelection);
+		}
+
+		if (coverInput) {
+			coverInput.addEventListener('change', function () {
+				if (coverInput.value !== '') {
+					clearSelection();
+				}
+			});
+		}
 	}());
 </script>
 
