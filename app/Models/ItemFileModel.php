@@ -132,6 +132,67 @@ class ItemFileModel extends Model
 	}
 
 	/**
+	 * Restrict the query to manually uploaded thumbnails.
+	 *
+	 * metadata is a JSON column, so the filter is driver-specific.
+	 */
+	public function manualThumbnailsOnly(): static
+	{
+		$this->where('item_files.kind', 'thumbnail');
+
+		$expression = $this->db->DBDriver === 'Postgre'
+			? "item_files.metadata::jsonb ->> 'source' = 'manual'"
+			: "JSON_UNQUOTE(JSON_EXTRACT(item_files.metadata, '$.source')) = 'manual'";
+
+		return $this->where($expression, null, false);
+	}
+
+	/**
+	 * Count the active items that use each physical object.
+	 *
+	 * Uses idx_item_files_path_disk and one query per 100 objects.
+	 *
+	 * @param array<int, array{disk:string, path:string}> $objects
+	 * @return array<string, int> Keys built by objectKey()
+	 */
+	public function countObjectReferences(array $objects): array
+	{
+		$counts = [];
+
+		foreach (array_chunk($objects, 100) as $chunk) {
+			$builder = $this->builder()
+				->select(
+					'item_files.disk, item_files.path, '
+					. 'COUNT(DISTINCT item_files.item_id) AS total',
+					false
+				)
+				->join('items', 'items.id = item_files.item_id')
+				->where('items.deleted_at', null)
+				->groupStart();
+
+			foreach ($chunk as $object) {
+				$builder->orGroupStart()
+					->where('item_files.path', $object['path'])
+					->where('item_files.disk', $object['disk'])
+					->groupEnd();
+			}
+
+			$builder
+				->groupEnd()
+				->groupBy('item_files.disk, item_files.path');
+
+			foreach ($builder->get()->getResultArray() as $row) {
+				$counts[self::objectKey(
+					(string) $row['disk'],
+					(string) $row['path']
+				)] = (int) $row['total'];
+			}
+		}
+
+		return $counts;
+	}
+
+	/**
 	 * Build a stable key for a physical object identity.
 	 */
 	public static function objectKey(string $disk, string $path): string

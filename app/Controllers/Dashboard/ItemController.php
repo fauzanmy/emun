@@ -531,6 +531,8 @@ class ItemController extends BaseController
 			->select([
 				'item_files.id',
 				'item_files.item_id',
+				'item_files.disk',
+				'item_files.path',
 				'item_files.original_name',
 				'item_files.mime_type',
 				'item_files.metadata',
@@ -540,10 +542,11 @@ class ItemController extends BaseController
 				'items',
 				'items.id = item_files.item_id'
 			)
-			->where('item_files.kind', 'thumbnail')
+			->manualThumbnailsOnly()
 			->where('item_files.item_id !=', $targetItemId)
 			->where('items.deleted_at', null)
-			->orderBy('item_files.id', 'DESC');
+			->orderBy('item_files.id', 'DESC')
+			->limit(100);
 
 		if (! $user->can('files.manage.all')) {
 			$query->where('items.owner_id', auth()->id());
@@ -551,16 +554,30 @@ class ItemController extends BaseController
 
 		$files = $query->findAll();
 
-		return array_values(array_filter(
-			$files,
-			static function (array $file): bool {
-				$metadata = ItemFileModel::decodeMetadata(
-					$file['metadata'] ?? null
-				);
+		$seen  = [];
+		$media = [];
 
-				return ($metadata['source'] ?? null) === 'manual';
+		foreach ($files as $file) {
+			$metadata = ItemFileModel::decodeMetadata(
+				$file['metadata'] ?? null
+			);
+
+			if (($metadata['source'] ?? null) !== 'manual') {
+				continue;
 			}
-		));
+
+			// One entry per physical object, not per relation.
+			$key = ItemFileModel::objectKey($file['disk'], $file['path']);
+
+			if (isset($seen[$key])) {
+				continue;
+			}
+
+			$seen[$key] = true;
+			$media[]    = $file;
+		}
+
+		return $media;
 	}
 
 	/**
@@ -570,18 +587,19 @@ class ItemController extends BaseController
 	{
 		$user = auth()->user();
 
+		// find() skips soft-deleted items: media of trashed items
+		// is not reusable by anyone.
+		$sourceItem = $this->itemModel->find((int) $source['item_id']);
+
+		if ($sourceItem === null) {
+			return false;
+		}
+
 		if ($user->can('files.manage.all')) {
 			return true;
 		}
 
-		if (! $user->can('files.manage.own')) {
-			return false;
-		}
-
-		// find() skips soft-deleted items.
-		$sourceItem = $this->itemModel->find((int) $source['item_id']);
-
-		return $sourceItem !== null
+		return $user->can('files.manage.own')
 			&& (int) $sourceItem['owner_id'] === (int) auth()->id();
 	}
 
@@ -932,8 +950,6 @@ class ItemController extends BaseController
 		);
 
 		$availableMedia = $this->getReusableMediaFiles($id);
-
-		$manualCover = $this->findManualCover($id);
 
 		return view('dashboard/items/edit', [
 			'item'           => $item,

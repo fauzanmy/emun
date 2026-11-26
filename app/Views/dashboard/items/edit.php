@@ -7,7 +7,7 @@
  * @var array<int, array<string, mixed>> $collections
  * @var array<string, string> $itemTypes
  * @var array<string, array<int, string>> $metadataFields
- * @var array<string, array<int, string>> $availableMedia
+ * @var array<string, mixed> $availableMedia
  * @var array<string, array<int, string>> $owners
  * @var string $selectedSchema
  */
@@ -214,43 +214,49 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 			<br>
 
 			<small>
-				JPEG, PNG, or WebP. Maximum size: 10 MB.
+				JPEG, PNG, or WebP. Maximum size: 100 MB.
 				Upload a new image to replace the current cover.
 			</small>
 		</p>
 
-		<p>
-			<label for="library_file_id">
-				Choose from Media Library
-			</label>
-			<br>
+		<?php if (! empty($availableMedia)) : ?>
+			<p>
+				<label for="library_file_id">
+					Choose from Media Library
+				</label>
+				<br>
 
-			<select
-				name="library_file_id"
-				id="library_file_id">
+				<select
+					name="library_file_id"
+					id="library_file_id">
 
-				<option value="">
-					Do not change current cover
-				</option>
-
-				<?php foreach ($availableMedia as $media): ?>
-					<option value="<?= esc($media['id']) ?>">
-						<?= esc($media['original_name']) ?>
-						— from
-						<?= esc($media['source_item_title']) ?>
+					<option value="">
+						Do not change current cover
 					</option>
-				<?php endforeach ?>
-			</select>
 
-			<br>
+					<?php foreach ($availableMedia as $media): ?>
+						<option
+							value="<?= esc($media['id']) ?>"
+							<?= (string) old('library_file_id') === (string) $media['id']
+								? 'selected'
+								: '' ?>>
+							<?= esc($media['original_name']) ?>
+							— from
+							<?= esc($media['source_item_title']) ?>
+						</option>
+					<?php endforeach ?>
+				</select>
 
-			<small>
-				Select an existing manual thumbnail from another item.
-				The selected media will be attached without copying the
-				physical file.
-				Uploading a new cover takes priority over this selection.
-			</small>
-		</p>
+				<br>
+
+				<small>
+					Select an existing manual thumbnail from another item.
+					The selected media will be attached without copying the
+					physical file.
+					Uploading a new cover takes priority over this selection.
+				</small>
+			</p>
+		<?php endif ?>
 
 		<p>
 			<label>Item Type</label><br>
@@ -343,40 +349,6 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 </section>
 
 <script>
-
-	(function () {
-		const input = document.querySelector('[data-cover-input]');
-		const preview = document.querySelector('[data-cover-preview]');
-		const empty = document.querySelector('[data-cover-empty]');
-
-		if (!input || !preview) {
-			return;
-		}
-
-		let previewUrl = null;
-
-		input.addEventListener('change', function () {
-			const file = input.files[0];
-
-			if (!file) {
-				return;
-			}
-
-			if (previewUrl) {
-				URL.revokeObjectURL(previewUrl);
-			}
-
-			previewUrl = URL.createObjectURL(file);
-
-			preview.src = previewUrl;
-			preview.style.display = 'block';
-
-			if (empty) {
-				empty.style.display = 'none';
-			}
-		});
-	}());
-
 
 	(function () {
 		const accountSelect = document.querySelector('[data-owner-account]');
