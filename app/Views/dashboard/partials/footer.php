@@ -16,6 +16,10 @@
 
         <p>&copy; <?= date('Y') ?> <?= esc(setting('Site.siteTitle')) ?></p>
 
+        <p>
+            Emun Version: <strong>v<?= esc(config('Emun')->version) ?></strong>
+        </p>
+
     </div>
 
 </footer>

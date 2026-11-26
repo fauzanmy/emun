@@ -6,9 +6,13 @@ use CodeIgniter\Config\BaseConfig;
 
 class Emun extends BaseConfig
 {
-	/**
-     * Active public theme.
-     */
+    /**
+	* Active public theme.
+	*/
+    public string $theme = 'default';
 
-	public string $theme = 'default';
+    /**
+	* Current Emun application version.
+	*/
+    public string $version = '0.5.0';
 }
