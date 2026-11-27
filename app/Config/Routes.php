@@ -14,12 +14,15 @@ use CodeIgniter\Router\RouteCollection;
 $routes->get('sitemap.xml', 'Emun\SitemapController::index', [
     'as' => 'emun.sitemap.index',
 ]);
+
 $routes->get('sitemap-pages.xml', 'Emun\SitemapController::pages', [
     'as' => 'emun.sitemap.pages',
 ]);
-$routes->get('sitemap-collections-(:num).xml', 'Emun\SitemapController::collections/$1', [
+
+$routes->get('sitemap-collections.xml', 'Emun\SitemapController::collections', [
     'as' => 'emun.sitemap.collections',
 ]);
+
 $routes->get('sitemap-items-(:num).xml', 'Emun\SitemapController::items/$1', [
     'as' => 'emun.sitemap.items',
 ]);

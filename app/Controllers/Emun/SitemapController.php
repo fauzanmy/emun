@@ -1,224 +1,266 @@
 <?php
 
-declare(strict_types=1);
-
 namespace App\Controllers\Emun;
 
 use App\Controllers\BaseController;
+use App\Models\CollectionModel;
+use App\Models\ItemModel;
 use CodeIgniter\HTTP\ResponseInterface;
+use DateTimeImmutable;
+use DateTimeZone;
 
 class SitemapController extends BaseController
 {
-    private const URLS_PER_SITEMAP = 2000;
-    private const CACHE_TTL = 900;
+	private const CACHE_TTL = 900;
+	private const ITEMS_PER_SITEMAP = 2000;
 
-    public function index(): ResponseInterface
-    {
-        $cache = cache();
-        $xml = $cache->get('sitemap:index');
+	protected CollectionModel $collectionModel;
+	protected ItemModel $itemModel;
 
-        if (! is_string($xml)) {
-            $db = db_connect();
+	public function __construct()
+	{
+		$this->collectionModel = new CollectionModel();
+		$this->itemModel = new ItemModel();
+	}
 
-            $collectionCount = $db->table('collections')
-                ->where('visibility', 'public')
-                ->where('deleted_at', null)
-                ->countAllResults();
+	/**
+	 * Sitemap index.
+	 *
+	 * /sitemap.xml
+	 */
+	public function index(): ResponseInterface
+	{
+		$cache = cache();
+		$xml = $cache->get('sitemap_index');
 
-            $itemCount = $db->table('items i')
-                ->join('collections c', 'c.id = i.collection_id')
-                ->where('i.status', 'published')
-                ->where('i.deleted_at', null)
-                ->where('c.deleted_at', null)
-                ->where('c.visibility', 'public')
-                ->countAllResults();
+		if ($xml === null) {
+			$itemCount = $this->getPublicItemCount();
 
-            $sitemaps = [
-                base_url('sitemap-pages.xml'),
-            ];
+			$itemPages = max(
+				1,
+				(int) ceil($itemCount / self::ITEMS_PER_SITEMAP)
+			);
 
-            if ($collectionCount > 0) {
-                $pages = (int) ceil($collectionCount / self::URLS_PER_SITEMAP);
+			$sitemaps = [
+				site_url('sitemap-pages.xml'),
+				site_url('sitemap-collections.xml'),
+			];
 
-                for ($page = 1; $page <= $pages; $page++) {
-                    $sitemaps[] = base_url('sitemap-collections-' . $page . '.xml');
-                }
-            }
+			for ($page = 1; $page <= $itemPages; $page++) {
+				$sitemaps[] = site_url('sitemap-items-' . $page . '.xml');
+			}
 
-            if ($itemCount > 0) {
-                $pages = (int) ceil($itemCount / self::URLS_PER_SITEMAP);
+			$xml = $this->renderSitemapIndex($sitemaps);
 
-                for ($page = 1; $page <= $pages; $page++) {
-                    $sitemaps[] = base_url('sitemap-items-' . $page . '.xml');
-                }
-            }
+			$cache->save('sitemap_index', $xml, self::CACHE_TTL);
+		}
 
-            $xml = $this->renderSitemapIndex($sitemaps);
-            $cache->save('sitemap:index', $xml, self::CACHE_TTL);
-        }
+		return $this->xmlResponse($xml);
+	}
 
-        return $this->xmlResponse($xml);
-    }
+	/**
+	 * Static pages sitemap.
+	 *
+	 * /sitemap-pages.xml
+	 */
+	public function pages(): ResponseInterface
+	{
+		$xml = $this->cached('sitemap_pages', function (): string {
+			return $this->renderUrlSet([
+				[
+					'loc' => site_url('/'),
+					'lastmod' => null,
+				],
+			]);
+		});
 
-    public function pages(): ResponseInterface
-    {
-        $xml = $this->cached('sitemap:pages', function (): string {
-            return $this->renderUrlSet([
-                ['loc' => base_url(), 'lastmod' => null],
-            ]);
-        });
+		return $this->xmlResponse($xml);
+	}
 
-        return $this->xmlResponse($xml);
-    }
+	/**
+	 * Public collections sitemap.
+	 *
+	 * /sitemap-collections.xml
+	 */
+	public function collections(): ResponseInterface
+	{
+		$xml = $this->cached('sitemap_collections', function (): string {
+			$collections = $this->collectionModel
+				->select('slug, updated_at')
+				->where('visibility', 'public')
+				->where('deleted_at', null)
+				->orderBy('id', 'ASC')
+				->findAll();
 
-    public function collections(int $page): ResponseInterface
-    {
-        if ($page < 1) {
-            return $this->response->setStatusCode(404);
-        }
+			$urls = [];
 
-        $xml = $this->cached('sitemap:collections:' . $page, function () use ($page): string {
-            $rows = db_connect()->table('collections')
-                ->select('slug, updated_at')
-                ->where('visibility', 'public')
-                ->where('deleted_at', null)
-                ->orderBy('id', 'ASC')
-                ->get(self::URLS_PER_SITEMAP, ($page - 1) * self::URLS_PER_SITEMAP)
-                ->getResultArray();
+			foreach ($collections as $collection) {
+				$urls[] = [
+					'loc' => site_url('collections/' . $collection['slug']),
+					'lastmod' => $collection['updated_at'] ?? null,
+				];
+			}
 
-            $urls = [];
+			return $this->renderUrlSet($urls);
+		});
 
-            foreach ($rows as $row) {
-                $urls[] = [
-                    'loc' => base_url('collections/' . $row['slug']),
-                    'lastmod' => $row['updated_at'] ?? null,
-                ];
-            }
+		return $this->xmlResponse($xml);
+	}
 
-            return $this->renderUrlSet($urls);
-        });
+	/**
+	 * Public items sitemap.
+	 *
+	 * /sitemap-items-1.xml
+	 * /sitemap-items-2.xml
+	 * ...
+	 */
+	public function items(int $page = 1): ResponseInterface
+	{
+		if ($page < 1) {
+			return $this->response->setStatusCode(404);
+		}
 
-        return $this->xmlResponse($xml);
-    }
+		$xml = $this->cached('sitemap_items_' . $page, function () use ($page): string {
+			$offset = ($page - 1) * self::ITEMS_PER_SITEMAP;
 
-    public function items(int $page): ResponseInterface
-    {
-        if ($page < 1) {
-            return $this->response->setStatusCode(404);
-        }
+			$items = $this->itemModel
+				->select('items.slug, items.updated_at')
+				->join('collections', 'collections.id = items.collection_id')
+				->where('items.status', 'published')
+				->where('items.deleted_at', null)
+				->where('collections.deleted_at', null)
+				->where('collections.visibility', 'public')
+				->orderBy('items.id', 'ASC')
+				->findAll(self::ITEMS_PER_SITEMAP, $offset);
 
-        $xml = $this->cached('sitemap:items:' . $page, function () use ($page): string {
-            $rows = db_connect()->table('items i')
-                ->select('i.slug, i.updated_at')
-                ->join('collections c', 'c.id = i.collection_id')
-                ->where('i.status', 'published')
-                ->where('i.deleted_at', null)
-                ->where('c.deleted_at', null)
-                ->where('c.visibility', 'public')
-                ->orderBy('i.id', 'ASC')
-                ->get(self::URLS_PER_SITEMAP, ($page - 1) * self::URLS_PER_SITEMAP)
-                ->getResultArray();
+			$urls = [];
 
-            $urls = [];
+			foreach ($items as $item) {
+				$urls[] = [
+					'loc' => site_url('items/' . $item['slug']),
+					'lastmod' => $item['updated_at'] ?? null,
+				];
+			}
 
-            foreach ($rows as $row) {
-                $urls[] = [
-                    'loc' => base_url('items/' . $row['slug']),
-                    'lastmod' => $row['updated_at'] ?? null,
-                ];
-            }
+			return $this->renderUrlSet($urls);
+		});
 
-            return $this->renderUrlSet($urls);
-        });
+		return $this->xmlResponse($xml);
+	}
 
-        return $this->xmlResponse($xml);
-    }
+	/**
+	 * Count all publicly accessible items.
+	 */
+	private function getPublicItemCount(): int
+	{
+		return db_connect()
+			->table('items')
+			->join('collections', 'collections.id = items.collection_id')
+			->where('items.status', 'published')
+			->where('items.deleted_at', null)
+			->where('collections.deleted_at', null)
+			->where('collections.visibility', 'public')
+			->countAllResults();
+	}
 
-    private function cached(string $key, callable $callback): string
-    {
-        $cache = cache();
-        $value = $cache->get($key);
+	/**
+	 * Cache wrapper.
+	 */
+	private function cached(string $key, callable $callback): string
+	{
+		$cache = cache();
+		$xml = $cache->get($key);
 
-        if (is_string($value)) {
-            return $value;
-        }
+		if ($xml === null) {
+			$xml = $callback();
+			$cache->save($key, $xml, self::CACHE_TTL);
+		}
 
-        $value = $callback();
-        $cache->save($key, $value, self::CACHE_TTL);
+		return $xml;
+	}
 
-        return $value;
-    }
+	/**
+	 * Render sitemap index XML.
+	 */
+	private function renderSitemapIndex(array $sitemaps): string
+	{
+		$xml = '<?xml version="1.0" encoding="UTF-8"?>';
+		$xml .= '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
 
-    /**
-     * @param list<string> $sitemaps
-     */
-    private function renderSitemapIndex(array $sitemaps): string
-    {
-        $xml = [
-            '<?xml version="1.0" encoding="UTF-8"?>',
-            '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-        ];
+		foreach ($sitemaps as $sitemap) {
+			$xml .= '<sitemap>';
+			$xml .= '<loc>' . $this->xmlEscape($sitemap) . '</loc>';
+			$xml .= '</sitemap>';
+		}
 
-        foreach ($sitemaps as $url) {
-            $xml[] = '  <sitemap>';
-            $xml[] = '    <loc>' . $this->xmlEscape($url) . '</loc>';
-            $xml[] = '  </sitemap>';
-        }
+		$xml .= '</sitemapindex>';
 
-        $xml[] = '</sitemapindex>';
+		return $xml;
+	}
 
-        return implode("\n", $xml);
-    }
+	/**
+	 * Render URL set XML.
+	 */
+	private function renderUrlSet(array $urls): string
+	{
+		$xml = '<?xml version="1.0" encoding="UTF-8"?>';
+		$xml .= '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">';
 
-    /**
-     * @param list<array{loc: string, lastmod: mixed}> $urls
-     */
-    private function renderUrlSet(array $urls): string
-    {
-        $xml = [
-            '<?xml version="1.0" encoding="UTF-8"?>',
-            '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-        ];
+		foreach ($urls as $url) {
+			$xml .= '<url>';
+			$xml .= '<loc>' . $this->xmlEscape($url['loc']) . '</loc>';
 
-        foreach ($urls as $url) {
-            $xml[] = '  <url>';
-            $xml[] = '    <loc>' . $this->xmlEscape($url['loc']) . '</loc>';
+			$lastmod = $this->formatLastmod($url['lastmod'] ?? null);
 
-            $lastmod = $this->formatLastmod($url['lastmod']);
+			if ($lastmod !== null) {
+				$xml .= '<lastmod>' . $this->xmlEscape($lastmod) . '</lastmod>';
+			}
 
-            if ($lastmod !== null) {
-                $xml[] = '    <lastmod>' . $this->xmlEscape($lastmod) . '</lastmod>';
-            }
+			$xml .= '</url>';
+		}
 
-            $xml[] = '  </url>';
-        }
+		$xml .= '</urlset>';
 
-        $xml[] = '</urlset>';
+		return $xml;
+	}
 
-        return implode("\n", $xml);
-    }
+	/**
+	 * Format lastmod as ISO 8601 UTC.
+	 */
+	private function formatLastmod(?string $date): ?string
+	{
+		if (empty($date)) {
+			return null;
+		}
 
-    private function formatLastmod(mixed $value): ?string
-    {
-        if (! is_string($value) || trim($value) === '') {
-            return null;
-        }
+		try {
+			return (new DateTimeImmutable($date))
+				->setTimezone(new DateTimeZone('UTC'))
+				->format('Y-m-d\TH:i:sP');
+		} catch (\Throwable $e) {
+			return null;
+		}
+	}
 
-        $timestamp = strtotime($value);
+	/**
+	 * Escape XML values.
+	 */
+	private function xmlEscape(string $value): string
+	{
+		return htmlspecialchars(
+			$value,
+			ENT_XML1 | ENT_QUOTES,
+			'UTF-8'
+		);
+	}
 
-        return $timestamp === false ? null : date(DATE_W3C, $timestamp);
-    }
-
-    private function xmlEscape(string $value): string
-    {
-        return htmlspecialchars($value, ENT_XML1 | ENT_QUOTES, 'UTF-8');
-    }
-
-    private function xmlResponse(string $xml): ResponseInterface
-    {
-        return $this->response
-            ->setContentType('application/xml', 'UTF-8')
-            ->setHeader('Cache-Control', 'public, max-age=' . self::CACHE_TTL)
-            ->setBody($xml);
-    }
+	/**
+	 * Return XML response.
+	 */
+	private function xmlResponse(string $xml): ResponseInterface
+	{
+		return $this->response
+			->setContentType('application/xml', 'UTF-8')
+			->setBody($xml);
+	}
 }
