@@ -10,6 +10,20 @@ use CodeIgniter\Router\RouteCollection;
 // Public Routes
 // --------------------------------------------------------------------
 
+// XML Sitemaps (Public)
+$routes->get('sitemap.xml', 'Emun\\SitemapController::index', [
+    'as' => 'emun.sitemap.index',
+]);
+$routes->get('sitemap-pages.xml', 'Emun\\SitemapController::pages', [
+    'as' => 'emun.sitemap.pages',
+]);
+$routes->get('sitemap-collections-(:num).xml', 'Emun\\SitemapController::collections/$1', [
+    'as' => 'emun.sitemap.collections',
+]);
+$routes->get('sitemap-items-(:num).xml', 'Emun\\SitemapController::items/$1', [
+    'as' => 'emun.sitemap.items',
+]);
+
 // Render home page (Public)
 $routes->get('/', 'Emun\HomeController::index', [
 	'as' => 'emun.home',
