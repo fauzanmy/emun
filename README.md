@@ -376,6 +376,52 @@ Attachments
 | `/search` | Search page |
 | `/download/{id}` | File download |
 
+### XML Sitemap and robots.txt
+
+Emun generates XML sitemaps to help search engine crawlers discover publicly accessible repository content.
+
+The sitemap endpoints are:
+
+| Route | Description |
+|---|---|
+| `/sitemap.xml` | Sitemap index that lists the child sitemaps |
+| `/sitemap-pages.xml` | Static repository pages, including the homepage |
+| `/sitemap-collections.xml` | Public collections |
+| `/sitemap-items-1.xml`, `/sitemap-items-2.xml`, etc. | Public items, split into files containing up to 2,000 URLs each |
+
+The item sitemap is automatically divided into numbered files when the number of public items requires more than one sitemap. The sitemap index lists the generated child sitemaps, so search engines only need to be given the URL of `/sitemap.xml`.
+
+#### Configure robots.txt
+
+Emun keeps the default CodeIgniter `public/robots.txt` file. It does not contain a hardcoded sitemap URL because each Emun installation can use a different domain or base path.
+
+To let search engines discover the sitemap, add a `Sitemap` directive to the `robots.txt` served by your website:
+
+```text
+User-agent: *
+Disallow:
+
+Sitemap: https://your-domain.example/sitemap.xml
+```
+
+Replace `https://your-domain.example/sitemap.xml` with the absolute sitemap URL of your own Emun installation. Do not use the Emun project website's domain unless that is the domain where your repository is actually hosted.
+
+For example, an Emun installation at `https://repository.example.org` should declare:
+
+```text
+Sitemap: https://repository.example.org/sitemap.xml
+```
+
+If Emun is installed in a subdirectory, include that path in the sitemap URL, for example:
+
+```text
+Sitemap: https://example.org/repository/sitemap.xml
+```
+
+A `robots.txt` file is read from the root of its host. If Emun is installed in a subdirectory, add the sitemap directive to the `robots.txt` served from the host's root rather than relying on a file inside the application subdirectory.
+
+Only the sitemap index needs to be declared in `robots.txt`. The index points crawlers to the collection and item sitemap files.
+
 ### Database
 
 Main application tables:
