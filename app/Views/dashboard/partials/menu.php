@@ -80,7 +80,11 @@
 		</li>
 	<?php endif; ?>
 
-	<?php if ($user?->can('settings.general')) : ?>
+	<?php if (
+		$user?->can('settings.general')
+		|| $user?->can('settings.registration')
+		|| $user?->can('settings.analytics')
+	) : ?>
 		<li class="menu-item hidden">
 			<a href="<?= url_to('dashboard.settings.index') ?>">
 				Settings

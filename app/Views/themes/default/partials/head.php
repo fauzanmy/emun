@@ -4,6 +4,7 @@
  */
 
 	$pageTitle = trim((string) ($pageTitle ?? ''));
+    $seo       = is_array($seo ?? null) ? $seo : [];
 
 	$siteTitle = setting('Site.siteTitle') ?? 'Emun Repository';
 	$siteTagline = setting('Site.siteTagline') ?? '';
@@ -41,4 +42,6 @@
     <link rel="stylesheet" href="<?= theme_asset('css/style.css') ?>">
 </noscript>
 
-<link rel="shortcut icon" type="image/png" href="/favicon.ico">
+<?= site_head_tags(['title' => $pageTitle !== '' ? $pageTitle : $siteTitle] + $seo) ?>
+
+<?= site_tracking_code() ?>
