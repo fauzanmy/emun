@@ -350,6 +350,8 @@ class SiteAssetManager
 	 */
 	private function inspect(UploadedFile $file, string $key): array
 	{
+		$this->requireGd();
+
 		if (! $file->isValid()) {
 			throw new SiteAssetException($file->getErrorString());
 		}
@@ -381,6 +383,10 @@ class SiteAssetManager
 				. implode(', ', array_map(static fn (string $m): string => strtoupper(self::MIME_EXT[$m]), self::ALLOWED[$key])) . '.');
 		}
 
+		if ($mime === 'image/webp' && ! function_exists('imagewebp')) {
+			throw new SiteAssetException('This server does not support WebP images.');
+		}
+
 		if (! in_array(strtolower($file->getClientExtension()), self::CLIENT_EXT[$mime], true)) {
 			throw new SiteAssetException('The file extension does not match the image content.');
 		}
@@ -394,6 +400,16 @@ class SiteAssetManager
 		}
 
 		return [(int) $info[0], (int) $info[1], $mime, $tmp];
+	}
+
+	/**
+	 * Fail with a readable message instead of a fatal error when GD is missing.
+	 */
+	private function requireGd(): void
+	{
+		if (! extension_loaded('gd') || ! function_exists('imagecreatefromstring')) {
+			throw new SiteAssetException('Image processing requires the PHP GD extension.');
+		}
 	}
 
 	private function load(string $tmp): GdImage
