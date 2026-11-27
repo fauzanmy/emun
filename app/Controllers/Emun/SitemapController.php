@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace App\\Controllers\\Emun;
+namespace App\Controllers\Emun;
 
-use App\\Controllers\\BaseController;
-use CodeIgniter\\HTTP\\ResponseInterface;
+use App\Controllers\BaseController;
+use CodeIgniter\HTTP\ResponseInterface;
 
 class SitemapController extends BaseController
 {
