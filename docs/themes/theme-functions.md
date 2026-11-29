@@ -23,7 +23,7 @@ These functions are defined in:
 app/Helpers/theme_helper.php
 ```
 
-The theme helper is loaded by the frontend controllers before rendering their views.
+The theme helper is loaded by the frontend controllers before rendering their views. It also loads the Site Settings helpers (`site_*`), described in [Site Settings helpers](#site-settings-helpers).
 
 ### `theme_view()`
 
@@ -258,6 +258,57 @@ Use `setting()` when a template needs to display application settings.
 
 For example, the default theme uses these settings in its header and footer.
 
+### Site Settings helpers
+
+Settings that need processing (the logo, favicon, social links, tracking code, and Open Graph tags) are exposed through helpers defined in `app/Helpers/site_helper.php`. `theme_helper.php` loads this file, so these functions are available in any template rendered after `helper('theme')`.
+
+| Function | Returns |
+|---|---|
+| `site_head_tags(array $seo = [])` | Favicon links, web manifest, meta description, robots, Open Graph, and Twitter card tags. The output is escaped and ready to print. |
+| `site_tracking_code()` | The administrator's tracking snippet, to be printed **unescaped** inside `<head>`. Returns an empty string when it is unset or unsafe. |
+| `site_logo_url()` | Logo URL: the uploaded logo, otherwise the theme's default logo. |
+| `site_has_custom_logo()` | `true` when an uploaded logo is in use. |
+| `site_og_image_url()` | Site-level Open Graph image URL. |
+| `site_copyright()` | Copyright line as plain text. Escape it with `esc()`. |
+| `site_footer_info()` | Footer information as plain text. Escape it with `esc()`. |
+| `site_social_links()` | `list<array{key, label, url}>` of valid `https://` links. |
+| `site_item_og(array $item, ?array $thumbnail)` | `array{image, card, type}` for a public item page. Call it only after the item passed the public visibility checks. |
+| `site_assets()` | The shared `SiteAssetManager` instance. |
+
+Unlike `theme_asset()`, the logo, favicon, and Open Graph helpers check which file exists. They use the uploaded file first, then the active theme's file, and finally the `default` theme's file, which exists only while `default` is the active theme. A theme must ship its own default images. See [Site Settings Images](theme-assets.md#site-settings-images).
+
+Print `site_head_tags()` and `site_tracking_code()` inside `<head>`. Do not hardcode favicon, Open Graph, or analytics markup.
+
+Footer example:
+
+```php
+<?php $footerInfo = site_footer_info(); ?>
+
+<?php if ($footerInfo !== '') : ?>
+    <p><?= nl2br(esc($footerInfo)) ?></p>
+<?php endif ?>
+
+<?php foreach (site_social_links() as $link) : ?>
+    <a href="<?= esc($link['url']) ?>" target="_blank" rel="noopener noreferrer me">
+        <?= esc($link['label']) ?>
+    </a>
+<?php endforeach ?>
+
+<p><?= esc(site_copyright()) ?></p>
+```
+
+Logo example (keeps the theme's own logo as the default):
+
+```php
+<?php if (site_has_custom_logo()) : ?>
+    <img src="<?= esc(site_logo_url()) ?>" alt="<?= esc(setting('Site.siteTitle')) ?>">
+<?php else : ?>
+    <!-- The theme's own logo -->
+<?php endif ?>
+```
+
+See [Site Settings](../site-settings.md) for how each value is configured.
+
 ---
 
 ## 4. Authentication Helper
@@ -425,6 +476,11 @@ Use the route names rather than hardcoding application URLs.
 |---|---|---|
 | `theme_view()` | Emun | Resolve active theme views |
 | `theme_asset()` | Emun | Generate active theme asset URLs |
+| `site_head_tags()` | Emun (Site Settings) | Print favicon, SEO, and Open Graph tags |
+| `site_tracking_code()` | Emun (Site Settings) | Print the tracking snippet (unescaped, inside `<head>`) |
+| `site_logo_url()`, `site_has_custom_logo()` | Emun (Site Settings) | Resolve the logo |
+| `site_og_image_url()`, `site_item_og()` | Emun (Site Settings) | Resolve Open Graph images |
+| `site_copyright()`, `site_footer_info()`, `site_social_links()` | Emun (Site Settings) | Footer text and social links |
 | `esc()` | CodeIgniter 4 | Escape output |
 | `url_to()` | CodeIgniter 4 | Generate named route URLs |
 | `base_url()` | CodeIgniter 4 | Generate application asset URLs |
@@ -447,6 +503,8 @@ Use the route names rather than hardcoding application URLs.
 - Use `base_url()` for other public application assets.
 - Use `esc()` when displaying dynamic text.
 - Use `setting()` to retrieve application settings.
+- Use the `site_*` helpers for the logo, favicon, social links, tracking code, and Open Graph tags instead of reading and formatting those settings yourself.
+- Print only `site_tracking_code()` without `esc()`. Escape every other dynamic value.
 - Use `auth()` only when the presentation needs authentication information.
 - Use CodeIgniter's native View Renderer for layouts, sections, and partials.
 - Do not query the database directly from theme templates.

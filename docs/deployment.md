@@ -21,7 +21,7 @@ Both `mysqli` and `pgsql` are listed because the current Installation Wizard req
 
 Recommended PHP extensions:
 
-- `gd` for image thumbnail generation.
+- `gd` (with PNG, JPEG, and WebP support) for thumbnail generation and for the logo, favicon, and Open Graph image uploads in [Site Settings](site-settings.md).
 - `zip` for installing theme ZIP packages.
 
 Check the PHP configuration used by the web server, not only the command-line PHP binary. Shared hosting can use different PHP versions and extension sets for CLI and web requests.
@@ -191,6 +191,10 @@ These are example PHP values, not a universal requirement. The host may impose l
 
 The `gd` extension is recommended for automatic thumbnail generation for supported raster images. Thumbnail generation failure does not invalidate the original upload. Public thumbnail delivery copies are written beneath `public/uploads/thumbnails/`; PHP must be able to create, update, and remove files in that directory when thumbnail synchronization is used.
 
+### Site assets
+
+The logo, favicon, and Open Graph image uploaded in [Site Settings](site-settings.md) are stored in `public/uploads/site/`. They are not stored on a storage disk and are not affected by `STORAGE_DEFAULT`. Their size limits are 2 MiB (logo and favicon) and 5 MiB (Open Graph image). `upload_max_filesize` must allow these sizes; PHP's default of 2M is too small for the Open Graph limit. PHP needs GD to process them; without it, the upload is refused and the theme's default images remain in use.
+
 ## 7. File and Directory Permissions
 
 Grant the PHP process only the access it needs:
@@ -200,6 +204,7 @@ Grant the PHP process only the access it needs:
 | `writable/` | Read/write; create directories and files |
 | `writable/uploads/` | Read/write when the local storage disk is enabled |
 | `public/uploads/thumbnails/` | Read by the web server; PHP needs write access for synchronized public thumbnail copies |
+| `public/uploads/site/` | Read by the web server; PHP needs write access for assets uploaded in Site Settings. Must persist across deployments |
 | `writable/logs/` | Write application logs |
 | `.env` | Read at runtime; write only when installation or controlled configuration changes require it |
 | Application source and `vendor/` | Read-only at runtime in normal production operation |
@@ -229,6 +234,7 @@ At minimum, include:
 
 - The complete Emun database, including Shield authentication and identity tables.
 - The complete local upload directory `writable/uploads/` when local-disk records exist.
+- The site asset directory `public/uploads/site/` (logo, favicon, Open Graph image).
 - The configured S3 bucket/prefix when S3-disk records exist; use the storage provider's backup, replication, or object-versioning facilities.
 - The production `.env` file, stored separately and encrypted or otherwise access-restricted because it contains secrets.
 - Any custom theme source files under `app/Views/themes/` that are not tracked in the deployed release.
@@ -243,14 +249,15 @@ Recommended practice:
 5. Test restoration periodically on a separate environment.
 6. Back up before deploying code changes or running migrations.
 
-The public thumbnail copies under `public/uploads/thumbnails/` are delivery files and can be regenerated from the master thumbnails in the configured storage disks with `php spark thumbnails:sync`. They are not a replacement for backing up the master objects. The current application documentation does not describe a built-in automated backup/restore workflow. Use your hosting provider's backup facility or a separately managed backup process.
+The public thumbnail copies under `public/uploads/thumbnails/` are delivery files and can be regenerated from the master thumbnails in the configured storage disks with `php spark thumbnails:sync`. They are not a replacement for backing up the master objects. In contrast, `public/uploads/site/` contains master files that no command can regenerate, so it must always be part of the backup. The current application documentation does not describe a built-in automated backup/restore workflow. Use your hosting provider's backup facility or a separately managed backup process.
 
 ## 10. Deployment and Update Checklist
 
 Before making a release available to users:
 
 - [ ] Review the release notes and source changes.
-- [ ] Back up the database and `writable/uploads/`.
+- [ ] Back up the database, `writable/uploads/`, and `public/uploads/site/`.
+- [ ] Keep `public/uploads/site/` when syncing the release (exclude it from any `--delete` synchronization).
 - [ ] Preserve the production `.env` file.
 - [ ] Deploy the release without exposing the project root.
 - [ ] Install dependencies from the committed lock file when dependencies change.
@@ -278,6 +285,7 @@ Use this checklist after a fresh installation or deployment:
 | Uploads | Allowed file uploads are stored and downloadable |
 | Thumbnails | Supported image uploads generate thumbnails when GD is available |
 | Themes | Active theme and published assets load correctly |
+| Site Settings | Dashboard → Settings saves; uploaded logo and favicon appear; the `og:image` URL uses the canonical HTTPS address from `app.baseURL` |
 | HTTPS | HTTP redirects to the canonical HTTPS URL |
 | Logs | No recurring PHP, database, mail, or file-system errors |
 
@@ -294,6 +302,10 @@ Check PHP's `upload_max_filesize`, `post_max_size`, and `max_file_uploads`, plus
 ### Files upload but cannot be viewed or downloaded
 
 Check that the files exist under `writable/uploads/`, the PHP process can read them, and the database file records point to the correct relative paths. Do not expose the uploads directory as a public static directory.
+
+### The logo, favicon, or Open Graph image cannot be uploaded
+
+Check that the PHP GD extension is enabled (with WebP support for WebP files), that `public/uploads/site/` is writable by the PHP process, and that `upload_max_filesize` and `post_max_size` allow the file. The error message shown in Dashboard → Settings states which validation failed.
 
 ### Activation emails are not delivered
 

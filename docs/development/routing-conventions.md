@@ -258,11 +258,12 @@ themes.screenshot
 
 ## Settings
 
-```text
-settings.index
-settings.update
-```
+`````text
+dashboard.settings.index
+dashboard.settings.save
+`````
 
+Settings are saved one group at a time with `POST /dash/settings/{group}`. The route names carry the `dashboard.` prefix, as the Items and Collections routes do. See [Site Settings](../site-settings.md#routing).
 ---
 
 # Route Definition Examples
@@ -342,6 +343,12 @@ return redirect(
 
 Route-based redirects remain stable when URLs change.
 
+`redirect()->route()` cannot append a URL fragment. When a redirect must target a fragment (for example `#general` after saving a settings tab), build the URL from the named route:
+
+```php
+return redirect()->to(url_to('dashboard.settings.index') . '#general');
+```
+
 ---
 
 # Dashboard Menu Rules
@@ -402,6 +409,8 @@ Example:
 ```text
 /download/12
 ```
+
+When a segment selects from a fixed set (for example the settings group in `/dash/settings/{group}`), the controller must validate it against a whitelist and return a 404 for unknown values.
 
 ---
 

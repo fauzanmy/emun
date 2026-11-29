@@ -579,7 +579,33 @@ dashboard/settings/*
 
 ---
 
-## $settings
+## $groups
+
+Type:
+
+```php
+list<string>
+```
+
+Purpose:
+
+Setting groups the current user may manage. Only these tabs and forms are rendered.
+
+Possible values:
+
+```text
+general
+registration
+footer
+social
+homepage
+seo
+analytics
+```
+
+---
+
+## $values
 
 Type:
 
@@ -587,19 +613,61 @@ Type:
 array<string,mixed>
 ```
 
+Purpose:
+
+Current value of each setting key, for the allowed groups only.
+
 Example:
 
 ```php
 [
-    'site_name' => string,
+    'siteTitle' => 'Emun',
 
-    'tagline' => string,
+    'enableRegistration' => true,
 
-    'description' => string,
-
-    'theme' => string,
+    'recentItems' => 6,
 ]
 ```
+
+Keys follow the `Site.*` setting names. See [Site Settings](../site-settings.md).
+
+---
+
+## $assets
+
+Type:
+
+```php
+array<string,array{url:string,custom:bool}>
+```
+
+Keys:
+
+```text
+siteLogo
+siteFavicon
+ogImage
+```
+
+Structure:
+
+```php
+[
+    'siteLogo' => [
+        'url' => string,
+
+        'custom' => bool,
+    ],
+]
+```
+
+`url` is the preview URL. `custom` is `true` when an uploaded file is in use and `false` when the theme default is shown.
+
+---
+
+## $title and $subtitle
+
+The settings controller passes the page heading as `$title` and `$subtitle`, like the other Dashboard controllers. The Dashboard header partial reads `$title`.
 
 ---
 
