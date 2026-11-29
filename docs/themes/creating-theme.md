@@ -513,6 +513,32 @@ For this reason, implement the public page templates your theme needs and provid
 
 See [Theme Functions](theme-functions.md) for the exact helper behavior.
 
+## Site Settings Integration
+
+Administrators configure the site title, logo, favicon, footer, social links, homepage sections, SEO, and tracking code in **Dashboard → Settings**. A theme shows these values through the `site_*` helpers. A theme that ignores them still works, but those settings will not appear on its pages.
+
+Recommended integration:
+
+1. In `<head>` (usually `partials/head.php`), print the SEO tags and the tracking code. Do not hardcode a favicon link.
+
+   `````php
+   <?php
+   $pageTitle = trim((string) ($pageTitle ?? ''));
+   $seo       = is_array($seo ?? null) ? $seo : [];
+   ?>
+   <?= site_head_tags(['title' => $pageTitle !== '' ? $pageTitle : setting('Site.siteTitle')] + $seo) ?>
+   <?= site_tracking_code() ?>
+   `````
+
+2. Show the logo with `site_logo_url()`. `site_has_custom_logo()` tells whether the administrator uploaded one, so a theme can keep its own inline logo as the default.
+3. In the footer, use `site_copyright()`, `site_footer_info()`, and `site_social_links()`. Escape the text values with `esc()`.
+4. In `home.php`, honor `$showCollections`, `$showRecentItems`, and `$showSearchForm`.
+5. Ship default images in `assets/images/`: `logo.webp` or `logo.png`, `og-default.png`, and `favicon.png`.
+
+Image assets resolve differently from templates. For the logo, favicon, and Open Graph image, Emun uses the administrator's upload first, then the active theme's file. The `default` theme's file is used only while its published assets exist, which normally means only while `default` is the active theme. A theme must therefore ship all three default images itself; otherwise the corresponding URL points to a missing file. See [Theme Assets](theme-assets.md#site-settings-images).
+
+See [Site Settings](../site-settings.md#theme-integration) for the helper reference.
+
 ## Recommended Development Workflow
 
 A practical development workflow is:
@@ -550,3 +576,4 @@ Continue with these guides to understand the theme system in more detail:
 3. [Theme Functions](theme-functions.md)
 4. [Theme Assets](theme-assets.md)
 5. [Asset Publishing](asset-publishing.md)
+6. [Site Settings Integration](../site-settings.md#theme-integration)

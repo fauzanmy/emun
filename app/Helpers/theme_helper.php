@@ -84,3 +84,6 @@ if (! function_exists('theme_asset')) {
 		);
 	}
 }
+
+// Site Settings helpers (site_logo_url(), site_head_tags(), ...) are needed by every theme.
+helper('site');

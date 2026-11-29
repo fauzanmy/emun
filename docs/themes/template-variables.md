@@ -2,15 +2,15 @@
 
 Emun uses CodeIgniter 4's native View system to render theme templates.
 
-Each frontend template receives data from its corresponding controller. Themes use ordinary PHP variables and arrays to display that data.
+Each frontend template receives data from its controller. Themes use ordinary PHP variables and arrays to display that data.
 
-This document describes the variables currently passed to each frontend template.
+This document describes the variables passed to each frontend template.
 
 ---
 
 ## Template Overview
 
-Emun currently uses four frontend templates:
+Emun uses four frontend templates:
 
 | Template | Controller | Purpose |
 |---|---|---|
@@ -21,9 +21,11 @@ Emun currently uses four frontend templates:
 
 The variables are passed to the templates through CodeIgniter's `view()` function.
 
+The layout (`layout.php`) and every partial included with `$this->include()` receive the same variables as the template that extends or includes them. A partial can therefore read `$pageTitle` or `$seo` directly. See [Template Partials](template-partials.md).
+
 ---
 
-## Common Variable
+## Common Variables
 
 ### `$pageTitle`
 
@@ -46,7 +48,26 @@ Example:
 <?php endif ?>
 ```
 
-The variable is available to the layout and included partials as well as the main template.
+### `$seo`
+
+**Type:** `array` (optional)
+
+Extra data for the search engine and social media tags printed by `site_head_tags()`. Currently only `page.php` receives `$seo`. For other templates it is not set, so layouts and partials should read it with a fallback:
+
+```php
+<?php $seo = is_array($seo ?? null) ? $seo : []; ?>
+```
+
+All keys are optional:
+
+| Key | Values | Default |
+|---|---|---|
+| `title` | `string` | Site title |
+| `image` | Absolute URL | Site Open Graph image |
+| `type` | `website`, `article` | `website` |
+| `card` | `summary`, `summary_large_image` | `summary_large_image` |
+
+Unknown `type` and `card` values are replaced by the default.
 
 ---
 
@@ -61,14 +82,37 @@ The variable is available to the layout and included partials as well as the mai
 | Variable | Type | Description |
 |---|---|---|
 | `$pageTitle` | `null` | Page title |
-| `$collections` | `array` | List of public collections |
-| `$recentItems` | `array` | Latest published items from public collections |
+| `$collections` | `array` | Public collections. Empty when `$showCollections` is `false` |
+| `$recentItems` | `array` | Latest published items from public collections. Empty when `$showRecentItems` is `false` |
+| `$showCollections` | `bool` | Whether to render the collections section |
+| `$showRecentItems` | `bool` | Whether to render the recent items section |
+| `$showSearchForm` | `bool` | Whether to render the search form |
+
+### Homepage section flags
+
+An administrator can switch these sections on or off in **Dashboard → Settings → Homepage**. When a section is off, the controller does not run its query and passes an empty array.
+
+```php
+<?php if ($showSearchForm ?? true) : ?>
+    <!-- Search form -->
+<?php endif ?>
+
+<?php if ($showCollections ?? true) : ?>
+    <!-- Collections -->
+<?php endif ?>
+
+<?php if ($showRecentItems ?? true) : ?>
+    <!-- Recent items -->
+<?php endif ?>
+```
+
+Use `?? true` so the template keeps working if a variable is missing. A theme that ignores the flags does not break; it only shows its "nothing available" message for a disabled section.
 
 ### `$collections`
 
-An array of collection records.
+An array of collection records. The homepage receives only public collections, ordered by name.
 
-Each record contains the collection fields, including:
+Each record contains the collection fields:
 
 | Field | Description |
 |---|---|
@@ -85,26 +129,21 @@ Each record contains the collection fields, including:
 | `deleted_at` | Soft-delete timestamp, if applicable |
 | `item_count` | Number of published items in the collection |
 
-`item_count` is calculated by the controller and is not a regular collection table column.
+`item_count` is calculated by the controller and is not a regular collection column.
 
-### Example
+Example:
 
 ```php
 <?php foreach ($collections as $collection) : ?>
 
     <article>
         <h2>
-            <a href="<?= url_to(
-                'emun.collections.show',
-                $collection['slug']
-            ) ?>">
+            <a href="<?= url_to('emun.collections.show', $collection['slug']) ?>">
                 <?= esc($collection['name']) ?>
             </a>
         </h2>
 
-        <p>
-            <?= (int) $collection['item_count'] ?> items
-        </p>
+        <p><?= (int) $collection['item_count'] ?> items</p>
 
         <?php if (! empty($collection['description'])) : ?>
             <p><?= esc($collection['description']) ?></p>
@@ -114,30 +153,29 @@ Each record contains the collection fields, including:
 <?php endforeach ?>
 ```
 
-The homepage only receives public collections. The item count includes published items.
-
 ### `$recentItems`
 
-An array of recently added published items from public collections.
+An array of the latest published items from public collections, ordered by `created_at` (newest first).
 
-The number of items is controlled by the Site.recentItems setting in the dashboard. The default value is 6.
+The number of items is controlled by the `Site.recentItems` setting (1–50). The default comes from `Config\Site`.
 
-Items are ordered by items.created_at in descending order.
-
-Each record contains:
+Each record contains only the fields selected by the controller:
 
 | Field | Description |
 |---|---|
-| id | Item ID |
-| ulid | Unique ULID identifier |
-| slug | Item URL identifier |
-| title | Item title |
-| creator | Item creator |
-| item_type | Item type |
-| item_date | Original item date |
-| created_at | Date the item was added |
-| collection_name | Parent collection name |
-| collection_slug | Parent collection slug |
+| `id` | Item ID |
+| `ulid` | Unique ULID identifier |
+| `slug` | Item URL identifier |
+| `title` | Item title |
+| `creator` | Item creator |
+| `item_type` | Item type |
+| `item_date` | Original item date |
+| `created_at` | Date the item was added |
+| `collection_name` | Parent collection name |
+| `collection_slug` | Parent collection slug |
+| `thumbnail` | Preferred thumbnail record, or `null`. See [Thumbnails](#thumbnails) |
+
+Other item fields, such as `description`, `status`, and `metadata`, are not included.
 
 Example:
 
@@ -146,20 +184,20 @@ Example:
 
     <article>
         <h2>
-            <a href="<?= url_to(
-                'emun.items.show',
-                $item['slug'] ?: $item['ulid']
-            ) ?>">
+            <a href="<?= url_to('emun.items.show', $item['slug'] ?: $item['ulid']) ?>">
                 <?= esc($item['title']) ?>
             </a>
         </h2>
 
-        <p><?= esc($item['collection_name']) ?></p>
+        <p>
+            <a href="<?= url_to('emun.collections.show', $item['collection_slug']) ?>">
+                <?= esc($item['collection_name']) ?>
+            </a>
+        </p>
 
         <?php if (! empty($item['creator'])) : ?>
             <p><?= esc($item['creator']) ?></p>
         <?php endif ?>
-
     </article>
 
 <?php endforeach ?>
@@ -197,9 +235,11 @@ Contains the collection's database fields:
 - `updated_at`
 - `deleted_at`
 
+The controller returns only collections with `visibility = public`. Any other collection returns a 404.
+
 ### `$items`
 
-An array of published item records belonging to the current collection.
+An array of the published items in the collection, ordered by `item_date` (newest first), then by title.
 
 Each record contains the item fields:
 
@@ -222,8 +262,11 @@ Each record contains the item fields:
 | `created_at` | Creation date |
 | `updated_at` | Last update date |
 | `deleted_at` | Soft-delete timestamp, if applicable |
+| `thumbnail` | Preferred thumbnail record, or `null`. See [Thumbnails](#thumbnails) |
 
-### Example
+`thumbnail` is added by the controller and is not an item column.
+
+Example:
 
 ```php
 <h1><?= esc($collection['name']) ?></h1>
@@ -235,10 +278,7 @@ Each record contains the item fields:
 <ul>
     <?php foreach ($items as $item) : ?>
         <li>
-            <a href="<?= url_to(
-                'emun.items.show',
-                $item['slug'] ?: $item['ulid']
-            ) ?>">
+            <a href="<?= url_to('emun.items.show', $item['slug'] ?: $item['ulid']) ?>">
                 <?= esc($item['title']) ?>
             </a>
 
@@ -250,7 +290,7 @@ Each record contains the item fields:
 </ul>
 ```
 
-The controller only provides public collections and their published items.
+This page does not set `$seo`, so the site Open Graph image is used.
 
 ---
 
@@ -265,10 +305,14 @@ The controller only provides public collections and their published items.
 | Variable | Type | Description |
 |---|---|---|
 | `$pageTitle` | `string` | Item title |
+| `$seo` | `array` | Open Graph data for this item |
 | `$item` | `array` | Item record |
 | `$collection` | `array` | Parent collection record |
-| `$files` | `array` | Files associated with the item |
-| `$counter` | `array|null` | Item statistics |
+| `$thumbnail` | `array\|null` | Preferred thumbnail record, or `null`. See [Thumbnails](#thumbnails) |
+| `$files` | `array` | Downloadable files of the item |
+| `$counter` | `array\|null` | Item statistics |
+
+The controller returns a 404 unless the item is `published` and belongs to a `public` collection. When the item is requested by ULID, the controller redirects to the slug URL.
 
 ### `$item`
 
@@ -292,8 +336,7 @@ Contains the item's database fields:
 - `updated_at`
 - `deleted_at`
 
-The `description` field contains an optional short description of the item.
-It can be used to provide a concise summary on the public item page.
+The `description` field is an optional short description that can be used as a summary on the item page.
 
 The `metadata` field stores the item's JSON metadata. Its structure depends on the metadata schema used by the item.
 
@@ -313,9 +356,21 @@ Contains the parent collection's database fields:
 - `updated_at`
 - `deleted_at`
 
+### `$seo`
+
+For an item page, `$seo` contains:
+
+| Key | Value |
+|---|---|
+| `image` | The item's public thumbnail when its file exists, otherwise the site Open Graph image |
+| `card` | `summary` with a thumbnail, `summary_large_image` otherwise |
+| `type` | `article` |
+
+Private and unpublished items return a 404 before this data is built, so no Open Graph metadata is exposed for them.
+
 ### `$files`
 
-An array of files associated with the item.
+An array of the files that visitors may download, ordered by file ID. It contains files of kind `original` and `attachment` only. Thumbnails are not included; they are in `$thumbnail`.
 
 Each file record contains:
 
@@ -323,7 +378,7 @@ Each file record contains:
 |---|---|
 | `id` | File ID |
 | `item_id` | Associated item ID |
-| `kind` | File kind |
+| `kind` | File kind: `original` or `attachment` |
 | `original_name` | Original filename |
 | `stored_name` | Stored filename |
 | `is_primary` | Whether this is the primary file |
@@ -333,13 +388,14 @@ Each file record contains:
 | `extension` | File extension |
 | `file_size` | File size in bytes |
 | `checksum` | File checksum |
+| `metadata` | Nullable JSON metadata |
 | `created_at` | Creation date |
 
-Use the named download route to generate download links. Do not construct storage URLs directly from the file's `path` or `stored_name`.
+Use the named download route to generate download links. Do not construct storage URLs from `path` or `stored_name`.
 
 ### `$counter`
 
-Contains item statistics:
+Contains item statistics, or `null` when no counter record exists:
 
 | Field | Description |
 |---|---|
@@ -360,19 +416,13 @@ The controller increments the view count before passing the counter to the templ
     <p><?= esc($item['description']) ?></p>
 <?php endif ?>
 
-<p>
-    Collection:
-    <?= esc($collection['name']) ?>
-</p>
+<p>Collection: <?= esc($collection['name']) ?></p>
 
 <?php if (! empty($item['creator'])) : ?>
     <p>Creator: <?= esc($item['creator']) ?></p>
 <?php endif ?>
 
-<p>
-    Views:
-    <?= number_format((int) ($counter['view_count'] ?? 0)) ?>
-</p>
+<p>Views: <?= number_format((int) ($counter['view_count'] ?? 0)) ?></p>
 
 <h2>Files</h2>
 
@@ -407,44 +457,36 @@ The controller increments the view count before passing the counter to the templ
 
 ### `$keyword`
 
-The search keyword received from the `q` query parameter.
-
-An empty string means no keyword was provided.
+The search keyword received from the `q` query parameter. An empty string means no keyword was provided.
 
 ### `$collectionId`
 
-The selected collection ID received from the `collection` query parameter.
-
-A value of `0` means no collection filter was selected.
+The selected collection ID received from the `collection` query parameter. A value of `0` means no collection filter was selected.
 
 ### `$sort`
 
 The sorting option received from the `sort` query parameter.
 
-Supported values:
-
 | Value | Sorting |
 |---|---|
-| ` ` (empty) | Newest first |
+| empty | Newest first |
 | `oldest` | Oldest first |
 | `title_asc` | Title A–Z |
 | `title_desc` | Title Z–A |
 | `views` | Most viewed |
 | `downloads` | Most downloaded |
 
-An unrecognized value currently falls back to newest-first ordering.
+An unrecognized value falls back to newest-first ordering.
 
 ### `$collections`
 
-An array of collection records used to populate the collection filter.
-
-Each record contains the collection database fields.
+An array of collection records used to populate the collection filter. Each record contains the collection database fields.
 
 ### `$items`
 
-An array containing the current page of search results.
+An array containing the current page of search results, limited to 12 items per page.
 
-The controller selects the following fields:
+The controller selects only these fields:
 
 | Field | Description |
 |---|---|
@@ -460,22 +502,13 @@ The controller selects the following fields:
 | `view_count` | Number of views |
 | `download_count` | Number of downloads |
 
-The collection fields are returned using aliases:
+`collection_name` and `collection_slug` are aliases of the collection's `name` and `slug`. The counters come from a left join with `item_counters`, so they can be `null`.
 
-- `collections.name AS collection_name`
-- `collections.slug AS collection_slug`
-
-The counter fields are returned through a left join with `item_counters`.
-
-Search results are limited to 12 items per page.
-
-**Important:** Search result records do not contain every field from the `items` table. Only the fields selected by `SearchController` are available.
+**Important:** Search result records do not contain every field of the `items` table. Only the fields selected by `SearchController` are available.
 
 ### `$pager`
 
-A CodeIgniter Pager instance used to render pagination links.
-
-Example:
+A CodeIgniter Pager instance used to render pagination links:
 
 ```php
 <?= $pager->links() ?>
@@ -498,10 +531,8 @@ Example:
 
         <?php foreach ($collections as $collection) : ?>
             <option
-                value="<?= $collection['id'] ?>"
-                <?= (int) $collectionId === (int) $collection['id']
-                    ? 'selected'
-                    : '' ?>
+                value="<?= (int) $collection['id'] ?>"
+                <?= (int) $collectionId === (int) $collection['id'] ? 'selected' : '' ?>
             >
                 <?= esc($collection['name']) ?>
             </option>
@@ -516,10 +547,7 @@ Example:
 
     <article>
         <h2>
-            <a href="<?= url_to(
-                'emun.items.show',
-                $item['slug'] ?: $item['ulid']
-            ) ?>">
+            <a href="<?= url_to('emun.items.show', $item['slug'] ?: $item['ulid']) ?>">
                 <?= esc($item['title']) ?>
             </a>
         </h2>
@@ -532,13 +560,8 @@ Example:
             <p><?= esc($item['collection_name']) ?></p>
         <?php endif ?>
 
-        <p>
-            Views: <?= (int) ($item['view_count'] ?? 0) ?>
-        </p>
-
-        <p>
-            Downloads: <?= (int) ($item['download_count'] ?? 0) ?>
-        </p>
+        <p>Views: <?= (int) ($item['view_count'] ?? 0) ?></p>
+        <p>Downloads: <?= (int) ($item['download_count'] ?? 0) ?></p>
     </article>
 
 <?php endforeach ?>
@@ -548,19 +571,61 @@ Example:
 
 ---
 
+## Thumbnails
+
+A thumbnail is a record of the `item_files` table with `kind = thumbnail`. The controllers pick the preferred one for each item: a manually uploaded cover first, then a generated thumbnail.
+
+Where it appears:
+
+| Template | Variable |
+|---|---|
+| `home.php` | `$item['thumbnail']` in each `$recentItems` record |
+| `section.php` | `$item['thumbnail']` in each `$items` record |
+| `page.php` | `$thumbnail` |
+
+The value is the `item_files` record, or `null` when the item has no thumbnail. The most useful fields are:
+
+| Field | Description |
+|---|---|
+| `id` | File ID |
+| `item_id` | Associated item ID |
+| `stored_name` | Stored filename, used to build the public URL |
+| `mime_type` | MIME type |
+| `metadata` | Nullable JSON metadata (`width`, `height`, `format`, `source`) |
+
+### Public URL
+
+Public thumbnail copies are served directly from `public/uploads/thumbnails/`. The default theme builds the URL like this:
+
+```php
+<?php if (! empty($item['thumbnail'])) : ?>
+    <img
+        src="<?= esc(base_url(
+            'uploads/thumbnails/item-' . (int) $item['id'] . '-' . $item['thumbnail']['stored_name']
+        )) ?>"
+        alt="<?= esc($item['title']) ?>"
+        loading="lazy"
+    >
+<?php endif ?>
+```
+
+Public copies exist only for published items in public collections. See [Storage](../storage.md). Do not build thumbnail URLs from the record's `path` or `disk`, because the master file may be private or on remote storage.
+
+---
+
 ## Working With Template Data
 
 Theme templates use standard PHP arrays and CodeIgniter's native View features.
 
 ### Escape output
 
-Always escape dynamic values before displaying them in HTML:
+Escape dynamic values before displaying them in HTML:
 
 ```php
 <h1><?= esc($item['title']) ?></h1>
 ```
 
-For numeric values, cast them to the expected type:
+Cast numeric values to the expected type:
 
 ```php
 <?= (int) $item['id'] ?>
@@ -574,16 +639,6 @@ Some fields can be `null` or empty:
 <?php if (! empty($item['creator'])) : ?>
     <p><?= esc($item['creator']) ?></p>
 <?php endif ?>
-```
-
-### Work with arrays
-
-Use ordinary PHP loops:
-
-```php
-<?php foreach ($files as $file) : ?>
-    <p><?= esc($file['original_name']) ?></p>
-<?php endforeach ?>
 ```
 
 ### Use named routes
@@ -604,12 +659,18 @@ url_to('emun.items.show', $item['slug'] ?: $item['ulid'])
 
 ## Important Notes
 
-- Controllers are responsible for retrieving and preparing data.
-- Themes are responsible for presenting that data.
+- Controllers retrieve and prepare data. Themes present it.
 - Theme templates must not query the database directly.
-- Do not assume a variable or field exists unless it is documented or provided by the controller.
-- Do not assume every template receives the same data.
-- Use CodeIgniter's native View features and ordinary PHP syntax.
+- Do not assume a variable or field exists unless it is documented here or passed by the controller.
+- Do not assume every template receives the same data. For example, only `home.php` receives the section flags and only `page.php` receives `$seo`.
 - Use `esc()` for dynamic HTML output.
+- Use `site_head_tags()` for SEO and Open Graph markup instead of writing it by hand. See [Theme Functions](theme-functions.md#site-settings-helpers).
 
-The data contract described here reflects the current Emun controller implementation. If a controller changes the data it passes to a template, this documentation should be updated accordingly.
+The data contract described here reflects the current controllers. If a controller changes the data it passes to a template, update this document.
+
+## Related Documentation
+
+- [Creating Your First Theme](creating-theme.md)
+- [Template Partials](template-partials.md)
+- [Theme Functions](theme-functions.md)
+- [Site Settings](../site-settings.md)

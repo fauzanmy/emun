@@ -74,10 +74,11 @@ class ItemController extends BaseController
 
 		$counter = $counterModel->find((int) $item['id']);
 
-		helper('theme');
+		helper(['theme', 'site']);
 
 		return view(theme_view('page'), [
 			'pageTitle'  => $item['title'],
+			'seo'        => site_item_og($item, $thumbnail),
 			'item'       => $item,
 			'collection' => $collection,
 			'thumbnail'  => $thumbnail,

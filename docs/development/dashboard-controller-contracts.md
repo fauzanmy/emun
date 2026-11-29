@@ -489,7 +489,7 @@ UploadedFile
 Status:
 
 ```text
-Contract draft
+Implemented (Site Settings)
 ```
 
 View:
@@ -498,26 +498,125 @@ View:
 dashboard/settings/index.php
 ```
 
-Expected variables:
+Controller:
 
 ```php
-$settings
+SettingsController::index()
+```
+
+Required variables:
+
+```php
+$title
+string
+
+$subtitle
+string
+
+$groups
+list<string>
+
+$values
 array<string,mixed>
+
+$assets
+array<string,array{url:string,custom:bool}>
 ```
 
-Example:
+Notes:
+
+```text
+groups
+Setting groups the current user may manage:
+general, registration, footer, social,
+homepage, seo, analytics.
+
+values
+Current value per setting key, for the
+allowed groups only.
+
+assets
+Keys: siteLogo, siteFavicon, ogImage.
+url is the preview URL; custom is true when
+an uploaded file is in use.
+```
+
+---
+
+# Settings Save
+
+Controller:
 
 ```php
-[
-    'site_name' => string,
-
-    'tagline' => string,
-
-    'description' => string,
-
-    'theme' => string,
-]
+SettingsController::save(string $group)
 ```
+
+Route parameter:
+
+```php
+$group
+string
+```
+
+Unknown groups return a 404. The permission of the group is checked in the controller:
+
+```text
+general, footer, social,
+homepage, seo             settings.general
+registration              settings.registration
+analytics                 settings.analytics
+```
+
+Form fields:
+
+```text
+general
+siteTitle, siteTagline, siteDesc, contactEmail
+siteLogo (UploadedFile), siteFavicon (UploadedFile)
+
+registration
+enableRegistration (checkbox, "1")
+
+footer
+footerInfo, copyrightText
+
+social
+socialFacebook, socialInstagram, socialTwitter,
+socialYoutube, socialLinkedin, socialThreads,
+socialTiktok, socialWhatsApp, socialTelegram
+
+homepage
+showRecentItems, showCollections, showSearchForm
+(checkboxes), recentItems
+
+seo
+allowIndexing (checkbox), ogImage (UploadedFile)
+
+analytics
+trackingCode
+```
+
+Optional field:
+
+```php
+reset_asset
+```
+
+Value: `siteLogo` or `siteFavicon` (group `general`), `ogImage` (group `seo`). Restores the asset to the theme default. It is handled before any other field.
+
+Responses:
+
+```text
+Success       redirect to the settings page
+              (#group fragment) with flash "success"
+
+Failure       redirect with old input
+              and flash "errors"
+
+No permission redirect with flash "error"
+```
+
+See [Site Settings](../site-settings.md) for validation rules and asset processing.
 
 ---
 

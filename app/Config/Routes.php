@@ -102,16 +102,17 @@ $routes->group('dash', ['filter' => 'auth'], static function ($routes) {
 	// Settings
 	// ------------------------------------------------------------
 
-	// Index
+	// Index (any settings permission; groups are filtered in the controller)
 	$routes->get('settings', 'Dashboard\SettingsController::index', [
 		'as'     => 'dashboard.settings.index',
-		'filter' => 'permission:settings.general',
+		'filter' => 'permission:settings.general,settings.registration,settings.analytics',
 	]);
 
-	// Save
-	$routes->post('settings', 'Dashboard\SettingsController::save', [
+	// Save one group: general|registration|footer|social|homepage|seo|analytics
+	// The permission of each group is enforced again in the controller.
+	$routes->post('settings/(:segment)', 'Dashboard\SettingsController::save/$1', [
 		'as'     => 'dashboard.settings.save',
-		'filter' => 'permission:settings.general',
+		'filter' => 'permission:settings.general,settings.registration,settings.analytics',
 	]);
 
 

@@ -224,6 +224,7 @@ A complete backup must include:
    - `writable/uploads/` for local-disk objects.
    - The relevant S3 bucket and prefix for S3-disk objects.
 3. The production `.env` file, stored securely because it contains credentials and other secrets.
+4. `public/uploads/site/`, which holds the site logo, favicon, and Open Graph image (see section 8).
 
 The directory `public/uploads/thumbnails/` contains generated delivery copies and can be rebuilt with `php spark thumbnails:sync` after the database and master files have been restored.
 
@@ -231,8 +232,18 @@ When restoring, preserve the relative paths/object keys and the disk names recor
 
 See [Backup and Restore Procedure](backup-restore.md) for the coordinated backup and recovery steps.
 
+## 8. Site assets
+
+The logo, favicon, and Open Graph image configured in [Site Settings](site-settings.md) are not part of the storage abstraction:
+
+- They are written directly to `public/uploads/site/`, regardless of `STORAGE_DEFAULT`.
+- They are not recorded in `item_files` and are not served through a PHP route.
+- Changing the default storage disk does not move them.
+- They are master files and must be included in backups. Unlike the public thumbnail copies, they cannot be rebuilt by `php spark thumbnails:sync`.
+
 ## Related documentation
 
+- [Site Settings](site-settings.md)
 - [Deployment and Production Configuration](deployment.md)
 - [Architecture](architecture.md)
 - [Backup and Restore Procedure](backup-restore.md)

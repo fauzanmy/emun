@@ -24,7 +24,7 @@ Examples of permissions include:
 - `items.view.all`, `items.view.own`, `items.create`, `items.edit.all`, `items.edit.own`, `items.publish`
 - `files.manage.all`, `files.manage.own`
 - `users.view`, `users.create`, `users.manage_roles`, `users.activate`
-- `settings.general`, `themes.manage`
+- `settings.general`, `settings.registration`, `settings.analytics`, `themes.manage`
 
 The complete permission catalogue and group matrix are maintained in `app/Config/AuthGroups.php`.
 
@@ -48,6 +48,21 @@ Role assignment is restricted by privilege:
 - A user with `users.manage_roles` can assign roles from the roles permitted to that account.
 - A non-superadmin cannot assign the `superadmin` or `admin` groups through this form.
 - Without `users.manage_roles`, the new account receives the default `user` group.
+
+## Public Registration
+
+Public self-registration can be switched on or off in **Dashboard → Settings → Users & Registration**. The user needs the `settings.registration` permission.
+
+When registration is off:
+
+- Opening the registration page (GET) or submitting the form (POST) redirects to the login page with the message "Registration is currently closed."
+- The "Register" link is hidden on the login page.
+- Login keeps working for existing accounts.
+- **Dashboard → Users → Create User** keeps working. It does not use the public registration routes.
+
+New users always join the `user` group by default (`AuthGroups::$defaultGroup`). Registration is enabled by default, so existing installations keep their current behavior.
+
+See [Site Settings](site-settings.md#public-registration) for how the toggle is implemented.
 
 ## Account Activation Flow
 

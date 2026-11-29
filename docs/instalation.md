@@ -17,7 +17,7 @@ This guide explains how to install Emun on a local development environment or a 
 
 Recommended extensions:
 
-- `gd` for image-related functionality
+- `gd` (with PNG, JPEG, and WebP support) for thumbnail generation and for uploading the site logo, favicon, and Open Graph image in [Site Settings](site-settings.md). Without it, those uploads are refused with an error message and the theme's default images are used.
 - `zip` for ZIP-based theme installation
 
 The wizard checks the required PHP version and extensions, the writable directory, and whether the `.env` file (or application root) can be updated.
@@ -79,6 +79,13 @@ The PHP process must be able to:
 - Write the `.env` file, or the project root directory if `.env` does not exist.
 
 The installer stores its installation state in `writable/`. Ensure the web server can create and update files there.
+
+Image uploads from the Dashboard are written beneath `public/uploads/`:
+
+- `public/uploads/site/` for the logo, favicon, and Open Graph image uploaded in Site Settings.
+- `public/uploads/thumbnails/` for public thumbnail copies.
+
+PHP must be able to create and write these directories. If the web server user cannot write to `public/`, create `public/uploads/` in advance with the correct ownership.
 
 ## 4. Open the Installation Wizard
 
@@ -171,4 +178,5 @@ Continue with:
 1. [Getting Started](getting-started.md)
 2. [Architecture](architecture.md)
 3. [User Management and Account Activation](user-management.md)
-4. [Creating a Theme](themes/creating-theme.md)
+4. [Site Settings](site-settings.md)
+5. [Creating a Theme](themes/creating-theme.md)

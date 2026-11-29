@@ -4,17 +4,36 @@ namespace App\Controllers\Emun;
 
 use App\Controllers\BaseController;
 use App\Models\CollectionModel;
-use App\Models\ItemModel;
 use App\Models\ItemFileModel;
+use App\Models\ItemModel;
 
 class HomeController extends BaseController
 {
 	public function index()
 	{
-		$collectionModel = new CollectionModel();
-		$itemModel = new ItemModel();
+		$showCollections = (bool) setting('Site.showCollections');
+		$showRecentItems = (bool) setting('Site.showRecentItems');
+		$showSearchForm  = (bool) setting('Site.showSearchForm');
 
-		$collections = $collectionModel
+		helper('theme');
+
+		// A section that is switched off runs no query at all.
+		return view(theme_view('home'), [
+			'pageTitle'       => null,
+			'collections'     => $showCollections ? $this->collections() : [],
+			'recentItems'     => $showRecentItems ? $this->recentItems() : [],
+			'showCollections' => $showCollections,
+			'showRecentItems' => $showRecentItems,
+			'showSearchForm'  => $showSearchForm,
+		]);
+	}
+
+	/**
+	 * @return array<int, array<string, mixed>>
+	 */
+	private function collections(): array
+	{
+		return (new CollectionModel())
 			->select('collections.*, COUNT(items.id) AS item_count')
 			->join(
 				'items',
@@ -26,8 +45,16 @@ class HomeController extends BaseController
 			->groupBy('collections.id')
 			->orderBy('collections.name', 'ASC')
 			->findAll();
+	}
 
-		$recentItemsLimit = max(
+	/**
+	 * @return array<int, array<string, mixed>>
+	 */
+	private function recentItems(): array
+	{
+		$itemModel = new ItemModel();
+
+		$limit = max(
 			1,
 			min(50, (int) (setting('Site.recentItems') ?? 6))
 		);
@@ -55,13 +82,11 @@ class HomeController extends BaseController
 
 		$recentItems = $builder
 			->orderBy('items.created_at', 'DESC')
-			->findAll($recentItemsLimit);
+			->findAll($limit);
 
 		if ($recentItems !== []) {
-			$itemIds = array_column($recentItems, 'id');
-
 			$thumbnails = (new ItemFileModel())
-				->findPreferredThumbnails($itemIds);
+				->findPreferredThumbnails(array_column($recentItems, 'id'));
 
 			foreach ($recentItems as &$item) {
 				$item['thumbnail'] = $thumbnails[(int) $item['id']] ?? null;
@@ -70,12 +95,6 @@ class HomeController extends BaseController
 			unset($item);
 		}
 
-		helper('theme');
-
-		return view(theme_view('home'), [
-			'pageTitle'   => null,
-			'collections' => $collections,
-			'recentItems' => $recentItems,
-		]);
+		return $recentItems;
 	}
 }

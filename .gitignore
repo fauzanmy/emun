@@ -108,7 +108,14 @@ php_errors.log
 #-------------------------
 /tests/coverage*
 
-# Generated public thumbnails
+#-------------------------
+# Generated Public Uploads
+#-------------------------
+
+# Ignore all generated public uploads
+/public/uploads/*
+
+# Keep thumbnails ignored explicitly
 /public/uploads/thumbnails/
 
 # Don't save phpunit under version control.

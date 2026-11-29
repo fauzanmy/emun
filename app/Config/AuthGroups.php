@@ -115,9 +115,9 @@ class AuthGroups extends ShieldAuthGroups
 
 		// Settings
 		'settings.general'      => 'Manage general settings',
-		'settings.registration' => 'Manage registration and default role settings',
+		'settings.registration' => 'Manage registration settings',
 		'settings.upload'       => 'Manage upload settings',
-		'settings.smtp'         => 'Manage email and SMTP settings',
+		'settings.analytics'    => 'Manage analytics and tracking code',
 
 		// Themes
 		'themes.manage' => 'Install, activate, and delete themes',
@@ -182,7 +182,7 @@ class AuthGroups extends ShieldAuthGroups
 			'settings.general',
 			'settings.registration',
 			'settings.upload',
-			'settings.smtp',
+			'settings.analytics',
 
 			// Themes & System
 			'themes.manage',

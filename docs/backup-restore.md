@@ -16,6 +16,7 @@ Back up these resources:
 | `writable/uploads/` | Actual objects for file records stored on the local disk | If local-disk records exist |
 | Configured S3 bucket and prefix | Actual objects for file records whose `disk` is `s3` | If S3-disk records exist |
 | `public/uploads/thumbnails/` | Generated public delivery copies; can be rebuilt from master thumbnails | Optional; regenerate after restore |
+| `public/uploads/site/` | Logo, favicon set, and Open Graph image uploaded in [Site Settings](site-settings.md). Master files that no command can regenerate | If any were uploaded |
 | Production `.env` | Database connection, base URL, SMTP settings, and other deployment secrets | Yes, store securely and separately |
 | Custom theme source in `app/Views/themes/` | Theme templates and custom theme files that are not part of the deployed release | If custom themes are used |
 | Custom deployment files | Hosting-specific configuration or files maintained outside Git | If applicable |
@@ -24,6 +25,8 @@ Back up these resources:
 The repository's `.gitignore` excludes uploaded files and non-default themes from Git. Do not assume that a Git clone or release archive contains user uploads or custom themes.
 
 The generated assets under `public/themes/` may be recreated by the theme publishing/activation process, but retaining a copy can make recovery easier. Public thumbnail copies under `public/uploads/thumbnails/` are also generated delivery files; the authoritative thumbnail is the master file recorded in `item_files` on its configured storage disk. Rebuild the public copies after restore with `php spark thumbnails:sync`. The authoritative custom theme source should be backed up.
+
+In contrast, `public/uploads/site/` is not a delivery copy. It holds the only copy of the site logo, favicon set, and Open Graph image, and it is stored outside the storage disks, so back it up together with the database.
 
 Do not treat cache, sessions, debug toolbar data, or temporary installation process locks as repository content. Do not restore stale `writable/.installing` or `writable/.install-process.lock` files as part of a normal recovery.
 
@@ -136,6 +139,15 @@ tar -tzf "$BACKUP_ROOT/$DATE/uploads.tar.gz" >/dev/null
 
 This archive captures only files on the local disk. It does not back up S3 objects. If any `item_files.disk` values refer to `s3`, create a matching backup or snapshot of the configured bucket and prefix using the storage provider's supported process. Preserve object keys exactly because the database stores the relative path for each file.
 
+Also archive the site assets (logo, favicon set, and Open Graph image) if the directory exists. They are not stored on a storage disk:
+
+```bash
+if [ -d "$APP_ROOT/public/uploads/site" ]; then
+  tar -czf "$BACKUP_ROOT/$DATE/site-assets.tar.gz" \
+    -C "$APP_ROOT/public/uploads" site
+fi
+```
+
 ### 3.4 Preserve installation marker and custom themes
 
 For a complete server recovery, preserve the installation marker:
@@ -199,7 +211,7 @@ cd "$BACKUP_ROOT/$DATE"
 sha256sum database.dump uploads.tar.gz > SHA256SUMS
 ```
 
-Add any optional theme archives and marker files to the checksum list if they exist. Store a copy of the checksum file with the backup.
+Add any optional theme archives, `site-assets.tar.gz`, and marker files to the checksum list if they exist. Store a copy of the checksum file with the backup.
 
 The backup is not complete until every expected artifact has been created, validated, and copied to the intended protected backup destination.
 
@@ -336,7 +348,18 @@ The resulting path must be:
 $APP_ROOT/writable/uploads/
 ```
 
-This restores only the local storage disk. If the database contains records whose `disk` is `s3`, restore the corresponding S3 bucket/prefix using the provider's supported process and preserve all object keys. Do not extract the archive into `public/` or change the relative directory structure.
+This restores only the local storage disk. If the database contains records whose `disk` is `s3`, restore the corresponding S3 bucket/prefix using the provider's supported process and preserve all object keys. Do not extract `uploads.tar.gz` into `public/` or change the relative directory structure.
+
+If `site-assets.tar.gz` exists, restore the site assets. Unlike `uploads.tar.gz`, this archive belongs in `public/uploads/`:
+
+```bash
+if [ -f site-assets.tar.gz ]; then
+  mkdir -p "$APP_ROOT/public/uploads"
+  tar -xzf site-assets.tar.gz -C "$APP_ROOT/public/uploads"
+fi
+```
+
+The resulting path must be `$APP_ROOT/public/uploads/site/`. The site settings in the database refer to these files by relative path (for example `uploads/site/logo-ab12cd34.png`), so keep the directory structure unchanged.
 
 ### 6.6 Restore custom themes and installation marker
 
@@ -380,6 +403,7 @@ At minimum:
 
 - PHP must be able to read uploaded files.
 - PHP must be able to write new uploads and required runtime data under `writable/`.
+- PHP must be able to write `public/uploads/site/` so administrators can upload site assets again.
 - The web server must not expose `writable/` or the project root directly.
 - The production `.env` file must remain private.
 - Application source and Composer dependencies should not be writable by ordinary web requests.
@@ -408,6 +432,7 @@ Before reopening the application, verify all of the following:
 - [ ] File sizes and SHA-256 checksums match the database records for sampled files.
 - [ ] Files from every configured disk referenced by `item_files.disk` can be retrieved.
 - [ ] Public thumbnail delivery copies can be rebuilt with `php spark thumbnails:sync`.
+- [ ] The logo, favicon, and Open Graph image configured in Site Settings load, and their files exist in `public/uploads/site/`.
 
 A database dump and upload archive can both be valid while still belonging to different points in time. If file records point to missing files, or files exist without matching records, keep the site offline and restore a coordinated backup set.
 
@@ -443,6 +468,10 @@ Review `.env`, HTTPS configuration, trusted proxy settings, filesystem permissio
 ### Installation marker is missing
 
 Do not create `writable/installed.lock` just to bypass the setup redirect. First confirm that the database and application are a valid completed installation. Restore the original marker if it was part of the backup. For legacy installations without a marker, use the application's existing legacy-installation detection behavior.
+
+### Site assets were not restored
+
+The site settings in the database keep the paths of the uploaded logo, favicon, and Open Graph image. If `public/uploads/site/` is missing, Emun ignores those paths and shows the theme's default images, so the site keeps working. Restore `public/uploads/site/` from the same backup point, or upload the images again in **Dashboard → Settings**.
 
 ### Backup archive is corrupt or incomplete
 

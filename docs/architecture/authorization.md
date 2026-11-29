@@ -196,10 +196,22 @@ User management operations must additionally enforce role hierarchy and protecte
 
 | Permission | Description |
 |---|---|
-| `settings.general` | Manage general application settings. |
-| `settings.registration` | Manage registration and default role settings. |
+| `settings.general` | Manage site identity, footer, social media, homepage, and SEO settings. |
+| `settings.registration` | Manage public registration. |
 | `settings.upload` | Manage allowed file types and upload limits. |
-| `settings.smtp` | Manage email and SMTP settings. |
+| `settings.analytics` | Manage the analytics and tracking code. |
+
+Email delivery is configured in the `.env` file, not in the Dashboard, so there is no SMTP permission.
+
+Site Settings checks one permission per settings group:
+
+| Settings group | Permission |
+|---|---|
+| General, Footer, Social Media, Homepage, SEO | `settings.general` |
+| Users & Registration | `settings.registration` |
+| Analytics & Tracking | `settings.analytics` |
+
+See [Site Settings](../site-settings.md).
 
 #### Themes
 
@@ -284,10 +296,10 @@ Admin cannot delete users, regardless of their role.
 
 | Feature | Superadmin | Admin | Editor | Author | User |
 |---|---|---|---|---|---|
-| General settings | ✓ | ✓ | — | — | — |
-| Registration and default role | ✓ | ✓ | — | — | — |
+| General settings (identity, footer, social media, homepage, SEO) | ✓ | ✓ | — | — | — |
+| Registration | ✓ | ✓ | — | — | — |
 | Upload settings | ✓ | ✓ | — | — | — |
-| Email / SMTP settings | ✓ | — | — | — | — |
+| Analytics and tracking code | ✓ | — | — | — | — |
 
 ### 4.6 System
 
@@ -638,6 +650,8 @@ Audit records should capture relevant information:
 
 Audit logs should not expose passwords, SMTP credentials, or other secrets.
 
+Until an activity log exists, a change to the tracking code is written to the application log at notice level together with the acting user's ID.
+
 ---
 
 ## 12. Implementation Strategy
@@ -677,7 +691,7 @@ RBAC implementation must be incremental to protect the existing MVP.
 
 ### Phase 5 — Settings and System
 
-- Separate general settings from SMTP settings.
+- Separate analytics settings (`settings.analytics`) from general settings.
 - Restrict Theme Manager to Superadmin.
 - Design secure Backup and Restore functionality.
 
@@ -819,7 +833,7 @@ Minimum test coverage:
 
 ### Settings and System
 
-- Admin cannot access SMTP settings.
+- Admin cannot see or save Analytics and Tracking settings, and saving another settings group never changes the tracking code.
 - Admin cannot access Theme Manager.
 - Only Superadmin can manage themes.
 - Only Superadmin can execute backup and restore operations.

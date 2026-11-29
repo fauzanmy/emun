@@ -110,6 +110,8 @@ The active theme's published directory is retained.
 
 This keeps the public asset directory limited to the currently active theme.
 
+Because of this cleanup, the published assets of the `default` theme are available only while `default` is the active theme.
+
 ## Loading Theme Assets
 
 Use the `theme_asset()` helper to generate public URLs for theme assets.
@@ -175,6 +177,24 @@ The helper only generates a URL. It does not:
 
 Assets must already be published before their generated URLs can be used successfully.
 
+## Site Settings Images
+
+Site Settings lets an administrator upload a logo, favicon, and Open Graph image. These uploads are stored in `public/uploads/site/`, not in a theme, and they stay in place when the active theme changes.
+
+When no image was uploaded, Emun uses the default image shipped with the active theme. Place these files in the theme's `assets/images/` directory:
+
+| File | Used for |
+|---|---|
+| `images/logo.webp` or `images/logo.png` | Default logo (`.webp` is tried first) |
+| `images/og-default.png` | Default Open Graph image |
+| `images/favicon.png` | Default favicon |
+
+They are published to `public/themes/<slug>/images/` when the theme is activated.
+
+The `site_*` helpers check which of these files exist. If the active theme lacks one, they try the `default` theme's published file, but that file exists only while `default` is the active theme (see Published Asset Cleanup). A third-party theme should therefore ship all three files; otherwise the corresponding URL points to a missing file.
+
+See [Site Settings](../site-settings.md#how-assets-are-resolved) for the full resolution order.
+
 ## Updating Theme Assets
 
 When changing CSS, JavaScript, images, or other theme assets in the source directory, the published copy does not automatically update.
@@ -215,3 +235,4 @@ If the theme requires CSS, JavaScript, images, or fonts, add an `assets/` direct
 - [Creating Your First Theme](creating-theme.md)
 - [Theme Functions](theme-functions.md)
 - [Theme Partials](template-partials.md)
+- [Site Settings](../site-settings.md)
