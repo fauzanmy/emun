@@ -422,6 +422,10 @@ A `robots.txt` file is read from the root of its host. If Emun is installed in a
 
 Only the sitemap index needs to be declared in `robots.txt`. The index points crawlers to the collection and item sitemap files.
 
+For the complete technical reference, including sitemap contents, public-record
+filters, caching, last-modification dates, and deployment notes, see
+[XML Sitemap documentation](docs/sitemap.md).
+
 ### Database
 
 Main application tables:
@@ -491,16 +495,27 @@ Features:
 
 ### Settings
 
-Manage repository configuration.
+Manage the identity, public presentation, SEO, and tracking configuration of
+the repository from **Dashboard → Settings**.
 
-Features:
+Settings are organized into these groups:
 
-- Site title
-- Tagline
-- Description
-- Logo
-- Favicon
+- **General / Site Identity:** site title, tagline, description, contact email,
+  logo, and favicon.
+- **Users & Registration:** enable or disable public account registration.
+- **Footer:** footer information and copyright text.
+- **Social Media:** links to supported social platforms.
+- **Homepage:** control the search form, collections, and recent-items sections,
+  including the recent-items limit.
+- **SEO:** Open Graph image and search-engine indexing preference.
+- **Analytics & Tracking:** trusted HTML tracking snippets.
 
+Settings use the existing Settings storage and do not introduce a separate
+settings table. Access to groups is permission-controlled.
+
+See [Site Settings documentation](docs/site-settings.md) for the complete
+settings reference, permissions, validation, asset handling, theme integration,
+and upgrade behavior.
 ---
 
 ## Theme System
@@ -695,6 +710,8 @@ This keeps template source files private while allowing frontend assets to be se
 - [x] Storage Abstraction (Local and S3-Compatible)
 - [x] Automatic Image Thumbnails and Image Metadata
 - [x] Media Library
+- [x] Site Settings
+- [x] XML Sitemap
 
 ### Planned
 
