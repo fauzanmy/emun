@@ -157,8 +157,11 @@ class InstallationService
 		}
 
 		try {
+			$token = bin2hex(random_bytes(32));
+
 			$data = json_encode([
 				'status'     => 'in_progress',
+				'token'      => $token,
 				'started_at' => date(DATE_ATOM),
 			], JSON_THROW_ON_ERROR);
 
@@ -176,6 +179,10 @@ class InstallationService
 				);
 			}
 
+			// Bind this installation to the current session so that
+			// only the browser that started it can complete it.
+			session()->set('emun_install_token', $token);
+
 			return true;
 		} catch (Throwable $e) {
 			@unlink($this->config->progressFile);
@@ -184,6 +191,49 @@ class InstallationService
 		} finally {
 			fclose($handle);
 		}
+	}
+
+	/**
+	 * Verify that the current session initiated this installation.
+	 *
+	 * Prevents an attacker who discovers /setup from completing an
+	 * installation that was started by another browser session.
+	 *
+	 * Returns true only when:
+	 * - an installation is currently in progress, and
+	 * - the token stored in the progress file matches the token
+	 *   stored in the current session.
+	 */
+	public function verifyInstallToken(): bool
+	{
+		if (! $this->isInstallationInProgress()) {
+			return false;
+		}
+
+		$content = @file_get_contents($this->config->progressFile);
+
+		if ($content === false) {
+			return false;
+		}
+
+		$data = json_decode(trim($content), true);
+
+		if (! is_array($data)) {
+			return false;
+		}
+
+		$storedToken  = $data['token'] ?? '';
+		$sessionToken = session('emun_install_token');
+
+		if (! is_string($storedToken) || $storedToken === '') {
+			return false;
+		}
+
+		if (! is_string($sessionToken) || $sessionToken === '') {
+			return false;
+		}
+
+		return hash_equals($storedToken, $sessionToken);
 	}
 
 	/**

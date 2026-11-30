@@ -199,6 +199,15 @@ class SetupController extends BaseController
 			return redirect()->to($this->appPath('setup/database'));
 		}
 
+		if (! $installation->verifyInstallToken()) {
+			return $this->response
+				->setStatusCode(403)
+				->setBody(
+					'Installation session is invalid or has expired. '
+					. 'Only the browser that started this installation can continue.'
+				);
+		}
+
 		try {
 			$result = $installation->withInstallationLock(
 				function (): array {
@@ -249,6 +258,15 @@ class SetupController extends BaseController
 			return redirect()->to($this->appPath('setup/database'));
 		}
 
+		if (! $installation->verifyInstallToken()) {
+			return $this->response
+				->setStatusCode(403)
+				->setBody(
+					'Installation session is invalid or has expired. '
+					. 'Only the browser that started this installation can continue.'
+				);
+		}
+
 		if (! $installation->tablesInstalled()) {
 			return redirect()->to($this->appPath('setup/migration'));
 		}
@@ -264,6 +282,20 @@ class SetupController extends BaseController
 	 */
 	public function createAdministrator()
 	{
+		$installation = new InstallationService();
+
+		if (
+			! $installation->isInstallationInProgress()
+			|| ! $installation->verifyInstallToken()
+		) {
+			return $this->response
+				->setStatusCode(403)
+				->setBody(
+					'Installation session is invalid or has expired. '
+					. 'Only the browser that started this installation can complete it.'
+				);
+		}
+
 		$data = [
 			'email'            => $this->request->getPost('email'),
 			'username'         => $this->request->getPost('username'),
