@@ -52,7 +52,7 @@ class ItemFiles extends BaseMigration
 
 			// Access policy. Enforced only for original and attachment files.
 			'access' => [
-				'type'       => 'VARCHA		// FK to users (Shield) move to AddUserForeignKeys migrationR',
+				'type'       => 'VARCHAR',
 				'constraint' => 20,
 				'default'    => 'public',
 				'null'       => false,
