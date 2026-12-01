@@ -8,15 +8,11 @@ use CodeIgniter\Model;
 
 class ItemModel extends Model
 {
-	protected $table            = 'items';
-
-	protected $primaryKey       = 'id';
-
-	protected $useSoftDeletes   = true;
-
-	protected $useTimestamps    = true;
-
-	protected $returnType       = 'array';
+	protected $table          = 'items';
+	protected $primaryKey     = 'id';
+	protected $useSoftDeletes = true;
+	protected $useTimestamps  = true;
+	protected $returnType     = 'array';
 
 	protected $allowedFields = [
 		'ulid',
@@ -24,14 +20,11 @@ class ItemModel extends Model
 		'created_by',
 		'owner_id',
 		'is_locked',
-		'owner_id',
 		'title',
 		'description',
 		'slug',
 		'item_type',
-		'item_date',
 		'status',
-		'creator',
 		'metadata_schema',
 		'metadata',
 		'metadata_version',
@@ -47,8 +40,6 @@ class ItemModel extends Model
 		'description'     => 'permit_empty|string|max_length[255]',
 		'collection_id'   => 'permit_empty|is_natural_no_zero|is_not_unique[collections.id]',
 		'owner_id'        => 'required|is_natural_no_zero|is_not_unique[users.id]',
-		'item_date'       => 'permit_empty|valid_date[Y-m-d]',
-		'creator'         => 'permit_empty|string|max_length[255]',
 		'item_type'       => 'required|in_list[general,document,thesis,book,photo,video,dataset]',
 		'metadata_schema' => 'permit_empty|in_list[general,document,thesis,book,photo,video,dataset]',
 		'status'          => 'required|in_list[draft,published,archived]',
@@ -144,5 +135,5 @@ class ItemModel extends Model
 			$slug = $original . '-' . $counter;
 			$counter++;
 		}
-	}	
+	}
 }

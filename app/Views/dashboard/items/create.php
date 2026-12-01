@@ -116,21 +116,6 @@ $canUnpublish = auth()->user()->can('items.unpublish');
 				</select>
 			</p>
 
-			<p>
-				<label for="creator">Creator Name (Optional)</label><br>
-
-				<input
-					type="text"
-					name="creator"
-					id="creator"
-					maxlength="255"
-					value="<?= esc(old('creator', '')) ?>">
-
-				<small>
-					Name of the work's author or creator, if different from the owner.
-				</small>
-			</p>
-
 		<?php endif ?>
 
 		<p>
@@ -208,15 +193,6 @@ $canUnpublish = auth()->user()->can('items.unpublish');
 				<?php endforeach ?>
 			</div>
 		<?php endforeach ?>
-
-		<p>
-			<label>Item Date</label><br>
-
-			<input
-				type="date"
-				name="item_date"
-				value="<?= old('item_date') ?? date('Y-m-d') ?>">
-		</p>
 
 		<p>
 			<label>Status</label><br>

@@ -49,11 +49,6 @@ $counter = array_merge(
 			<th>Collection</th>
 			<td><?= esc($item['collection_name']) ?></td>
 		</tr>
-
-		<tr>
-			<th>Creator</th>
-			<td><?= esc($item['creator']) ?></td>
-		</tr>
 		
 		<h2>Cover Image</h2>
 
@@ -109,11 +104,6 @@ $counter = array_merge(
 		<tr>
 			<th>Status</th>
 			<td><?= esc($item['status']) ?></td>
-		</tr>
-
-		<tr>
-			<th>Date</th>
-			<td><?= esc($item['item_date']) ?></td>
 		</tr>
 
 		<tr>

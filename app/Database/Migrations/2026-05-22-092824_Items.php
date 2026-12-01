@@ -8,8 +8,6 @@
 
 namespace App\Database\Migrations;
 
-use CodeIgniter\Database\Migration;
-
 class Items extends BaseMigration
 {
 	public function up()
@@ -58,10 +56,10 @@ class Items extends BaseMigration
 			],
 
 			'slug' => [
-				'type'		=> 'VARCHAR',
-				'constraint'=> 255,
-				'null'		=> false,
-			],			
+				'type'       => 'VARCHAR',
+				'constraint' => 255,
+				'null'       => false,
+			],
 
 			'item_type' => [
 				'type'       => 'VARCHAR',
@@ -69,21 +67,10 @@ class Items extends BaseMigration
 				'null'       => false,
 			],
 
-			'item_date' => [
-				'type' => 'DATE',
-				'null' => true,
-			],
-
 			'status' => [
-				'type'       => 'VARCHAR',
+				'type'    => 'VARCHAR',
 				'constraint' => 20,
-				'default'    => 'draft',
-			],
-
-			'creator' => [
-				'type'       => 'VARCHAR',
-				'constraint' => 255,
-				'null'       => true,
+				'default' => 'draft',
 			],
 
 			// Locked items cannot be changed by own-scope users (Author).
@@ -97,7 +84,7 @@ class Items extends BaseMigration
 				'type'       => 'VARCHAR',
 				'constraint' => 100,
 				'null'       => true,
-			],			
+			],
 
 			'metadata' => [
 				'type' => 'JSON',
@@ -105,9 +92,9 @@ class Items extends BaseMigration
 			],
 
 			'metadata_version' => [
-				'type'       => 'SMALLINT',
-				'unsigned'   => true,
-				'default'    => 1,
+				'type'     => 'SMALLINT',
+				'unsigned' => true,
+				'default'  => 1,
 			],
 
 			'created_at' => [
@@ -130,16 +117,13 @@ class Items extends BaseMigration
 
 		$this->forge->addUniqueKey('ulid');
 		$this->forge->addUniqueKey('slug');
-		
+
 		$this->forge->addKey('collection_id');
 		$this->forge->addKey('created_by');
 		$this->forge->addKey('owner_id');
 		$this->forge->addKey('item_type');
-		$this->forge->addKey('item_date');
-		$this->forge->addKey('creator');
 		$this->forge->addKey('metadata_schema');
 
-		// Foreign key to collections
 		$this->forge->addForeignKey(
 			'collection_id',
 			'collections',
@@ -149,9 +133,12 @@ class Items extends BaseMigration
 			'fk_items_collection'
 		);
 
-		$this->forge->createTable('items', false, $this->mysqlEngineAttributes());
+		$this->forge->createTable(
+			'items',
+			false,
+			$this->mysqlEngineAttributes()
+		);
 
-		// CHECK constraint for item status
 		$this->db->query("
 			ALTER TABLE items
 			ADD CONSTRAINT chk_items_status
@@ -164,14 +151,13 @@ class Items extends BaseMigration
 			)
 		");
 
-		// CHECK constraint for metadata version
 		$this->db->query("
 			ALTER TABLE items
 			ADD CONSTRAINT chk_items_metadata_version
 			CHECK (metadata_version > 0)
 		");
 
-		// FK to users (Shield) moved to AddUserForeignKeys migration
+		// FK to users (Shield) moved to AddUserForeignKeys migration.
 	}
 
 	public function down()

@@ -118,20 +118,6 @@ $thumbnailHeight = (int) ($thumbnailMetadata['height'] ?? 0);
 						<dt class="w-32 font-bold">Type</dt>
 						<dd><?= esc(ucwords(str_replace('_', ' ', $item['item_type']))) ?></dd>
 					</div>
-
-					<?php if (! empty($item['creator'])) : ?>
-					<div class="description-list-item flex">
-						<dt class="w-32 font-bold">Creator</dt>
-						<dd><?= esc($item['creator']) ?></dd>
-					</div>
-					<?php endif ?>
-
-					<?php if (! empty($item['item_date'])) : ?>
-					<div class="description-list-item flex">
-						<dt class="w-32 font-bold">Date</dt>
-						<dd><?= esc($item['item_date']) ?></dd>
-					</div>
-					<?php endif ?>
 					
 					<?php if (auth()->loggedIn()) : ?>
 					<div class="description-list-item flex">

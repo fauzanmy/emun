@@ -175,20 +175,15 @@ class ItemController extends BaseController
 		}
 	}
 
+
 	/**
-	 * Resolve the item owner from an Author account or manual name.
+	 * Resolve and validate the selected item owner.
 	 *
-	 * @return array{
-	 *     owner_id: int|null,
-	 *     creator: string|null
-	 * }|array{
-	 *     errors: array<string, string>
-	 * }
+	 * @return array{owner_id: int}|array{errors: array<string, string>}
 	 */
 	private function resolveOwnerData(): array
 	{
 		$ownerValue = $this->postString('owner_id');
-		$creator    = $this->postString('creator');
 
 		if (! ctype_digit($ownerValue) || (int) $ownerValue < 1) {
 			return [
@@ -214,17 +209,8 @@ class ItemController extends BaseController
 			];
 		}
 
-		if (mb_strlen($creator) > 255) {
-			return [
-				'errors' => [
-					'creator' => 'Creator name must not exceed 255 characters.',
-				],
-			];
-		}
-
 		return [
 			'owner_id' => $ownerId,
-			'creator'  => $creator !== '' ? $creator : null,
 		];
 	}
 
@@ -595,7 +581,6 @@ class ItemController extends BaseController
 			$builder
 				->groupStart()
 					->like('items.title', $keyword)
-					->orLike('items.creator', $keyword)
 					->orLike('collections.name', $keyword)
 					->orLike('items.metadata', $keyword)
 				->groupEnd();
@@ -618,14 +603,6 @@ class ItemController extends BaseController
 
 			case 'title_desc':
 				$builder->orderBy('items.title', 'DESC');
-				break;
-
-			case 'date_desc':
-				$builder->orderBy('items.item_date', 'DESC');
-				break;
-
-			case 'date_asc':
-				$builder->orderBy('items.item_date', 'ASC');
 				break;
 
 			default:
@@ -726,10 +703,8 @@ class ItemController extends BaseController
 					->with('errors', $ownerData['errors']);
 			}
 		} else {
-			// Author can only assign the item to their own account.
 			$ownerData = [
-				'owner_id' => auth()->id(),
-				'creator'  => null,
+				'owner_id' => (int) auth()->id(),
 			];
 		}
 
@@ -752,8 +727,6 @@ class ItemController extends BaseController
 
 		$description = $this->postString('description');
 
-		$itemDate = $this->postString('item_date');
-
 		$requestedStatus = $this->postString('status');
 
 		$status = $this->resolveStatus(
@@ -769,9 +742,7 @@ class ItemController extends BaseController
 			'description'      => $description !== '' ? $description : null,
 			'slug'             => $this->itemModel->generateUniqueSlug($title),
 			'item_type'        => $this->postString('item_type'),
-			'item_date'        => $itemDate !== '' ? $itemDate : null,
 			'status'		   => $status,
-			'creator'          => $ownerData['creator'],
 			'metadata_schema'  => $selectedSchema,
 			'metadata'         => json_encode($metadata, JSON_UNESCAPED_UNICODE),
 		];
@@ -992,8 +963,7 @@ class ItemController extends BaseController
 			}
 		} else {
 			$ownerData = [
-				'owner_id' => $item['owner_id'],
-				'creator'  => $item['creator'],
+				'owner_id' => (int) $item['owner_id'],
 			];
 		}
 
@@ -1026,7 +996,6 @@ class ItemController extends BaseController
 
 		$title = $this->postString('title');
 		$description = $this->postString('description');
-		$itemDate = $this->postString('item_date');
 
 		$data = [
 			'collection_id'   => $collectionId,
@@ -1035,9 +1004,7 @@ class ItemController extends BaseController
 			'description'     => $description !== '' ? $description : null,
 			'slug'            => $this->itemModel->generateUniqueSlug($title, $id),
 			'item_type'       => $this->postString('item_type'),
-			'item_date'       => $itemDate !== '' ? $itemDate : null,
 			'status'          => $status,
-			'creator'         => $ownerData['creator'],
 			'metadata_schema' => $selectedSchema,
 			'metadata'        => json_encode(
 				$metadata,

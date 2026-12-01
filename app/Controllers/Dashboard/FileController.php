@@ -361,8 +361,6 @@ class FileController extends BaseController
 			'title'           => $title,
 			'slug'            => $this->itemModel->generateUniqueSlug($title),
 			'item_type'       => $itemType,
-			'item_date'       => null,
-			'creator'         => null,
 			'metadata_schema' => null,
 			'metadata'        => null,
 			'status'          => 'draft',

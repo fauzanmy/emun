@@ -61,11 +61,9 @@ Nilai awal:
 |---|---|
 | `title` | Nama file tanpa ekstensi, dirapikan |
 | `collection_id` | `NULL` |
-| `creator` | `NULL` |
 | `item_type` | Hasil deteksi file |
 | `metadata_schema` | `NULL` |
 | `metadata` | `NULL` atau kosong sesuai representasi model |
-| `item_date` | `NULL` |
 | `status` | `draft` |
 
 Title sementara dapat diedit oleh pengguna.
@@ -98,8 +96,6 @@ Informasi yang dapat dilengkapi:
 
 - Title.
 - Collection.
-- Creator.
-- Item Date.
 - Item Type jika diperlukan.
 - Metadata Schema.
 - Metadata.
@@ -142,7 +138,6 @@ Kebijakan yang direncanakan:
 
 - `items.title` tetap memiliki nilai, menggunakan nama file sebagai judul sementara.
 - `items.collection_id` harus dapat bernilai `NULL` untuk draft.
-- `items.creator` dan `items.item_date` dapat kosong pada draft.
 - `items.status` menggunakan nilai `draft`, `published`, atau `archived`.
 - `metadata_schema` dan `metadata` tetap mengikuti struktur yang sudah ada.
 

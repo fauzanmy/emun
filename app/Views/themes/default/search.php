@@ -248,13 +248,6 @@ $sort         = $sort ?? '';
 
 							<ul class="text-sm">
 
-								<?php if (! empty($item['creator'])) : ?>
-									<li>
-										<span>Creator:</span>
-										<?= esc($item['creator']) ?>
-									</li>
-								<?php endif ?>
-
 								<?php if (! empty($item['collection_name'])) : ?>
 									<li>
 										<span>Collection:</span>

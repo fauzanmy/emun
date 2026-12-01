@@ -126,22 +126,6 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 				</select>
 			</p>
 
-			<p>
-				<label for="creator">Owner Name (Manual)</label><br>
-
-				<input
-					type="text"
-					name="creator"
-					id="creator"
-					maxlength="255"
-					value="<?= esc(old('creator', $item['creator'] ?? '')) ?>"
-					data-owner-manual>
-
-				<small>
-					Name of the work's author or creator, if different from the owner.
-				</small>
-			</p>
-
 		<?php endif ?>
 
 		<p>
@@ -319,15 +303,6 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 				<?php endforeach ?>
 			</div>
 		<?php endforeach ?>
-
-		<p>
-			<label>Item Date</label><br>
-
-			<input
-				type="date"
-				name="item_date"
-				value="<?= old('item_date', $item['item_date']) ?>">
-		</p>
 
 		<p>
 			<label>Status</label><br>

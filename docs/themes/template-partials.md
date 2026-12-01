@@ -302,7 +302,7 @@ Each card contains:
 
 - An icon from the theme's SVG sprite when there is no thumbnail. The default theme picks the symbol by the lower-case collection name.
 
-- The title, the creator (when present), a link to the collection, and the date the item was added.
+- The title, a link to the collection, and the date the item was added.
 
 ## Creating Custom Partials
 

@@ -171,21 +171,13 @@ $canUploadBatch = $user->can('files.upload.batch');
 				Title Z-A
 			</option>
 
-			<option value="date_desc" <?= $sort === 'date_desc' ? 'selected' : '' ?>>
-				Date Newest
-			</option>
-
-			<option value="date_asc" <?= $sort === 'date_asc' ? 'selected' : '' ?>>
-				Date Oldest
-			</option>
-
 		</select>
 
 		<input
 			type="search"
 			name="q"
 			value="<?= esc($keyword ?? '') ?>"
-			placeholder="Search title or creator..."
+			placeholder="Search title, collection, or metadata..."
 		>
 
 		<?php if ($isTrashView) : ?>
@@ -314,7 +306,6 @@ $canUploadBatch = $user->can('files.upload.batch');
 					<th>Collection</th>
 					<th>Type</th>
 					<th>Status</th>
-					<th>Date</th>
 					<th>Action</th>
 
 				</tr>
@@ -357,10 +348,6 @@ $canUploadBatch = $user->can('files.upload.batch');
 
 						<td>
 							<?= esc($item['status']) ?>
-						</td>
-
-						<td>
-							<?= esc($item['item_date'] ?? '-') ?>
 						</td>
 
 						<td class="action-cell">
