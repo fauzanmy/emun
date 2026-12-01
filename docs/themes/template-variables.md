@@ -233,7 +233,8 @@ The controller returns only collections with `visibility = public`. Any other co
 
 ### `$items`
 
-An array of the published items in the collection, (newest first), then by title.
+An array of the published items in the collection, ordered by
+`created_at` (newest first), then by title.
 
 Each record contains the item fields:
 
@@ -242,7 +243,8 @@ Each record contains the item fields:
 | `id` | Item ID |
 | `ulid` | Unique ULID identifier |
 | `collection_id` | Parent collection ID |
-| `uploaded_by` | User ID of the uploader |
+| `created_by` | User ID of the user who created the item record |
+| `owner_id` | User ID of the item's owner |
 | `title` | Item title |
 | `description` | Short item description; nullable, up to 200 characters |
 | `slug` | Item URL identifier |
@@ -309,12 +311,14 @@ Contains the item's database fields:
 - `id`
 - `ulid`
 - `collection_id`
-- `uploaded_by`
+- `created_by`
+- `owner_id`
 - `title`
 - `description`
 - `slug`
 - `item_type`
 - `status`
+- `is_locked`
 - `metadata_schema`
 - `metadata`
 - `metadata_version`
