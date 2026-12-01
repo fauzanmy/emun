@@ -5,7 +5,9 @@ namespace App\Controllers\Dashboard;
 use App\Controllers\BaseController;
 use App\Models\ItemFileModel;
 use App\Models\ItemModel;
+use App\Libraries\FileAccessService;
 use App\Libraries\ItemFileUploader;
+use CodeIgniter\HTTP\ResponseInterface;
 use App\Models\ItemCounterModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\Files\UploadedFile;
@@ -76,6 +78,23 @@ class FileController extends BaseController
 	}
 
 	/**
+	 * Return a 403 response when the current user may not open or modify
+	 * this file, or null when access is allowed.
+	 *
+	 * @param array<string, mixed> $file
+	 */
+	private function denyUnlessAllowed(array $file): ?ResponseInterface
+	{
+		if ((new FileAccessService())->decideDashboard($file) === FileAccessService::ALLOW) {
+			return null;
+		}
+
+		return $this->response
+			->setStatusCode(403)
+			->setBody('You do not have permission to access this file.');
+	}
+
+	/**
 	 * Validation rules.
 	 *
 	 * @var array<string, mixed>
@@ -87,6 +106,10 @@ class FileController extends BaseController
 
 		'file' => [
 			'rules' => 'uploaded[file]|max_size[file,102400]',
+		],
+
+		'access' => [
+			'rules' => 'permit_empty|in_list[public,authenticated,private]',
 		],
 	];
 
@@ -156,7 +179,8 @@ class FileController extends BaseController
 				$itemId,
 				$uploadedFile,
 				$kind,
-				(bool) $this->request->getPost('is_primary')
+				(bool) $this->request->getPost('is_primary'),
+				(string) ($this->request->getPost('access') ?: FileAccessService::ACCESS_PUBLIC)
 			);
 		} catch (\Throwable $e) {
 			log_message(
@@ -301,7 +325,8 @@ class FileController extends BaseController
 		$itemId = $this->itemModel->insert([
 			'ulid'            => generate_ulid(),
 			'collection_id'   => null,
-			'uploaded_by'     => (int) auth()->id(),
+			'created_by'      => (int) auth()->id(),
+			'owner_id'        => (int) auth()->id(),
 			'title'           => $title,
 			'slug'            => $this->itemModel->generateUniqueSlug($title),
 			'item_type'       => $itemType,
@@ -384,6 +409,12 @@ class FileController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
+		$denied = $this->denyUnlessAllowed($file);
+
+		if ($denied !== null) {
+			return $denied;
+		}
+
 		return view('dashboard/files/edit', [
 			'title' => 'Edit File',
 			'file'  => $file,
@@ -397,9 +428,20 @@ class FileController extends BaseController
 	{
 		$file = $this->findAccessibleFile($id);
 
+		// A private file cannot be made public (or re-kinded) without
+		// the private-file permission.
+		$denied = $this->denyUnlessAllowed($file);
+
+		if ($denied !== null) {
+			return $denied;
+		}
+
 		$validationRules = [
 			'kind' => [
 				'rules' => 'required|in_list[original,thumbnail,attachment]',
+			],
+			'access' => [
+				'rules' => 'permit_empty|in_list[public,authenticated,private]',
 			],
 		];
 
@@ -414,10 +456,13 @@ class FileController extends BaseController
 		$isPrimary = (bool) $this->request->getPost('is_primary');
 
 		try {
+			$postedAccess = $this->request->getPost('access');
+
 			$updateResult = $this->fileUploader->updateFileKind(
 				$id,
 				$newKind,
-				$isPrimary
+				$isPrimary,
+				is_string($postedAccess) && $postedAccess !== '' ? $postedAccess : null
 			);
 
 			if (! $updateResult['updated']) {
@@ -467,6 +512,12 @@ class FileController extends BaseController
 
 		if ($file === null) {
 			throw PageNotFoundException::forPageNotFound();
+		}
+
+		$denied = $this->denyUnlessAllowed($file);
+
+		if ($denied !== null) {
+			return $denied;
 		}
 
 		try {
@@ -585,6 +636,12 @@ class FileController extends BaseController
 
 		if ($file === null) {
 			throw PageNotFoundException::forPageNotFound();
+		}
+
+		$denied = $this->denyUnlessAllowed($file);
+
+		if ($denied !== null) {
+			return $denied;
 		}
 
 		try {

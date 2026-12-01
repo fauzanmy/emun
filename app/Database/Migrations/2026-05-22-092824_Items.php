@@ -33,7 +33,7 @@ class Items extends BaseMigration
 				'null'     => true,
 			],
 
-			'uploaded_by' => [
+			'created_by' => [
 				'type'     => 'INT',
 				'unsigned' => true,
 				'null'     => false,
@@ -42,7 +42,7 @@ class Items extends BaseMigration
 			'owner_id' => [
 				'type'     => 'INT',
 				'unsigned' => true,
-				'null'     => true,
+				'null'     => false,
 			],
 
 			'title' => [
@@ -125,7 +125,7 @@ class Items extends BaseMigration
 		$this->forge->addUniqueKey('slug');
 		
 		$this->forge->addKey('collection_id');
-		$this->forge->addKey('uploaded_by');
+		$this->forge->addKey('created_by');
 		$this->forge->addKey('owner_id');
 		$this->forge->addKey('item_type');
 		$this->forge->addKey('item_date');

@@ -21,7 +21,8 @@ class ItemModel extends Model
 	protected $allowedFields = [
 		'ulid',
 		'collection_id',
-		'uploaded_by',
+		'created_by',
+		'owner_id',
 		'owner_id',
 		'title',
 		'description',
@@ -44,7 +45,7 @@ class ItemModel extends Model
 		'title'           => 'required|string|max_length[500]',
 		'description'     => 'permit_empty|string|max_length[255]',
 		'collection_id'   => 'permit_empty|is_natural_no_zero|is_not_unique[collections.id]',
-		'owner_id' => 'permit_empty|is_natural_no_zero|is_not_unique[users.id]',
+		'owner_id'        => 'required|is_natural_no_zero|is_not_unique[users.id]',
 		'item_date'       => 'permit_empty|valid_date[Y-m-d]',
 		'creator'         => 'permit_empty|string|max_length[255]',
 		'item_type'       => 'required|in_list[general,document,thesis,book,photo,video,dataset]',

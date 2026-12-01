@@ -94,7 +94,7 @@ $canUnpublish = auth()->user()->can('items.unpublish');
 
 		<?php if ($canAssignOwner): ?>
 
-			<?php $selectedOwner = old('owner_id', '') ?>
+			<?php $selectedOwner = old('owner_id', auth()->id()) ?>
 
 			<p>
 				<label for="owner_id">Owner Account</label><br>
@@ -102,9 +102,7 @@ $canUnpublish = auth()->user()->can('items.unpublish');
 				<select
 					name="owner_id"
 					id="owner_id"
-					data-owner-account>
-
-					<option value="">No Emun account</option>
+					required>
 
 					<?php foreach ($owners as $owner): ?>
 						<option
@@ -119,18 +117,17 @@ $canUnpublish = auth()->user()->can('items.unpublish');
 			</p>
 
 			<p>
-				<label for="creator">Owner Name (Manual)</label><br>
+				<label for="creator">Creator Name (Optional)</label><br>
 
 				<input
 					type="text"
 					name="creator"
 					id="creator"
 					maxlength="255"
-					value="<?= esc(old('creator', '')) ?>"
-					data-owner-manual>
+					value="<?= esc(old('creator', '')) ?>">
 
 				<small>
-					Fill this field when the owner does not have an Emun account.
+					Name of the work's author or creator, if different from the owner.
 				</small>
 			</p>
 
@@ -262,29 +259,6 @@ $canUnpublish = auth()->user()->can('items.unpublish');
 </section>
 
 <script>
-
-	(function () {
-		const accountSelect = document.querySelector('[data-owner-account]');
-		const manualInput = document.querySelector('[data-owner-manual]');
-
-		if (!accountSelect || !manualInput) {
-			return;
-		}
-
-		function syncOwnerFields() {
-			const hasAccount = accountSelect.value !== '';
-
-			manualInput.disabled = hasAccount;
-
-			if (hasAccount) {
-				manualInput.value = '';
-			}
-		}
-
-		accountSelect.addEventListener('change', syncOwnerFields);
-
-		syncOwnerFields();
-	}());
 
 	(function() {
 		const typeSelect = document.querySelector('[data-item-schema]');

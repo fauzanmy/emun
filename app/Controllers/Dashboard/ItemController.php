@@ -140,6 +140,7 @@ class ItemController extends BaseController
 		return db_connect()
 			->table('users')
 			->select('id, username')
+			->where('active', 1)
 			->orderBy('username', 'ASC')
 			->get()
 			->getResultArray();
@@ -197,42 +198,26 @@ class ItemController extends BaseController
 		$ownerValue = $this->postString('owner_id');
 		$creator    = $this->postString('creator');
 
-		// Owner is linked to an Emun Author account.
-		if ($ownerValue !== '') {
-			if (! ctype_digit($ownerValue) || (int) $ownerValue < 1) {
-				return [
-					'errors' => [
-						'owner_id' => 'Please select a valid Author account.',
-					],
-				];
-			}
-
-			$ownerId = (int) $ownerValue;
-
-			$ownerExists = db_connect()
-				->table('users')
-				->where('id', $ownerId)
-				->countAllResults() > 0;
-
-			if (! $ownerExists) {
-				return [
-					'errors' => [
-						'owner_id' => 'Selected owner account does not exist.',
-					],
-				];
-			}
-
+		if (! ctype_digit($ownerValue) || (int) $ownerValue < 1) {
 			return [
-				'owner_id' => $ownerId,
-				'creator'  => null,
+				'errors' => [
+					'owner_id' => 'Please select a valid owner account.',
+				],
 			];
 		}
 
-		// Owner does not have an Emun account.
-		if ($creator === '') {
+		$ownerId = (int) $ownerValue;
+
+		$ownerExists = db_connect()
+			->table('users')
+			->where('id', $ownerId)
+			->where('active', 1)
+			->countAllResults() > 0;
+
+		if (! $ownerExists) {
 			return [
 				'errors' => [
-					'creator' => 'Please enter the owner name.',
+					'owner_id' => 'Selected owner account does not exist or is not active.',
 				],
 			];
 		}
@@ -240,14 +225,14 @@ class ItemController extends BaseController
 		if (mb_strlen($creator) > 255) {
 			return [
 				'errors' => [
-					'creator' => 'Owner name must not exceed 255 characters.',
+					'creator' => 'Creator name must not exceed 255 characters.',
 				],
 			];
 		}
 
 		return [
-			'owner_id' => null,
-			'creator'  => $creator,
+			'owner_id' => $ownerId,
+			'creator'  => $creator !== '' ? $creator : null,
 		];
 	}
 
@@ -786,7 +771,7 @@ class ItemController extends BaseController
 		$data = [
 			'ulid'             => generate_ulid(),
 			'collection_id'    => $collectionId,
-			'uploaded_by'      => auth()->id(),
+			'created_by'       => auth()->id(),
 			'owner_id'         => $ownerData['owner_id'],
 			'title'            => $title,
 			'description'      => $description !== '' ? $description : null,

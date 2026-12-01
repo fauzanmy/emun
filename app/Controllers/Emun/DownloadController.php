@@ -3,6 +3,7 @@
 namespace App\Controllers\Emun;
 
 use App\Controllers\BaseController;
+use App\Libraries\FileAccessService;
 use App\Models\CollectionModel;
 use App\Models\ItemCounterModel;
 use App\Models\ItemFileModel;
@@ -49,6 +50,30 @@ class DownloadController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
+		$decision = (new FileAccessService())->decidePublic(
+			$file,
+			$item,
+			$collection
+		);
+
+		if ($decision === FileAccessService::LOGIN_REQUIRED) {
+			// Shield returns the user here after a successful login.
+			session()->setTempdata('beforeLoginUrl', current_url(), 300);
+
+			return redirect()
+				->to(url_to('login'))
+				->with('error', 'Please log in to download this file.');
+		}
+
+		if ($decision !== FileAccessService::ALLOW) {
+			return $this->response
+				->setStatusCode(403)
+				->setBody('You do not have permission to download this file.');
+		}
+
+		$noStore = ($file['access'] ?? FileAccessService::ACCESS_PUBLIC)
+			!== FileAccessService::ACCESS_PUBLIC;
+
 		try {
 			$diskName = ! empty($file['disk'])
 				? $file['disk']
@@ -77,10 +102,16 @@ class DownloadController extends BaseController
 					(int) $item['id']
 				);
 
-				return $this->response
+				$response = $this->response
 					->download($localPath, null)
 					->setFileName($filename)
 					->setHeader('X-Content-Type-Options', 'nosniff');
+
+				if ($noStore) {
+					$response->setHeader('Cache-Control', 'private, no-store');
+				}
+
+				return $response;
 			}
 
 			// Remote storage.
@@ -126,7 +157,13 @@ class DownloadController extends BaseController
 				(int) $item['id']
 			);
 
-			return redirect()->to($url);
+			$redirect = redirect()->to($url);
+
+			if ($noStore) {
+				$redirect->setHeader('Cache-Control', 'private, no-store');
+			}
+
+			return $redirect;
 		} catch (FilesystemException $e) {
 			log_message(
 				'error',

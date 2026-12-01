@@ -1,13 +1,14 @@
 <?php
 	/**
 	 * @file app/Views/theme/default/page.php
-	 * 
+	 *
 	 * Displays the detail page for a single post item
-	 * 
+	 *
 	 * @var array<string, mixed> $item
 	 * @var array<string, mixed> $collection
 	 * @var array<int, array<string, mixed>> $files
-	 * @var array<int, array<string, mixed>> $thumbnail
+	 * @var array<string, mixed>|null $thumbnail
+	 * @var array<string, mixed> $counter
 	 */
 ?>
 
@@ -168,9 +169,19 @@ $thumbnailHeight = (int) ($thumbnailMetadata['height'] ?? 0);
 							<?php endif ?>
 						</p>
 
-						<a class="btn hover:text-primary" href="<?= url_to('emun.download', $file['id']) ?>">
-							Download
-						</a>
+						<?php $state = $file['access_state'] ?? 'allow'; ?>
+
+						<?php if ($state === 'allow') : ?>
+							<a class="btn hover:text-primary" href="<?= url_to('emun.download', $file['id']) ?>">
+								Download
+							</a>
+						<?php elseif ($state === 'login') : ?>
+							<a class="btn hover:text-primary" href="<?= url_to('emun.download', $file['id']) ?>">
+								Log in to download
+							</a>
+						<?php else : ?>
+							<span class="text-sm">Restricted</span>
+						<?php endif ?>
 
 					<?php endforeach ?>
 

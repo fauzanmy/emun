@@ -174,7 +174,8 @@ class ItemFileUploader
 		int $itemId,
 		UploadedFile $file,
 		string $kind,
-		bool $isPrimary = false
+		bool $isPrimary = false,
+		string $access = FileAccessService::ACCESS_PUBLIC
 	): array {
 		if (! in_array(
 			$kind,
@@ -182,6 +183,15 @@ class ItemFileUploader
 			true
 		)) {
 			throw new RuntimeException('Invalid file kind.');
+		}
+
+		if (! in_array($access, FileAccessService::ACCESS_VALUES, true)) {
+			throw new RuntimeException('Invalid file access.');
+		}
+
+		// Thumbnails are decorative and always public.
+		if ($kind === 'thumbnail') {
+			$access = FileAccessService::ACCESS_PUBLIC;
 		}
 
 		// Only original files can be marked as primary.
@@ -267,6 +277,7 @@ class ItemFileUploader
 				'original_name' => $originalName,
 				'stored_name'   => $storedName,
 				'is_primary'    => $isPrimary,
+				'access'        => $access,
 				'disk'          => $diskName,
 				'path'          => $relativePath,
 				'mime_type'     => $mimeType,
@@ -1140,8 +1151,15 @@ class ItemFileUploader
 	public function updateFileKind(
 		int $fileId,
 		string $newKind,
-		bool $isPrimary
+		bool $isPrimary,
+		?string $access = null
 	): array {
+		if (
+			$access !== null
+			&& ! in_array($access, FileAccessService::ACCESS_VALUES, true)
+		) {
+			throw new RuntimeException('Invalid file access.');
+		}
 		if (! in_array(
 			$newKind,
 			['original', 'thumbnail', 'attachment'],
@@ -1194,8 +1212,13 @@ class ItemFileUploader
 		}
 
 		try {
+			$newAccess = $newKind === 'thumbnail'
+				? FileAccessService::ACCESS_PUBLIC
+				: ($access ?? (string) ($file['access'] ?? FileAccessService::ACCESS_PUBLIC));
+
 			$updated = $this->fileModel->update($fileId, [
 				'kind'       => $newKind,
+				'access'     => $newAccess,
 				'is_primary' => $isPrimary,
 				'metadata'   => $metadata !== []
 					? json_encode($metadata, JSON_THROW_ON_ERROR)

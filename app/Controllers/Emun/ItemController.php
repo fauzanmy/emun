@@ -3,6 +3,7 @@
 namespace App\Controllers\Emun;
 
 use App\Controllers\BaseController;
+use App\Libraries\FileAccessService;
 use App\Models\CollectionModel;
 use App\Models\ItemFileModel;
 use App\Models\ItemModel;
@@ -67,6 +68,19 @@ class ItemController extends BaseController
 			->whereIn('kind', ItemFileModel::PUBLIC_KINDS)
 			->orderBy('id', 'ASC')
 			->findAll();
+
+		// Per-file state for themes: allow | login | deny.
+		$access = new FileAccessService();
+
+		foreach ($files as &$publicFile) {
+			$publicFile['access_state'] = $access->decidePublic(
+				$publicFile,
+				$item,
+				$collection
+			);
+		}
+
+		unset($publicFile);
 
 		$counterModel = new ItemCounterModel();
 

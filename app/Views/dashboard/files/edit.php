@@ -55,6 +55,25 @@
 		</p>
 
 		<p>
+			<label for="access">Access</label>
+			<br>
+
+			<?php $currentAccess = (string) ($file['access'] ?? 'public') ?>
+
+			<select name="access" id="access">
+				<option value="public" <?= $currentAccess === 'public' ? 'selected' : '' ?>>
+					Public
+				</option>
+				<option value="authenticated" <?= $currentAccess === 'authenticated' ? 'selected' : '' ?>>
+					Logged-in users only
+				</option>
+				<option value="private" <?= $currentAccess === 'private' ? 'selected' : '' ?>>
+					Private (restricted permission)
+				</option>
+			</select>
+		</p>
+
+		<p>
 			<label>
 				<input
 					type="checkbox"
@@ -70,9 +89,13 @@
 		<script>
 			const kindSelect = document.getElementById('kind');
 			const primaryCheckbox = document.getElementById('is_primary');
+			const accessSelect = document.getElementById('access');
 
 			function updatePrimaryAvailability() {
 				const isOriginal = kindSelect.value === 'original';
+
+				// Thumbnails are decorative and have no access policy.
+				accessSelect.disabled = kindSelect.value === 'thumbnail';
 
 				primaryCheckbox.disabled = !isOriginal;
 

@@ -34,11 +34,20 @@ class AddUserForeignKeys extends Migration
 			ON DELETE RESTRICT
 		");
 
-		// items.uploaded_by -> users.id
+		// items.created_by -> users.id
 		$this->db->query("
 			ALTER TABLE items
-			ADD CONSTRAINT fk_items_uploaded_by
-			FOREIGN KEY (uploaded_by)
+			ADD CONSTRAINT fk_items_created_by
+			FOREIGN KEY (created_by)
+			REFERENCES {$this->userTable}(id)
+			ON DELETE RESTRICT
+		");
+
+		// items.owner_id -> users.id
+		$this->db->query("
+			ALTER TABLE items
+			ADD CONSTRAINT fk_items_owner
+			FOREIGN KEY (owner_id)
 			REFERENCES {$this->userTable}(id)
 			ON DELETE RESTRICT
 		");
@@ -77,7 +86,8 @@ class AddUserForeignKeys extends Migration
 			['item_likes', 'fk_item_likes_user'],
 			['item_events', 'fk_item_events_user'],
 			['activity_logs', 'fk_activity_logs_user'],
-			['items', 'fk_items_uploaded_by'],
+			['items', 'fk_items_owner'],
+			['items', 'fk_items_created_by'],
 			['collections', 'fk_collections_created_by'],
 		];
 

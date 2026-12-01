@@ -36,6 +36,17 @@
 		</p>
 
 		<p>
+			<label for="access">Access</label>
+			<br>
+
+			<select name="access" id="access">
+				<option value="public">Public</option>
+				<option value="authenticated">Logged-in users only</option>
+				<option value="private">Private (restricted permission)</option>
+			</select>
+		</p>
+
+		<p>
 			<label for="file">File</label>
 			<br>
 
@@ -62,9 +73,13 @@
 		<script>
 			const kindSelect = document.getElementById('kind');
 			const primaryCheckbox = document.getElementById('is_primary');
+			const accessSelect = document.getElementById('access');
 
 			function updatePrimaryAvailability() {
 				const isOriginal = kindSelect.value === 'original';
+
+				// Thumbnails are decorative and have no access policy.
+				accessSelect.disabled = kindSelect.value === 'thumbnail';
 
 				primaryCheckbox.disabled = !isOriginal;
 

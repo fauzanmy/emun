@@ -112,9 +112,7 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 				<select
 					name="owner_id"
 					id="owner_id"
-					data-owner-account>
-
-					<option value="">No Emun account</option>
+					required>
 
 					<?php foreach ($owners as $owner): ?>
 						<option
@@ -140,7 +138,7 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 					data-owner-manual>
 
 				<small>
-					Fill this field when the owner does not have an Emun account.
+					Name of the work's author or creator, if different from the owner.
 				</small>
 			</p>
 
@@ -368,30 +366,6 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 </section>
 
 <script>
-
-	(function () {
-		const accountSelect = document.querySelector('[data-owner-account]');
-		const manualInput = document.querySelector('[data-owner-manual]');
-
-		if (!accountSelect || !manualInput) {
-			return;
-		}
-
-		function syncOwnerFields() {
-			const hasAccount = accountSelect.value !== '';
-
-			manualInput.disabled = hasAccount;
-			manualInput.required = !hasAccount;
-
-			if (hasAccount) {
-				manualInput.value = '';
-			}
-		}
-
-		accountSelect.addEventListener('change', syncOwnerFields);
-
-		syncOwnerFields();
-	}());
 
 	(function() {
 		const typeSelect = document.querySelector('[data-item-schema]');
