@@ -345,6 +345,28 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 			</select>
 		</p>
 
+		<?php if (! empty($canLock)) : ?>
+			<?php
+			// old() cannot tell "unchecked" from "absent": use the previous
+			// submission only when one exists.
+			$lockChecked = old('title') !== null
+				? (bool) old('is_locked')
+				: ! empty($isLocked);
+			?>
+
+			<p>
+				<label>
+					<input
+						type="checkbox"
+						name="is_locked"
+						value="1"
+						<?= $lockChecked ? 'checked' : '' ?>
+					>
+					Lock item (owners cannot edit the item or its files)
+				</label>
+			</p>
+		<?php endif ?>
+
 		<button type="submit">
 			Update
 		</button>

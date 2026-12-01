@@ -86,6 +86,13 @@ class Items extends BaseMigration
 				'null'       => true,
 			],
 
+			// Locked items cannot be changed by own-scope users (Author).
+			'is_locked' => [
+				'type'    => 'BOOLEAN',
+				'default' => false,
+				'null'    => false,
+			],
+
 			'metadata_schema' => [
 				'type'       => 'VARCHAR',
 				'constraint' => 100,

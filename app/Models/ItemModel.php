@@ -23,6 +23,7 @@ class ItemModel extends Model
 		'collection_id',
 		'created_by',
 		'owner_id',
+		'is_locked',
 		'owner_id',
 		'title',
 		'description',

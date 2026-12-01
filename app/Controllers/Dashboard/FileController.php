@@ -7,6 +7,8 @@ use App\Models\ItemFileModel;
 use App\Models\ItemModel;
 use App\Libraries\FileAccessService;
 use App\Libraries\ItemFileUploader;
+use App\Libraries\ItemPolicy;
+use CodeIgniter\HTTP\RedirectResponse;
 use CodeIgniter\HTTP\ResponseInterface;
 use App\Models\ItemCounterModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
@@ -75,6 +77,23 @@ class FileController extends BaseController
 		$this->findAccessibleItem((int) $file['item_id']);
 
 		return $file;
+	}
+
+	/**
+	 * Redirect back when the item's files may not be modified by the
+	 * current user (own scope on a locked item).
+	 */
+	private function denyIfLocked(int $itemId): ?RedirectResponse
+	{
+		$item = $this->itemModel->find($itemId);
+
+		if ($item !== null && (new ItemPolicy())->canManageFiles($item)) {
+			return null;
+		}
+
+		return redirect()
+			->route('dashboard.files.index', [$itemId])
+			->with('error', 'This item is locked. Files can only be changed by a manager.');
 	}
 
 	/**
@@ -147,6 +166,12 @@ class FileController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
+		$locked = $this->denyIfLocked($itemId);
+
+		if ($locked !== null) {
+			return $locked;
+		}
+
 		return view('dashboard/files/create', [
 			'title' => 'Upload File',
 			'item'  => $item,
@@ -162,6 +187,12 @@ class FileController extends BaseController
 
 		if ($item === null) {
 			throw PageNotFoundException::forPageNotFound();
+		}
+
+		$locked = $this->denyIfLocked($itemId);
+
+		if ($locked !== null) {
+			return $locked;
 		}
 
 		if (! $this->validate($this->rules)) {
@@ -415,6 +446,12 @@ class FileController extends BaseController
 			return $denied;
 		}
 
+		$locked = $this->denyIfLocked((int) $file['item_id']);
+
+		if ($locked !== null) {
+			return $locked;
+		}
+
 		return view('dashboard/files/edit', [
 			'title' => 'Edit File',
 			'file'  => $file,
@@ -428,12 +465,16 @@ class FileController extends BaseController
 	{
 		$file = $this->findAccessibleFile($id);
 
-		// A private file cannot be made public (or re-kinded) without
-		// the private-file permission.
 		$denied = $this->denyUnlessAllowed($file);
 
 		if ($denied !== null) {
 			return $denied;
+		}
+
+		$locked = $this->denyIfLocked((int) $file['item_id']);
+
+		if ($locked !== null) {
+			return $locked;
 		}
 
 		$validationRules = [
@@ -747,6 +788,12 @@ class FileController extends BaseController
 
 		if ($file === null) {
 			throw PageNotFoundException::forPageNotFound();
+		}
+
+		$locked = $this->denyIfLocked((int) $file['item_id']);
+
+		if ($locked !== null) {
+			return $locked;
 		}
 
 		try {

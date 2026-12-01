@@ -15,6 +15,7 @@ use App\Models\CollectionModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
 use App\Libraries\ItemFileUploader;
+use App\Libraries\ItemPolicy;
 
 use Config\ItemTypes;
 
@@ -169,16 +170,7 @@ class ItemController extends BaseController
 	 */
 	private function assertItemAccess(array $item): void
 	{
-		$user = auth()->user();
-
-		if ($user->can('items.view.all')) {
-			return;
-		}
-
-		if (
-			! $user->can('items.view.own')
-			|| (int) $item['owner_id'] !== (int) auth()->id()
-		) {
+		if (! (new ItemPolicy())->canView($item)) {
 			throw PageNotFoundException::forPageNotFound();
 		}
 	}
@@ -842,19 +834,24 @@ class ItemController extends BaseController
 	}
 
 	// Edit
-	public function edit(int $id): string
+	public function edit(int $id): string|RedirectResponse
 	{
 		$item = $this->itemModel->find($id);
 
 		if (! $item) {
 			throw PageNotFoundException::forPageNotFound();
 		}
-		
-		if (
-			! auth()->user()->can('items.edit.all')
-			&& (int) $item['owner_id'] !== (int) auth()->id()
-		) {
-			throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+
+		$policy = new ItemPolicy();
+
+		if (! $policy->canEdit($item, true)) {
+			throw PageNotFoundException::forPageNotFound();
+		}
+
+		if (! $policy->canEdit($item)) {
+			return redirect()
+				->route('dashboard.items.show', [$id])
+				->with('error', 'This item is locked and can only be edited by a manager.');
 		}
 
 		$config = config(ItemTypes::class);
@@ -897,6 +894,8 @@ class ItemController extends BaseController
 			'coverImage'     => $coverImage,
 			'canUseLibrary'   => $canUseLibrary,
 			'coverUsageCount' => $coverUsageCount,
+			'canLock'         => $policy->canLock(),
+			'isLocked'        => $policy->isLocked($item),
 			'owners' => $this->canAssignOwner()
 				? $this->getOwnerAccounts()
 				: [],
@@ -920,11 +919,8 @@ class ItemController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		if (
-			! auth()->user()->can('items.view.all')
-			&& (int) $item['owner_id'] !== (int) auth()->id()
-		) {
-			throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+		if (! (new ItemPolicy())->canView($item)) {
+			throw PageNotFoundException::forPageNotFound();
 		}
 
 		$manualCover = $this->findManualCover($id);
@@ -962,11 +958,16 @@ class ItemController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		if (
-			! auth()->user()->can('items.edit.all')
-			&& (int) $item['owner_id'] !== (int) auth()->id()
-		) {
+		$policy = new ItemPolicy();
+
+		if (! $policy->canEdit($item, true)) {
 			throw PageNotFoundException::forPageNotFound();
+		}
+
+		if (! $policy->canEdit($item)) {
+			return redirect()
+				->route('dashboard.items.show', [$id])
+				->with('error', 'This item is locked and can only be edited by a manager.');
 		}
 
 		$selectedSchema = $this->resolveItemType(
@@ -1043,6 +1044,11 @@ class ItemController extends BaseController
 				JSON_UNESCAPED_UNICODE
 			),
 		];
+
+		// Only lock managers may change the lock; others keep it untouched.
+		if ($policy->canLock()) {
+			$data['is_locked'] = (bool) $this->request->getPost('is_locked');
+		}
 
 		if (! $this->itemModel->update($id, $data)) {
 			return redirect()
@@ -1170,10 +1176,7 @@ class ItemController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		if (
-			! auth()->user()->can('items.view.all')
-			&& (int) $item['owner_id'] !== (int) auth()->id()
-		) {
+		if (! (new ItemPolicy())->canView($item)) {
 			throw PageNotFoundException::forPageNotFound();
 		}
 
