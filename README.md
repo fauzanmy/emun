@@ -235,7 +235,7 @@ Update the version property in:
 For example:
 
 ```php
-public string $version = '0.6.0';
+public string $version = '0.6.1';
 ```
 
 Make sure the version matches the release version used when generating the ZIP archive.
@@ -253,10 +253,10 @@ This excludes packages declared under `require-dev` while optimizing Composer's 
 Then generate the distribution ZIP using the same version:
 
 ```bash
-./build-zip.sh 0.6.0
+./build-zip.sh 0.6.1
 ```
 
-Replace `0.6.0` with the desired release version.
+Replace `0.6.1` with the desired release version.
 
 The build script packages the application into a ZIP archive and generates its SHA-256 checksum.
 

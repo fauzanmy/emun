@@ -130,7 +130,7 @@ The installer uses files in `writable/` to track and protect the installation pr
 
 The permanent installation marker takes precedence. If it exists, Emun considers the application installed. If an installation is in progress, legacy database detection is skipped. Existing installations without a marker are detected using the required core tables for backward compatibility.
 
-The setup process uses an exclusive process lock to prevent simultaneous installation operations. The permanent marker is written only after the administrator account has been verified.
+The setup process uses an exclusive process lock to prevent simultaneous installation operations. The permanent marker is written only after the administrator account has been verified. The browser session that starts the installation also receives a cryptographically random installation token. Migration and administrator setup requests must present the matching session token, so a different browser session cannot take over an installation already in progress.
 
 Do not manually delete these files from a working installation. Removing the permanent marker can cause the application to treat the installation as incomplete or invoke legacy detection.
 
