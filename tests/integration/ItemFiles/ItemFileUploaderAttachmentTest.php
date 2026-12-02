@@ -4,13 +4,14 @@ declare(strict_types=1);
 
 namespace Tests\Integration\ItemFiles;
 
-
 use App\Libraries\ItemFileUploader;
 use App\Libraries\Storage\StorageManager;
 use App\Libraries\ThumbnailVisibilitySynchronizer;
 use App\Models\ItemFileModel;
 use CodeIgniter\Test\CIUnitTestCase;
 use Config\Storage;
+use FilesystemIterator;
+use RuntimeException;
 
 /**
  * @internal
