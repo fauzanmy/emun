@@ -1,6 +1,6 @@
 # Emun Authorization Architecture
 
-**Status:** Proposed  
+**Status:** Partially implemented; this document also records future authorization requirements.  
 **Scope:** Role-Based Access Control (RBAC)  
 **Authentication:** CodeIgniter Shield  
 **Application:** Emun Cloud Repository
@@ -20,6 +20,9 @@ Sistem authorization dirancang untuk memisahkan tiga konsep utama:
 Dengan pendekatan ini, authorization tidak hanya bergantung pada pemeriksaan role, tetapi juga mempertimbangkan jenis operasi, kepemilikan item, dan status publikasi.
 
 Emun menggunakan CodeIgniter Shield sebagai fondasi autentikasi dan manajemen Groups serta Permissions.
+
+Implementasi yang sudah ada pada baseline `refactor/v0.7.0` menggunakan `app/Config/AuthGroups.php` sebagai registry permission dan matrix group. Aturan item dashboard dipusatkan di `App\\Libraries\\ItemPolicy`, sedangkan keputusan akses file publik dan privat ditangani oleh `App\\Libraries\\FileAccessService`. Karena itu, bagian yang menggunakan kata *proposed*, *may introduce*, atau *future* harus dibaca sebagai target pengembangan, bukan fitur yang otomatis sudah tersedia.
+
 
 ### 1.1 Design Principles
 
@@ -578,29 +581,32 @@ Permission definitions and group assignments should be maintained centrally in t
 
 Avoid scattering permission names and role checks across unrelated controllers and views.
 
-### 10.2 Authorization Service
+### 10.2 Existing Authorization Components
 
-For complex authorization, Emun may introduce a dedicated service.
+The current implementation already has focused authorization components:
 
-Suggested responsibility:
+| Component | Responsibility |
+|---|---|
+| `Config\\AuthGroups` | Defines available groups, permissions, and the group permission matrix. |
+| `App\\Libraries\\ItemPolicy` | Checks dashboard item view/edit/file-management permissions, ownership, and item locks. |
+| `App\\Libraries\\FileAccessService` | Decides public file access and dashboard access for individual file records. |
 
-```text
-AuthorizationService
-    |
-    +-- can()
-    +-- canViewItem()
-    +-- canEditItem()
-    +-- canManageItemFiles()
-    +-- canManageUser()
-    +-- canChangeUserRole()
-    +-- canDeleteCollection()
-```
+Do not introduce a second generic `AuthorizationService` that duplicates these responsibilities. Extend the focused component that owns the relevant policy. Add another service only when a concrete authorization responsibility cannot reasonably belong to the existing components.
 
-The service should centralize application-specific rules that cannot be expressed through simple Shield permission checks.
 
-It must not duplicate Shield's group and permission management.
+### 10.3 Per-File Access
 
-### 10.3 Avoid Direct Role Checks
+The `item_files.access` policy applies to `original` and `attachment` records:
+
+- `public`: allowed only when the parent Item is published and its Collection is public.
+- `authenticated`: applies the same publication and Collection gates, and additionally requires a logged-in user.
+- `private`: requires `files.access.private` and permission to view the parent Item, including ownership when using `items.view.own`.
+
+Missing or unknown access values fail closed as private. The `thumbnail` kind is decorative and is not governed by per-file access control; public thumbnail copies are synchronized only for published Items in public Collections.
+
+See [Storage and File Management](../storage.md) for the complete file-access contract.
+
+### 10.4 Avoid Direct Role Checks
 
 Avoid using role checks as the primary authorization mechanism:
 
