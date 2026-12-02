@@ -53,7 +53,7 @@ A theme layout commonly defines the document shell and renders the page content 
 </html>
 ```
 
-The page templates should extend or render through the theme's layout according to the CodeIgniter View conventions used by the theme. Keep reusable header, footer, and head markup in partials.
+The page templates should extend or render through the theme's layout according to the CodeIgniter View conventions used by the theme. Keep reusable header, footer, and head markup in partials. Any partial referenced by the layout must exist in the active theme: the resolver does not fall back to a default-theme partial, and a missing partial resolves to the active layout, which can cause recursive rendering. A theme may instead keep that markup directly in its layout.
 
 ## Theme assets
 
