@@ -6,7 +6,7 @@ Emun stores theme source templates outside the public web root:
 app/Views/themes/{theme-slug}/
 ```
 
-The active theme is selected by the `Emun.theme` setting, with the configured `Config\\Emun::$theme` value as the fallback.
+The active theme is selected by the `Emun.theme` setting, with the configured `Config\Emun::$theme` value as the fallback.
 
 ## Required theme files
 
