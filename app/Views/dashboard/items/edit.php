@@ -24,11 +24,10 @@ if (! array_key_exists($selectedSchema, $schemaLabels)) {
 	$selectedSchema = 'general';
 }
 
-// create.php:
-$selectedType = old('item_type', 'document');
-
-// edit.php:
-// $selectedType = old('item_type', $item['item_type'] ?? 'document');
+$selectedType = old(
+	'item_type',
+	$item['item_type'] ?? 'document'
+);
 
 if (! array_key_exists($selectedType, $itemTypes)) {
 	$selectedType = 'document';

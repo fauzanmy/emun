@@ -6,6 +6,7 @@ namespace Tests\Unit\Libraries;
 
 use App\Libraries\FileAccessService;
 use CodeIgniter\Shield\Auth;
+use CodeIgniter\Shield\Entities\User;
 use CodeIgniter\Test\CIUnitTestCase;
 use Config\Services;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -46,32 +47,19 @@ final class FileAccessServiceTest extends CIUnitTestCase
 	 */
 	private function actAs(?array $permissions, int $userId = 1): void
 	{
-		$user = $permissions === null
-			? null
-			: new class ($userId, $permissions) {
-				/**
-				 * @param list<string> $permissions
-				 */
-				public function __construct(
-					public int $id,
-					private array $permissions
-				) {
-				}
+		$user = null;
 
-				public function can(string ...$permissions): bool
-				{
-					foreach ($permissions as $permission) {
-						if (in_array($permission, $this->permissions, true)) {
-							return true;
-						}
-					}
+		if ($permissions !== null) {
+			$user = new User([
+				'id' => $userId,
+			]);
 
-					return false;
-				}
-			};
+			$user->setPermissionsCache($permissions);
+			$user->setGroupsCache([]);
+		}
 
 		$auth = new class ($user) extends Auth {
-			public function __construct(private ?object $fakeUser)
+			public function __construct(private ?User $fakeUser)
 			{
 				// Intentionally does not call parent::__construct().
 			}
@@ -86,7 +74,7 @@ final class FileAccessServiceTest extends CIUnitTestCase
 				return $this->fakeUser !== null;
 			}
 
-			public function user()
+			public function user(): ?User
 			{
 				return $this->fakeUser;
 			}
