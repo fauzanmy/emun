@@ -71,7 +71,14 @@ Historical Archive Document
 
 Items contain metadata and files.
 
-Each item belongs to a collection.
+A published Item belongs to a Collection. Draft Items created by the draft-first upload workflow may temporarily have `collection_id = NULL` until the author completes the record.
+
+An Item also separates two independent concepts:
+
+- `item_type` describes the digital object kind: `document`, `image`, `audio`, `video`, or `dataset`.
+- `metadata_schema` describes how the record is catalogued: `general`, `book`, `thesis`, `journal`, `report`, `archive`, or `kitab`.
+
+A metadata schema is not an Item Type. For example, a book record can describe a document file while using the `book` metadata schema.
 
 ---
 
@@ -273,6 +280,8 @@ Allowed kinds are:
 - `attachment` — additional file associated with an Item.
 
 A manual cover is not a separate `preview` kind. Both manual and generated thumbnails use `kind = thumbnail`; `metadata.source` distinguishes `manual` from `generated`.
+
+Per-file access is stored in `item_files.access` for `original` and `attachment` records. Supported values are `public`, `authenticated`, and `private`. Thumbnails are decorative assets and are not subject to this per-file policy; public thumbnail delivery still depends on the parent Item being published and its Collection being public.
 
 For supported raster images, metadata may contain `width`, `height`, and `format`. Thumbnail records also include `source`. Metadata is nullable and is not populated with image dimensions for non-image files.
 
