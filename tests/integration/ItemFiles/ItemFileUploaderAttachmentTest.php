@@ -54,6 +54,12 @@ final class ItemFileUploaderAttachmentTest extends CIUnitTestCase
                 'type'    => 'BOOLEAN',
                 'default' => false,
             ],
+            'access' => [
+                'type'       => 'VARCHAR',
+                'constraint' => 20,
+                'default'    => 'public',
+                'null'       => false,
+            ],
             'disk' => [
                 'type'       => 'VARCHAR',
                 'constraint' => 50,
