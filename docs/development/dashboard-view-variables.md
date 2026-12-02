@@ -400,172 +400,104 @@ Edit Collection
 
 # Item Variables
 
-Used by:
-
-```text
-dashboard/items/*
-```
-
----
+Used by `dashboard/items/*`.
 
 ## $items
 
-Type:
+Type: `list<array<string,mixed>>`
 
-```php
-array<int,array<string,mixed>>
-```
-
-Structure:
-
-```php
-[
-    [
-        'id' => int,
-
-        'ulid' => string,
-
-        'collection_id' => int,
-
-        'title' => string,
-
-        'description' => ?string,
-
-        'slug' => string,
-
-        'status' => string,
-
-        'metadata' => array,
-
-        'created_at' => string,
-
-        'updated_at' => string,
-    ]
-]
-```
-
----
-
-## $item
-
-Type:
-
-```php
-array<string,mixed>
-```
-
-Structure:
+The rows come from `items` and may include joined/derived fields used by the list view. Core database fields include:
 
 ```php
 [
     'id' => int,
-
     'ulid' => string,
-
-    'collection_id' => int,
-
+    'collection_id' => int|null,
+    'created_by' => int,
+    'owner_id' => int,
+    'is_locked' => bool|int|string,
     'title' => string,
-
-    'description' => ?string,
-
+    'description' => string|null,
     'slug' => string,
-
+    'item_type' => string,
     'status' => string,
-
-    'metadata' => array,
+    'metadata_schema' => string|null,
+    'metadata' => array|string|null,
+    'metadata_version' => int,
+    'created_at' => string|null,
+    'updated_at' => string|null,
+    'deleted_at' => string|null,
 ]
 ```
 
----
+A draft Item may have `collection_id = null`. Do not assume every Item already belongs to a Collection.
+
+## $item
+
+Type: `array<string,mixed>`
+
+A single Item row with the same core fields as `$items`. Create/edit/show views may also receive related variables such as files, cover data, counters, and lock state; see [Dashboard Controller Contracts](dashboard-controller-contracts.md).
 
 ## $collections
 
-Type:
+Type: `list<array<string,mixed>>`
 
-```php
-array<int,array<string,mixed>>
-```
+Collection rows used by Item filters and the create/edit Collection selector.
 
-Purpose:
+## Item type and metadata schema variables
 
-Item collection selector.
+- `$itemTypes` — map of digital-object type keys to labels (`document`, `image`, `audio`, `video`, `dataset`).
+- `$schemaLabels` — map of metadata schema keys to labels (`general`, `book`, `thesis`, `journal`, `report`, `archive`, `kitab`).
+- `$metadataFields` — map of metadata schema keys to their allowed metadata field names.
+- `$selectedSchema` — currently selected metadata schema key.
 
-Used by:
-
-```text
-Create Item
-Edit Item
-```
+These concepts are distinct: `item_type` describes the digital object, while `metadata_schema` describes the catalogue record.
 
 ---
 
 # File Variables
 
-Used by:
-
-```text
-dashboard/files/*
-```
-
----
+Used by `dashboard/files/*` and the batch upload views under `dashboard/items/*`.
 
 ## $files
 
-Type:
+Type: `list<array<string,mixed>>`
 
-```php
-array<int,array<string,mixed>>
-```
-
-Structure:
-
-```php
-[
-    [
-        'id' => int,
-
-        'item_id' => int,
-
-        'filename' => string,
-
-        'mime_type' => string,
-
-        'size' => int,
-
-        'checksum' => string,
-
-        'created_at' => string,
-    ]
-]
-```
-
----
-
-## $file
-
-Type:
-
-```php
-array<string,mixed>
-```
-
-Structure:
+Each entry is a complete `item_files` row. Core fields:
 
 ```php
 [
     'id' => int,
-
     'item_id' => int,
-
-    'filename' => string,
-
-    'mime_type' => string,
-
-    'size' => int,
-
-    'checksum' => string,
+    'kind' => string,
+    'original_name' => string,
+    'stored_name' => string,
+    'is_primary' => bool|int|string,
+    'access' => 'public'|'authenticated'|'private',
+    'disk' => string,
+    'path' => string,
+    'mime_type' => string|null,
+    'extension' => string|null,
+    'file_size' => int|null,
+    'checksum' => string|null,
+    'metadata' => array|string|null,
+    'created_at' => string|null,
 ]
 ```
+
+The `access` policy applies to `original` and `attachment` files. A `thumbnail` is decorative and does not use per-file access control.
+
+## $file
+
+Type: `array<string,mixed>`
+
+One `item_files` row using the same field names as `$files`.
+
+## Batch upload $results
+
+Type: `list<array<string,mixed>>`
+
+A successful entry contains `success`, `name`, and `item`. A failed entry contains `success`, `name`, and a safe `message`. The view must branch on `success` before reading `item` or `message`.
 
 ---
 

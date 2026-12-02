@@ -323,166 +323,109 @@ array<int,array<string,mixed>>
 
 # Item Module
 
-Status:
+View: `dashboard/items/index.php`
 
-```text
-Contract draft
-```
+Controller: `ItemController::index()`
 
-View:
+Variables passed:
 
-```text
-dashboard/items/index.php
-```
+| Variable | Type | Description |
+|---|---|---|
+| `items` | list of Item rows | Current filtered/paginated result set |
+| `pager` | CodeIgniter Pager | Pagination links |
+| `keyword` | string | Search keyword |
+| `collectionId` | string or null | Collection filter |
+| `status` | string or null | Status filter |
+| `sort` | string | Sort option |
+| `view` | string | Current list view mode |
+| `isTrashView` | bool | Whether the trash view is active |
+| `allCount` | int | Count of active items |
+| `trashCount` | int | Count of trashed items |
+| `collections` | list of Collection rows | Collection filter options |
 
-Expected variables:
+## Item Create
 
-```php
-$items
-array<int,array<string,mixed>>
-```
+View: `dashboard/items/create.php`
 
-Item structure:
+Controller: `ItemController::create()`
 
-```php
-[
-    'id' => int,
+Variables passed:
 
-    'ulid' => string,
+- `collections` — available Collection rows.
+- `itemTypes` — `Config\ItemTypes::$types`, the digital-object type labels.
+- `schemaLabels` — `Config\ItemTypes::$schemaLabels`, the descriptive schema labels.
+- `metadataFields` — schema-to-field definitions from `Config\ItemTypes::$schemas`.
+- `selectedSchema` — selected metadata schema.
+- `owners` — active user accounts when the current user has `items.assign_owner`; otherwise an empty list.
 
-    'collection_id' => int,
+## Item Edit
 
-    'title' => string,
-    
-    'description' => ?string,
-    
-    'slug' => string,
+View: `dashboard/items/edit.php`
 
-    'status' => string,
+Variables include all create-form configuration plus:
 
-    'metadata' => array,
+- `item` — current Item row.
+- `manualCover` and `coverImage` — selected manual cover record and display URL/data used by the form.
+- `canUseLibrary` — whether the current user may select a manual thumbnail from the media library.
+- `coverUsageCount` — number of item references to the selected physical cover object.
+- `canLock` and `isLocked` — lock-control permission and current lock state.
 
-    'created_at' => string,
-    'updated_at' => string,
-]
-```
+## Item Show
 
----
+View: `dashboard/items/show.php`
 
-# Item Create
+Variables passed:
 
-View:
-
-```text
-dashboard/items/create.php
-```
-
-Expected variables:
-
-```php
-$collections
-array<int,array<string,mixed>>
-```
-
-Purpose:
-
-```text
-Collection selection.
-```
-
----
-
-# Item Edit
-
-View:
-
-```text
-dashboard/items/edit.php
-```
-
-Expected variables:
-
-```php
-$item
-array<string,mixed>
-
-$collections
-array<int,array<string,mixed>>
-```
+- `item` — Item row.
+- `files` — associated file rows.
+- `counter` — item view/download counters.
+- `manualCover` and `coverImage` — manual cover and its display representation.
 
 ---
 
 # File Module
 
-Status:
+## File List
 
-```text
-Contract draft
-```
+View: `dashboard/files/index.php`
 
-View:
+Controller: `FileController::index(int $itemId)`
 
-```text
-dashboard/files/index.php
-```
+Variables: `title` (string), `item` (Item row), and `files` (list of complete `item_files` rows).
 
-Expected variables:
+## Single File Upload
 
-```php
-$files
-array<int,array<string,mixed>>
-```
+View: `dashboard/files/create.php`
 
-File structure:
+Controller: `FileController::create(int $itemId)`
 
-```php
-[
-    'id' => int,
+Variables: `title` (string) and `item` (Item row).
 
-    'item_id' => int,
+The form submits an `UploadedFile` as `file`, with `kind`, optional `is_primary`, and `access` for original/attachment files. The allowed access values are `public`, `authenticated`, and `private`; thumbnail uploads are always public.
 
-    'filename' => string,
+## Batch Upload
 
-    'mime_type' => string,
+View: `dashboard/items/upload.php`
 
-    'size' => int,
+Controller: `FileController::uploadBatch()`
 
-    'checksum' => string,
+Variable: `title` (string).
 
-    'created_at' => string,
-]
-```
+## Batch Upload Results
 
----
+View: `dashboard/items/upload-result.php`
 
-# File Upload
+Controller: `FileController::storeBatch()`
 
-View:
+Variables: `title` (string) and `results` (list). Each successful result contains `success = true`, `name`, and the created `item`; each failed result contains `success = false`, `name`, and a user-safe `message`.
 
-```text
-dashboard/files/upload.php
-```
+## File Edit
 
-Expected variables:
+View: `dashboard/files/edit.php`
 
-```php
-$item
-array<string,mixed>
-```
+Controller: `FileController::edit(int $id)`
 
-Expected form field:
-
-```php
-file
-```
-
-Type:
-
-```text
-UploadedFile
-```
-
----
+Variables: `title` (string) and `file` (complete `item_files` row).
 
 # Settings Module
 

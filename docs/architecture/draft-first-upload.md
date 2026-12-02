@@ -49,6 +49,8 @@ Informasi yang diperoleh sejauh tersedia:
 
 Deteksi `item_type` dilakukan berdasarkan MIME type dan pemetaan format yang didukung.
 
+`item_type` and `metadata_schema` are separate fields with separate vocabularies. `item_type` describes the digital object (`document`, `image`, `audio`, `video`, `dataset`); `metadata_schema` describes the catalogue record (`general`, `book`, `thesis`, `journal`, `report`, `archive`, `kitab`). Do not use schema labels such as `book` or `thesis` as values for `item_type`.
+
 Informasi yang tidak dapat diperoleh tidak boleh dibuat-buat.
 
 ### 2.3 Create Draft Items
@@ -170,15 +172,15 @@ Setiap file diproses secara independen.
 
 Urutan untuk setiap file:
 
-1. Validate uploaded file.
-2. Inspect file information.
-3. Generate temporary title from original filename.
-4. Determine item type.
-5. Store original file.
-6. Create Draft Item.
-7. Create original `item_files` record.
-8. Generate automatic thumbnail when supported.
-9. Return the created Draft Item or file-specific error.
+1. Validate the uploaded file and detect its actual MIME type.
+2. Inspect file information and calculate the checksum/metadata.
+3. Generate a temporary title from the original filename.
+4. Determine the digital-object `item_type`.
+5. Create the Draft Item with `collection_id = NULL`, `metadata_schema = NULL`, and `status = draft`.
+6. Store the original object and create its `item_files` record.
+7. Generate an automatic thumbnail when supported.
+8. If storing the original file fails, remove the Draft Item created for that file.
+9. Return the created Draft Item or a file-specific error.
 
 Implementasi harus menjaga konsistensi antara database Item, database File, dan filesystem.
 
@@ -187,6 +189,16 @@ Jika proses penyimpanan gagal di tengah jalan, lakukan cleanup terhadap record a
 Jangan membatalkan hasil file lain yang sudah berhasil.
 
 ## 6. Security and Visibility Contract
+
+Per-file access policy is stored on `item_files.access` for `original` and `attachment` only:
+
+- `public` requires a published Item in a public Collection.
+- `authenticated` requires those same visibility conditions and a logged-in user.
+- `private` requires `files.access.private` plus permission to view the parent Item.
+- Missing or invalid values are treated as private.
+
+The `thumbnail` kind is decorative and is not governed by per-file access control. Its public delivery copy is synchronized only for a published Item in a public Collection.
+
 
 - Upload hanya tersedia bagi pengguna yang berwenang.
 - Validasi MIME type dilakukan di server.
