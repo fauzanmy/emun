@@ -242,7 +242,7 @@ final class ItemFileUploaderAttachTest extends CIUnitTestCase
 	{
 		$this->db->table('items')->insert([
 			'ulid'        => strtoupper(bin2hex(random_bytes(13))),
-			'uploaded_by' => $this->userId,
+			'created_by'  => $this->userId,
 			'owner_id'    => $this->userId,
 			'title'       => 'Test item',
 			'slug'        => 'test-' . bin2hex(random_bytes(4)),
