@@ -684,16 +684,26 @@ class ItemFileUploader
 				? ''
 				: ' FOR UPDATE';
 
-			$source = $db->query(
-				'SELECT * FROM item_files WHERE id = ?' . $lockClause,
-				[$sourceFileId]
-			)->getRowArray();
+				$builder = $db->table('item_files')
+					->where('id', $sourceFileId);
 
-			if ($source === null) {
-				throw new RuntimeException(
-					'The selected media is no longer available.'
-				);
-			}
+				$sql = $builder->getCompiledSelect() . $lockClause;
+
+				$query = $db->query($sql);
+
+				if ($query === false) {
+					throw new RuntimeException(
+						'Unable to retrieve the selected media.'
+					);
+				}
+
+				$source = $query->getRowArray();
+
+				if ($source === null) {
+					throw new RuntimeException(
+						'The selected media is no longer available.'
+					);
+				}
 
 			$sourceMetadata = ItemFileModel::decodeMetadata(
 				$source['metadata'] ?? null
