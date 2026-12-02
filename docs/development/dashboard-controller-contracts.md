@@ -352,9 +352,9 @@ Controller: `ItemController::create()`
 Variables passed:
 
 - `collections` — available Collection rows.
-- `itemTypes` — `Config\\ItemTypes::$types`, the digital-object type labels.
-- `schemaLabels` — `Config\\ItemTypes::$schemaLabels`, the descriptive schema labels.
-- `metadataFields` — schema-to-field definitions from `Config\\ItemTypes::$schemas`.
+- `itemTypes` — `Config\ItemTypes::$types`, the digital-object type labels.
+- `schemaLabels` — `Config\ItemTypes::$schemaLabels`, the descriptive schema labels.
+- `metadataFields` — schema-to-field definitions from `Config\ItemTypes::$schemas`.
 - `selectedSchema` — selected metadata schema.
 - `owners` — active user accounts when the current user has `items.assign_owner`; otherwise an empty list.
 
