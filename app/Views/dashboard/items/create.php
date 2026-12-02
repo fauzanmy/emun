@@ -7,7 +7,7 @@
  * @var array<string, string> $itemTypes
  * @var array<string, array<int, string>> $metadataFields
  * @var array<int,string, array<int, string>> $owners
- * @var string $selectedSchema
+ * @var array<string, string> $schemaLabels
  */
 
 $selectedSchema = old(
@@ -15,8 +15,18 @@ $selectedSchema = old(
 	$selectedSchema ?? 'general'
 );
 
-if (! array_key_exists($selectedSchema, $itemTypes)) {
+if (! array_key_exists($selectedSchema, $schemaLabels)) {
 	$selectedSchema = 'general';
+}
+
+// create.php:
+$selectedType = old('item_type', 'document');
+
+// edit.php:
+// $selectedType = old('item_type', $item['item_type'] ?? 'document');
+
+if (! array_key_exists($selectedType, $itemTypes)) {
+	$selectedType = 'document';
 }
 
 $canAssignOwner = auth()->user()->can('items.assign_owner');
@@ -144,7 +154,7 @@ $canUnpublish = auth()->user()->can('items.unpublish');
 				<?php foreach ($itemTypes as $value => $label) : ?>
 					<option
 						value="<?= esc($value) ?>"
-						<?= $selectedSchema === $value
+						<?= $selectedType === $value
 							? 'selected'
 							: '' ?>>
 						<?= esc($label) ?>
@@ -159,7 +169,7 @@ $canUnpublish = auth()->user()->can('items.unpublish');
 			<select
 				name="metadata_schema"
 				data-item-schema>
-				<?php foreach ($itemTypes as $value => $label) : ?>
+				<?php foreach ($schemaLabels as $value => $label) : ?>
 					<option
 						value="<?= esc($value) ?>"
 						<?= $selectedSchema === $value

@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Models;
 
 use CodeIgniter\Model;
+use Config\ItemTypes;
+
 
 class ItemModel extends Model
 {
@@ -30,6 +32,17 @@ class ItemModel extends Model
 		'metadata_version',
 	];
 
+	protected function initialize(): void
+	{
+		$config = config(ItemTypes::class);
+
+		$this->validationRules['item_type'] = 'required|in_list['
+			. implode(',', array_keys($config->types)) . ']';
+
+		$this->validationRules['metadata_schema'] = 'permit_empty|in_list['
+			. implode(',', array_keys($config->schemas)) . ']';
+	}
+
 	/*
 	|--------------------------------------------------------------------------
 	| Validation
@@ -40,8 +53,8 @@ class ItemModel extends Model
 		'description'     => 'permit_empty|string|max_length[255]',
 		'collection_id'   => 'permit_empty|is_natural_no_zero|is_not_unique[collections.id]',
 		'owner_id'        => 'required|is_natural_no_zero|is_not_unique[users.id]',
-		'item_type'       => 'required|in_list[general,document,thesis,book,photo,video,dataset]',
-		'metadata_schema' => 'permit_empty|in_list[general,document,thesis,book,photo,video,dataset]',
+		'item_type'       => 'required',
+		'metadata_schema' => 'permit_empty',
 		'status'          => 'required|in_list[draft,published,archived]',
 	];
 

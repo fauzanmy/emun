@@ -34,16 +34,6 @@ class ItemController extends BaseController
 
 	protected StorageManager $storageManager;
 
-	protected array $availableItemTypes = [
-		'general'  => 'General',
-		'document' => 'Document',
-		'thesis'   => 'Thesis',
-		'book'     => 'Book',
-		'photo'    => 'Photo',
-		'video'    => 'Video',
-		'dataset'  => 'Dataset',
-	];
-
 	/**
 	 * @var \App\Libraries\ThumbnailVisibilitySynchronizer
 	 */
@@ -62,18 +52,28 @@ class ItemController extends BaseController
 		);
 	}
 
-	// Resolve item Type
-	private function resolveItemType(mixed $type, string $fallback = 'general'): string
+	// Resolve item type (kind of object)
+	private function resolveItemType(mixed $type, string $fallback = 'document'): string
 	{
-		if (is_string($type) && array_key_exists($type, $this->availableItemTypes)) {
+		$types = config(ItemTypes::class)->types;
+
+		if (is_string($type) && array_key_exists($type, $types)) {
 			return $type;
 		}
 
-		if (array_key_exists($fallback, $this->availableItemTypes)) {
-			return $fallback;
+		return array_key_exists($fallback, $types) ? $fallback : 'document';
+	}
+
+	// Resolve metadata schema
+	private function resolveSchema(mixed $schema, string $fallback = 'general'): string
+	{
+		$schemas = config(ItemTypes::class)->schemaLabels;
+
+		if (is_string($schema) && array_key_exists($schema, $schemas)) {
+			return $schema;
 		}
 
-		return 'general';
+		return array_key_exists($fallback, $schemas) ? $fallback : 'general';
 	}
 
 	/**
@@ -664,13 +664,14 @@ class ItemController extends BaseController
 	{
 		$config = config(ItemTypes::class);
 
-		$selectedSchema = $this->resolveItemType(
-			$this->request->getGet('schema')
+		$selectedSchema = $this->resolveSchema(
+			$this->request->getPost('metadata_schema')
 		);
 
 		return view('dashboard/items/create', [
 			'collections'    => $this->collectionModel->findAll(),
-			'itemTypes'      => $this->availableItemTypes,
+			'itemTypes'      => $config->types,
+			'schemaLabels'   => $config->schemaLabels,
 			'metadataFields' => $config->schemas,
 			'selectedSchema' => $selectedSchema,
 			'owners' => $this->canAssignOwner()
@@ -682,7 +683,7 @@ class ItemController extends BaseController
 	// Store
 	public function store(): RedirectResponse
 	{
-		$selectedSchema = $this->resolveItemType(
+		$selectedSchema = $this->resolveSchema(
 			$this->request->getPost('metadata_schema')
 		);
 
@@ -741,7 +742,7 @@ class ItemController extends BaseController
 			'title'            => $title,
 			'description'      => $description !== '' ? $description : null,
 			'slug'             => $this->itemModel->generateUniqueSlug($title),
-			'item_type'        => $this->postString('item_type'),
+			'item_type'        => $this->resolveItemType($this->request->getPost('item_type')),
 			'status'		   => $status,
 			'metadata_schema'  => $selectedSchema,
 			'metadata'         => json_encode($metadata, JSON_UNESCAPED_UNICODE),
@@ -827,9 +828,9 @@ class ItemController extends BaseController
 
 		$config = config(ItemTypes::class);
 
-		$selectedSchema = $this->resolveItemType(
+		$selectedSchema = $this->resolveSchema(
 			$this->request->getGet('schema'),
-			$item['metadata_schema'] ?? ($item['item_type'] ?? 'general')
+			$item['metadata_schema'] ?? 'general'
 		);
 
 		$user = auth()->user();
@@ -858,7 +859,8 @@ class ItemController extends BaseController
 		return view('dashboard/items/edit', [
 			'item'           => $item,
 			'collections'    => $this->collectionModel->findAll(),
-			'itemTypes'      => $this->availableItemTypes,
+			'itemTypes'      => $config->types,
+			'schemaLabels'   => $config->schemaLabels,
 			'metadataFields' => $config->schemas,
 			'selectedSchema' => $selectedSchema,
 			'manualCover'    => $manualCover,
@@ -941,7 +943,7 @@ class ItemController extends BaseController
 				->with('error', 'This item is locked and can only be edited by a manager.');
 		}
 
-		$selectedSchema = $this->resolveItemType(
+		$selectedSchema = $this->resolveSchema(
 			$this->request->getPost('metadata_schema')
 		);
 
@@ -1003,7 +1005,10 @@ class ItemController extends BaseController
 			'title'           => $title,
 			'description'     => $description !== '' ? $description : null,
 			'slug'            => $this->itemModel->generateUniqueSlug($title, $id),
-			'item_type'       => $this->postString('item_type'),
+			'item_type'        => $this->resolveItemType(
+				$this->request->getPost('item_type'),
+				(string) $item['item_type']
+			),
 			'status'          => $status,
 			'metadata_schema' => $selectedSchema,
 			'metadata'        => json_encode(

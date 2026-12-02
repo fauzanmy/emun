@@ -17,52 +17,53 @@ class ItemTypes extends BaseConfig
 	 * @var array<string, array<int, string>>
 	 */
 	
+	/**
+	 * Kind of digital object (what the files are).
+	 *
+	 * @var array<string, string>
+	 */
+	public array $types = [
+		'document' => 'Document',
+		'image'    => 'Image',
+		'audio'    => 'Audio',
+		'video'    => 'Video',
+		'dataset'  => 'Dataset',
+	];
+
+	/**
+	 * Metadata schema labels (how the item is described).
+	 *
+	 * @var array<string, string>
+	 */
+	public array $schemaLabels = [
+		'general' => 'General',
+		'book'    => 'Book',
+		'thesis'  => 'Thesis',
+		'journal' => 'Journal',
+		'report'  => 'Report',
+		'archive' => 'Archive',
+		'kitab'   => 'Kitab',
+	];
+
+	/**
+	 * Metadata fields by schema. Keys must match $schemaLabels.
+	 *
+	 * @var array<string, array<int, string>>
+	 */
 	public array $schemas = [
 
-		'general' => [
-			'publisher',
-			'subject',
-			'description',
-		],
+		'general' => ['publisher', 'subject', 'description'],
 
-		'document' => [
-			'publisher',
-			'subject',
-			'description',
-			'language',
-		],
+		'book'    => ['isbn', 'publisher', 'edition', 'language'],
 
-		'thesis' => [
-			'advisor',
-			'faculty',
-			'department',
-			'degree',
-			'abstract',
-		],
+		'thesis'  => ['advisor', 'faculty', 'department', 'degree', 'abstract'],
 
-		'book' => [
-			'isbn',
-			'publisher',
-			'edition',
-			'language',
-		],
+		'journal' => ['issn', 'volume', 'issue', 'publisher', 'language'],
 
-		'photo' => [
-			'photographer',
-			'camera',
-			'location',
-		],
+		'report'  => ['institution', 'report_number', 'publisher', 'language'],
 
-		'video' => [
-			'producer',
-			'duration',
-			'resolution',
-		],
+		'archive' => ['reference_code', 'creator', 'date_range', 'extent'],
 
-		'dataset' => [
-			'format',
-			'source',
-			'license',
-		],
+		'kitab'   => ['author', 'editor', 'publisher', 'language'],
 	];
 }

@@ -398,7 +398,11 @@ class FileController extends BaseController
 	private function resolveUploadedItemType(string $mimeType): string
 	{
 		if (str_starts_with($mimeType, 'image/')) {
-			return 'photo';
+			return 'image';
+		}
+
+		if (str_starts_with($mimeType, 'audio/')) {
+			return 'audio';
 		}
 
 		if (str_starts_with($mimeType, 'video/')) {
@@ -423,7 +427,7 @@ class FileController extends BaseController
 			return 'document';
 		}
 
-		return 'general';
+		return 'document';
 	}
 
 

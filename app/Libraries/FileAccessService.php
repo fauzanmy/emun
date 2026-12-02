@@ -111,7 +111,7 @@ class FileAccessService
 	 */
 	private function accessOf(array $file): string
 	{
-		$access = (string) ($file['access'] ?? self::ACCESS_PUBLIC);
+		$access = (string) ($file['access'] ?? self::ACCESS_PRIVATE);
 
 		return in_array($access, self::ACCESS_VALUES, true)
 			? $access

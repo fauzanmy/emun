@@ -10,7 +10,7 @@
  * @var bool $canUseLibrary
  * @var int $coverUsageCount
  * @var array<string, array<int, string>> $owners
- * @var string $selectedSchema
+ * @var array<string, string> $schemaLabels
  */
 $metadata = [];
 
@@ -18,15 +18,20 @@ if (! empty($item['metadata'])) {
 	$metadata = json_decode($item['metadata'], true) ?? [];
 }
 
-$selectedSchema = old(
-	'metadata_schema',
-	$item['metadata_schema']
-		?? $item['item_type']
-		?? 'general'
-);
+$selectedSchema = old('metadata_schema', $item['metadata_schema'] ?? 'general');
 
-if (! array_key_exists($selectedSchema, $itemTypes)) {
+if (! array_key_exists($selectedSchema, $schemaLabels)) {
 	$selectedSchema = 'general';
+}
+
+// create.php:
+$selectedType = old('item_type', 'document');
+
+// edit.php:
+// $selectedType = old('item_type', $item['item_type'] ?? 'document');
+
+if (! array_key_exists($selectedType, $itemTypes)) {
+	$selectedType = 'document';
 }
 
 $canAssignOwner = auth()->user()->can('items.assign_owner');
@@ -254,7 +259,7 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 				<?php foreach ($itemTypes as $value => $label) : ?>
 					<option
 						value="<?= esc($value) ?>"
-						<?= $selectedSchema === $value
+						<?= $selectedType === $value
 							? 'selected'
 							: '' ?>>
 						<?= esc($label) ?>
@@ -269,7 +274,7 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 			<select
 				name="metadata_schema"
 				data-item-schema>
-				<?php foreach ($itemTypes as $value => $label) : ?>
+				<?php foreach ($schemaLabels as $value => $label) : ?>
 					<option
 						value="<?= esc($value) ?>"
 						<?= $selectedSchema === $value
