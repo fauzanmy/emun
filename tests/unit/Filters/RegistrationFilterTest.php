@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\App\Filters;
+namespace Tests\Unit\Filters;
 
 use App\Filters\RegistrationFilter;
 use CodeIgniter\HTTP\RedirectResponse;

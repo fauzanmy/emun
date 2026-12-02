@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\App\Libraries;
+namespace Tests\Integration\ItemFiles;
 
 use App\Libraries\ItemFileUploader;
 use App\Libraries\Storage\StorageManager;

@@ -1,56 +1,49 @@
-# Running Application Tests
+# Emun automated tests
 
-Emun uses PHPUnit 10 for its automated test suite. Install the project dependencies, including development dependencies, before running tests:
+Emun uses PHPUnit 10.5 with the CodeIgniter 4 testing bootstrap.
+
+Install development dependencies:
 
 ```bash
 composer install
 ```
 
-The PHPUnit version is constrained in `composer.json` (`phpunit/phpunit: ^10.5.16`).
+## Test layers
 
-## Run the test suite
+- **Unit** (`tests/unit`): test a class or small unit in isolation. Keep tests fast and independent from a real database, network, or external service.
+- **Integration** (`tests/integration`): verify collaboration between application components, database models/migrations, and filesystem adapters.
+- **Feature** (`tests/feature`): exercise application behavior through HTTP requests, including status codes, redirects, response content, and authorization.
 
-From the repository root:
+Shared test helpers, factories, fixtures, and traits belong in `tests/_support`, not in a test suite.
+
+## Run tests
 
 ```bash
+# All configured suites
 vendor/bin/phpunit
-```
 
-To run a specific test file or directory:
+# By layer
+vendor/bin/phpunit --testsuite Unit
+vendor/bin/phpunit --testsuite Integration
+vendor/bin/phpunit --testsuite Feature
 
-```bash
-vendor/bin/phpunit tests/unit/Libraries/Storage/LocalStorageTest.php
+# By directory or file
 vendor/bin/phpunit tests/unit/Libraries/Storage
+vendor/bin/phpunit tests/integration/ItemFiles/ItemFileUploaderAttachmentTest.php
+
+# By class or method name
+vendor/bin/phpunit --filter ItemFileUploader
 ```
 
-The root `phpunit.xml.dist` file configures the test bootstrap, test suite, and output locations. PHPUnit writes its cache and reports beneath `build/`.
+Feature is an intentionally empty suite until HTTP regression tests are added.
 
-## Current automated test coverage
+## Database-backed integration tests
 
-The current automated tests include:
+The database configuration switches its default group to `tests` when PHPUnit runs in the `testing` environment. The `tests` group defaults to in-memory SQLite. Configure it in `app/Config/Database.php` or through environment overrides such as `database.tests.hostname`, `database.tests.database`, `database.tests.username`, `database.tests.password`, `database.tests.DBDriver`, and `database.tests.port`.
 
-- `tests/unit/HealthTest.php`: basic application health/configuration checks.
-- `tests/unit/Libraries/Storage/LocalStorageTest.php`: local filesystem storage behavior.
-- `tests/unit/Libraries/Storage/S3StorageTest.php`: S3 storage validation and behavior.
-- `tests/unit/Libraries/Storage/S3StorageMetadataTest.php`: S3 object metadata operations.
-- `tests/unit/Libraries/Storage/S3StorageOperationsTest.php`: S3 object operations using the AWS SDK test facilities.
-- `tests/unit/Libraries/Storage/StorageManagerTest.php`: storage disk resolution and manager behavior.
-- `tests/unit/Libraries/Storage/StorageServiceTest.php`: CodeIgniter storage service integration.
-- `tests/database/ExampleDatabaseTest.php`: the CodeIgniter database test example.
+Use a dedicated disposable database only. Some tests truncate tables, run migrations, and create or drop tables. Never point the test group at production or a database containing data that must be preserved.
 
-The S3 unit tests use test/mocked SDK behavior; they do not replace an integration test against a real S3-compatible service.
-
-The current suite does not provide complete automated regression coverage for dashboard upload/edit/delete flows, thumbnail visibility synchronization, the installation wizard, or full application runtime behavior on both MySQL/MariaDB and PostgreSQL. Run the manual regression checks for those areas before release or merge.
-
-## Database tests
-
-The database test group is separate from the application's default database connection. Configure the `tests` group in `app/Config/Database.php` or provide the corresponding `database.tests.*` environment values.
-
-Use a dedicated disposable test database. Database tests may create, modify, or remove tables and records. Never point the test group at a production database or a database containing data that must be preserved.
-
-The project supports MySQL/MariaDB through the `MySQLi` driver and PostgreSQL through the `Postgre` driver. Set `database.tests.DBDriver` to the driver being tested and configure the matching host, database, username, password, and port. For example:
-
-MySQL/MariaDB:
+MySQL/MariaDB example:
 
 ```ini
 database.tests.hostname = localhost
@@ -62,7 +55,7 @@ database.tests.port = 3306
 database.tests.DBPrefix = tests_
 ```
 
-PostgreSQL:
+PostgreSQL example:
 
 ```ini
 database.tests.hostname = localhost
@@ -74,18 +67,16 @@ database.tests.port = 5432
 database.tests.DBPrefix = tests_
 ```
 
-Run the database test separately when validating a particular database driver:
+## Coverage
 
-```bash
-vendor/bin/phpunit tests/database
-```
-
-## Code coverage
-
-Code coverage requires Xdebug with coverage mode enabled. For example:
+Coverage requires Xdebug:
 
 ```bash
 XDEBUG_MODE=coverage vendor/bin/phpunit --coverage-text
 ```
 
-Consult the [PHPUnit documentation](https://docs.phpunit.de/) and the [CodeIgniter 4 testing guide](https://codeigniter.com/user_guide/testing/index.html) for additional PHPUnit and framework testing features.
+JUnit, TestDox, coverage reports, and PHPUnit cache are written under `build/`.
+
+## Current boundaries
+
+S3 unit tests use test doubles or mocked SDK behavior; they do not prove that credentials, bucket policies, or a live S3-compatible endpoint work. HTTP feature coverage for dashboard upload/download, authentication, per-file access control, and installer flows should be added as these contracts stabilize.
