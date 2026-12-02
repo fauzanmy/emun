@@ -246,7 +246,7 @@ final class ItemFileUploaderAttachTest extends CIUnitTestCase
 			'owner_id'    => $this->userId,
 			'title'       => 'Test item',
 			'slug'        => 'test-' . bin2hex(random_bytes(4)),
-			'item_type'   => 'photo',
+			'item_type'   => 'image',
 			'status'      => 'draft',
 		]);
 
