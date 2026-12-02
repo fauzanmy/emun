@@ -69,11 +69,15 @@ database.tests.DBPrefix = tests_
 
 ## Coverage
 
-Coverage requires Xdebug:
+Code coverage requires a coverage driver such as Xdebug or PCOV.
+
+With Xdebug:
 
 ```bash
 XDEBUG_MODE=coverage vendor/bin/phpunit --coverage-text
 ```
+
+Without a coverage driver, PHPUnit can still execute the tests, but it reports that no code coverage driver is available. This repository configures `failOnWarning="true"` in `phpunit.xml.dist`, so that runner warning makes the PHPUnit process return a non-zero exit code even when all test cases pass. Install/configure a coverage driver when you need a clean test command and coverage reports.
 
 JUnit, TestDox, coverage reports, and PHPUnit cache are written under `build/`.
 
