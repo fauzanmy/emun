@@ -17,11 +17,11 @@ use CodeIgniter\Exceptions\PageNotFoundException;
 use App\Libraries\ItemFileUploader;
 use App\Libraries\ItemMetadataService;
 use App\Libraries\ItemPolicy;
+use App\Libraries\ItemPurger;
 
 use Config\ItemTypes;
 
 use App\Libraries\Storage\StorageManager;
-use Throwable;
 
 use App\Libraries\ThumbnailVisibilitySynchronizer;
 
@@ -37,6 +37,8 @@ class ItemController extends BaseController
 
 	protected ItemMetadataService $metadataService;
 
+	protected ItemPurger $itemPurger;
+
 	/**
 	 * @var \App\Libraries\ThumbnailVisibilitySynchronizer
 	 */
@@ -50,6 +52,7 @@ class ItemController extends BaseController
 		$this->fileUploader = new ItemFileUploader();
 		$this->storageManager = service('storage');
 		$this->metadataService = new ItemMetadataService();
+		$this->itemPurger = new ItemPurger($this->storageManager);
 
 		$this->thumbnailSynchronizer = new ThumbnailVisibilitySynchronizer(
 			$this->storageManager
@@ -195,11 +198,7 @@ class ItemController extends BaseController
 	}
 
 	/**
-	 * Permanently delete a trashed item together with its file records,
-	 * counters, and physical files.
-	 *
-	 * Physical files are deleted through the configured storage disk,
-	 * after the database transaction has committed.
+	 * Permanently delete a trashed item after permission and scope checks.
 	 */
 	private function purgeItem(int $id): bool
 	{
@@ -207,9 +206,7 @@ class ItemController extends BaseController
 			return false;
 		}
 
-		$model = new ItemModel();
-
-		$item = $model
+		$item = (new ItemModel())
 			->withDeleted()
 			->find($id);
 
@@ -219,133 +216,7 @@ class ItemController extends BaseController
 
 		$this->assertItemAccess($item);
 
-		$fileModel = new ItemFileModel();
-
-		$files = $fileModel
-			->where('item_id', $id)
-			->findAll();
-
-		// Collect storage metadata before deleting database records.
-		$storedFiles = [];
-
-		foreach ($files as $file) {
-			$path = $file['path'] ?? null;
-
-			if (! is_string($path) || trim($path) === '') {
-				log_message(
-					'error',
-					'Invalid file path while purging item {itemId}.',
-					['itemId' => $id]
-				);
-
-				continue;
-			}
-
-			// Legacy records without a disk value are assumed to use
-			// the original local storage disk.
-			$diskName = $file['disk'] ?? 'local';
-
-			if (! is_string($diskName) || trim($diskName) === '') {
-				$diskName = 'local';
-			}
-
-			$storedFiles[] = [
-				'disk' => $diskName,
-				'path' => $path,
-			];
-		}
-
-		$db = \Config\Database::connect();
-
-		if (! $db->transBegin()) {
-			return false;
-		}
-
-		try {
-			$fileModel->where('item_id', $id)->delete();
-
-			(new ItemCounterModel())
-				->where('item_id', $id)
-				->delete();
-
-			$model->delete($id, true);
-
-			if ($db->transStatus() === false) {
-				throw new \RuntimeException(
-					'Database transaction failed while purging item.'
-				);
-			}
-
-			if (! $db->transCommit()) {
-				throw new \RuntimeException(
-					'Unable to commit item purge transaction.'
-				);
-			}
-		} catch (Throwable $e) {
-			$db->transRollback();
-
-			log_message(
-				'error',
-				'Failed to purge item {itemId}: {message}',
-				[
-					'itemId'  => $id,
-					'message' => $e->getMessage(),
-				]
-			);
-
-			return false;
-		}
-
-		// Database deletion succeeded. Remove physical objects afterward,
-		// but only those no other item_files record references.
-		try {
-			$stillReferenced = $fileModel
-				->findReferencedObjects($storedFiles);
-		} catch (Throwable $e) {
-			log_message(
-				'error',
-				'Reference check failed while purging item {itemId}; '
-				. 'physical deletion skipped: {message}',
-				[
-					'itemId'  => $id,
-					'message' => $e->getMessage(),
-				]
-			);
-
-			return true;
-		}
-
-		$handled = [];
-
-		foreach ($storedFiles as $file) {
-			$key = ItemFileModel::objectKey($file['disk'], $file['path']);
-
-			if (isset($stillReferenced[$key]) || isset($handled[$key])) {
-				continue;
-			}
-
-			$handled[$key] = true;
-
-			try {
-				$disk = $this->storageManager->disk($file['disk']);
-
-				$disk->delete($file['path']);
-			} catch (Throwable $e) {
-				log_message(
-					'error',
-					'Failed to delete file while purging item {itemId}. '
-					. 'Disk: {disk}, Path: {path}, Error: {message}',
-					[
-						'itemId'  => $id,
-						'disk'    => $file['disk'],
-						'path'    => $file['path'],
-						'message' => $e->getMessage(),
-					]
-				);
-			}
-		}
-
-		return true;
+		return $this->itemPurger->purge($id);
 	}
 
 	/**
