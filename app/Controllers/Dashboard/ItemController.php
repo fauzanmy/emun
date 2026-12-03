@@ -15,6 +15,7 @@ use App\Models\CollectionModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
 use App\Libraries\ItemFileUploader;
+use App\Libraries\ItemMetadataService;
 use App\Libraries\ItemPolicy;
 
 use Config\ItemTypes;
@@ -34,6 +35,8 @@ class ItemController extends BaseController
 
 	protected StorageManager $storageManager;
 
+	protected ItemMetadataService $metadataService;
+
 	/**
 	 * @var \App\Libraries\ThumbnailVisibilitySynchronizer
 	 */
@@ -46,34 +49,11 @@ class ItemController extends BaseController
 		$this->collectionModel = new CollectionModel();
 		$this->fileUploader = new ItemFileUploader();
 		$this->storageManager = service('storage');
+		$this->metadataService = new ItemMetadataService();
 
 		$this->thumbnailSynchronizer = new ThumbnailVisibilitySynchronizer(
 			$this->storageManager
 		);
-	}
-
-	// Resolve item type (kind of object)
-	private function resolveItemType(mixed $type, string $fallback = 'document'): string
-	{
-		$types = config(ItemTypes::class)->types;
-
-		if (is_string($type) && array_key_exists($type, $types)) {
-			return $type;
-		}
-
-		return array_key_exists($fallback, $types) ? $fallback : 'document';
-	}
-
-	// Resolve metadata schema
-	private function resolveSchema(mixed $schema, string $fallback = 'general'): string
-	{
-		$schemas = config(ItemTypes::class)->schemaLabels;
-
-		if (is_string($schema) && array_key_exists($schema, $schemas)) {
-			return $schema;
-		}
-
-		return array_key_exists($fallback, $schemas) ? $fallback : 'general';
 	}
 
 	/**
@@ -369,51 +349,6 @@ class ItemController extends BaseController
 	}
 
 	/**
-	 * Collect validated metadata fields for the selected schema.
-	 *
-	 * @return array<string, string>
-	 */
-	private function collectMetadata(string $itemType): array
-	{
-		$config = config(ItemTypes::class);
-
-		$submitted = $this->request->getPost('metadata') ?? [];
-
-		if (! is_array($submitted)) {
-			return [];
-		}
-
-		$fields = $config->schemas[$itemType] ?? [];
-		$metadata = [];
-
-		foreach ($fields as $field) {
-			$value = $submitted[$field] ?? null;
-
-			if ($value === null || $value === '') {
-				continue;
-			}
-
-			if (! is_string($value)) {
-				continue;
-			}
-
-			$value = trim($value);
-
-			if ($value === '') {
-				continue;
-			}
-
-			if (mb_strlen($value) > 2000) {
-				continue;
-			}
-
-			$metadata[$field] = $value;
-		}
-
-		return $metadata;
-	}
-
-	/**
 	 * Validate an optional file upload for the item.
 	 */
 	private function validateCover(): bool
@@ -664,7 +599,7 @@ class ItemController extends BaseController
 	{
 		$config = config(ItemTypes::class);
 
-		$selectedSchema = $this->resolveSchema(
+		$selectedSchema = $this->metadataService->resolveSchema(
 			$this->request->getPost('metadata_schema')
 		);
 
@@ -683,7 +618,7 @@ class ItemController extends BaseController
 	// Store
 	public function store(): RedirectResponse
 	{
-		$selectedSchema = $this->resolveSchema(
+		$selectedSchema = $this->metadataService->resolveSchema(
 			$this->request->getPost('metadata_schema')
 		);
 
@@ -720,7 +655,8 @@ class ItemController extends BaseController
 				]);
 		}
 
-		$metadata = $this->collectMetadata(
+		$metadata = $this->metadataService->collect(
+			$this->request->getPost('metadata'),
 			$selectedSchema
 		);
 
@@ -742,7 +678,7 @@ class ItemController extends BaseController
 			'title'            => $title,
 			'description'      => $description !== '' ? $description : null,
 			'slug'             => $this->itemModel->generateUniqueSlug($title),
-			'item_type'        => $this->resolveItemType($this->request->getPost('item_type')),
+			'item_type'        => $this->metadataService->resolveType($this->request->getPost('item_type')),
 			'status'		   => $status,
 			'metadata_schema'  => $selectedSchema,
 			'metadata'         => json_encode($metadata, JSON_UNESCAPED_UNICODE),
@@ -828,7 +764,7 @@ class ItemController extends BaseController
 
 		$config = config(ItemTypes::class);
 
-		$selectedSchema = $this->resolveSchema(
+		$selectedSchema = $this->metadataService->resolveSchema(
 			$this->request->getGet('schema'),
 			$item['metadata_schema'] ?? 'general'
 		);
@@ -943,7 +879,7 @@ class ItemController extends BaseController
 				->with('error', 'This item is locked and can only be edited by a manager.');
 		}
 
-		$selectedSchema = $this->resolveSchema(
+		$selectedSchema = $this->metadataService->resolveSchema(
 			$this->request->getPost('metadata_schema')
 		);
 
@@ -994,7 +930,10 @@ class ItemController extends BaseController
 				]);
 		}
 
-		$metadata = $this->collectMetadata($selectedSchema);
+		$metadata = $this->metadataService->collect(
+			$this->request->getPost('metadata'),
+			$selectedSchema
+		);
 
 		$title = $this->postString('title');
 		$description = $this->postString('description');
@@ -1005,7 +944,7 @@ class ItemController extends BaseController
 			'title'           => $title,
 			'description'     => $description !== '' ? $description : null,
 			'slug'            => $this->itemModel->generateUniqueSlug($title, $id),
-			'item_type'        => $this->resolveItemType(
+			'item_type'       => $this->metadataService->resolveType(
 				$this->request->getPost('item_type'),
 				(string) $item['item_type']
 			),
