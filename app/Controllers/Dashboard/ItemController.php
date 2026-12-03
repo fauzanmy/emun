@@ -14,6 +14,7 @@ use App\Models\ItemCounterModel;
 use App\Models\CollectionModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
+use App\Libraries\ItemCoverManager;
 use App\Libraries\ItemFileUploader;
 use App\Libraries\ItemMetadataService;
 use App\Libraries\ItemPolicy;
@@ -39,6 +40,8 @@ class ItemController extends BaseController
 
 	protected ItemPurger $itemPurger;
 
+	protected ItemCoverManager $coverManager;
+
 	/**
 	 * @var \App\Libraries\ThumbnailVisibilitySynchronizer
 	 */
@@ -56,6 +59,11 @@ class ItemController extends BaseController
 
 		$this->thumbnailSynchronizer = new ThumbnailVisibilitySynchronizer(
 			$this->storageManager
+		);
+
+		$this->coverManager = new ItemCoverManager(
+			$this->fileUploader,
+			$this->thumbnailSynchronizer
 		);
 	}
 
@@ -252,53 +260,6 @@ class ItemController extends BaseController
 				],
 			],
 		]);
-	}
-
-	/**
-	 * Find the manually uploaded thumbnail.
-	 */
-	private function findManualCover(int $itemId): ?array
-	{
-		$files = (new ItemFileModel())
-			->where('item_id', $itemId)
-			->where('kind', 'thumbnail')
-			->orderBy('id', 'DESC')
-			->findAll();
-
-		foreach ($files as $file) {
-			$metadata = ItemFileModel::decodeMetadata(
-				$file['metadata'] ?? null
-			);
-
-			if (($metadata['source'] ?? null) === 'manual') {
-				return $file;
-			}
-		}
-
-		return null;
-	}
-
-	/**
-	 * Check whether the current user may reuse a media source file.
-	 */
-	private function canUseMediaSource(array $source): bool
-	{
-		$user = auth()->user();
-
-		// find() skips soft-deleted items: media of trashed items
-		// is not reusable by anyone.
-		$sourceItem = $this->itemModel->find((int) $source['item_id']);
-
-		if ($sourceItem === null) {
-			return false;
-		}
-
-		if ($user->can('files.manage.all')) {
-			return true;
-		}
-
-		return $user->can('files.manage.own')
-			&& (int) $sourceItem['owner_id'] === (int) auth()->id();
 	}
 
 	/**
@@ -645,7 +606,7 @@ class ItemController extends BaseController
 		$canUseLibrary = $user->can('files.manage.all')
 			|| $user->can('files.manage.own');
 
-		$manualCover = $this->findManualCover($id);
+		$manualCover = $this->coverManager->findManualCover($id);
 		$coverImage  = $this->findCoverImage($id);
 
 		// How many active items use the manual cover's physical object.
@@ -703,7 +664,7 @@ class ItemController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$manualCover = $this->findManualCover($id);
+		$manualCover = $this->coverManager->findManualCover($id);
 		$coverImage  = $this->findCoverImage($id);
 
 		$fileModel = new ItemFileModel();
@@ -839,112 +800,18 @@ class ItemController extends BaseController
 				->with('errors', $this->itemModel->errors());
 		}
 
-		$cover = $this->request->getFile('cover');
+		$outcome = $this->coverManager->apply(
+			$id,
+			$this->request->getFile('cover'),
+			(int) $this->request->getPost('library_file_id'),
+			$this->request->getPost('remove_cover') === '1'
+		);
 
-		if (
-			$cover !== null
-			&& $cover->isValid()
-			&& $cover->getError() !== UPLOAD_ERR_NO_FILE
-		) {
-			try {
-				$this->fileUploader->upload(
-					$id,
-					$cover,
-					'thumbnail'
-				);
-			} catch (\Throwable $e) {
-				log_message(
-					'error',
-					'Thumbnail replacement failed for item {itemId}: {message}',
-					[
-						'itemId'  => $id,
-						'message' => $e->getMessage(),
-					]
-				);
+		$redirect = $outcome['redirect'] === 'back'
+			? redirect()->back()
+			: redirect()->route('dashboard.items.index');
 
-				$thumbnailSynced = $this->thumbnailSynchronizer->sync($id);
-
-				$message = 'Item updated, but thumbnail replacement failed.';
-
-				if (! $thumbnailSynced) {
-					$message .= ' Public thumbnail synchronization also failed. '
-						. 'Please check the application log.';
-				}
-
-				return redirect()
-					->back()
-					->with('warning', $message);
-			}
-		} elseif ((int) $this->request->getPost('library_file_id') > 0) {
-			$source = (new ItemFileModel())->find(
-				(int) $this->request->getPost('library_file_id')
-			);
-
-			if ($source === null || ! $this->canUseMediaSource($source)) {
-				$this->thumbnailSynchronizer->sync($id);
-
-				return redirect()
-					->back()
-					->with(
-						'warning',
-						'Item updated, but the selected media is not available.'
-					);
-			}
-
-			try {
-				$this->fileUploader->attachManualThumbnail(
-					$id,
-					(int) $source['id']
-				);
-			} catch (\Throwable $e) {
-				log_message(
-					'error',
-					'Attaching media failed for item {itemId}: {message}',
-					[
-						'itemId'  => $id,
-						'message' => $e->getMessage(),
-					]
-				);
-
-				$this->thumbnailSynchronizer->sync($id);
-
-				return redirect()
-					->back()
-					->with(
-						'warning',
-						'Item updated, but the selected media could not be attached.'
-					);
-			}
-		} elseif ($this->request->getPost('remove_cover') === '1') {
-			$thumbnailSynced = $this->fileUploader->removeManualCover($id);
-
-			if (! $thumbnailSynced) {
-				return redirect()
-					->route('dashboard.items.index')
-					->with(
-						'warning',
-						'Item updated and manual cover removed, but public thumbnail synchronization failed. '
-						. 'Please check the application log.'
-					);
-			}
-		}
-
-		// Re-evaluate publication status and collection visibility.
-		$thumbnailSynced = $this->thumbnailSynchronizer->sync($id);
-
-		if (! $thumbnailSynced) {
-			return redirect()
-				->route('dashboard.items.index')
-				->with(
-					'warning',
-					'Item updated, but public thumbnail synchronization failed. '
-					. 'Please check the application log.'
-				);
-		}
-
-		return redirect()
-			->route('dashboard.items.index')
-			->with('success', 'Item updated.');
+		return $redirect->with($outcome['level'], $outcome['message']);
 	}
 
 	/**
