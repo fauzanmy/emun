@@ -311,8 +311,26 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 		<p>
 			<label>Status</label><br>
 
+			<?php
+			$currentStatus = (string) $item['status'];
+			$canPublish    = auth()->user()->can('items.publish');
+			$canUnpublish  = auth()->user()->can('items.unpublish');
+
+			// Mirror ItemController::resolveStatus(): offer only the current
+			// status and the transitions this user is allowed to make.
+			$allowedStatuses = array_filter(
+				['draft', 'published', 'archived'],
+				static fn (string $status): bool => match ($status) {
+					$currentStatus => true,
+					'published'    => $canPublish,
+					'archived'     => $canUnpublish,
+					default        => $currentStatus !== 'published' || $canUnpublish,
+				}
+			);
+			?>
+
 			<select name="status">
-				<?php foreach (['draft', 'published', 'archived'] as $status) : ?>
+				<?php foreach ($allowedStatuses as $status) : ?>
 					<option
 						value="<?= esc($status) ?>"
 						<?= old('status', $item['status']) === $status
