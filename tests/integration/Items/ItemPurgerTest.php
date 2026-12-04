@@ -17,11 +17,11 @@ final class ItemPurgerTest extends CIUnitTestCase
 {
 	use DatabaseTestTrait;
 
-	// Keep in sync with the other integration tests (migrations, group).
-	protected $migrate     = true;
-	protected $migrateOnce = false;
-	protected $refresh     = true;
+	protected $DBGroup     = 'tests';
 	protected $namespace   = null;
+	protected $migrate     = true;
+	protected $migrateOnce = true;
+	protected $refresh     = false;
 
 	private string $root;
 	private ItemPurger $purger;
@@ -30,6 +30,10 @@ final class ItemPurgerTest extends CIUnitTestCase
 	protected function setUp(): void
 	{
 		parent::setUp();
+
+		foreach (['item_files', 'item_counters', 'items', 'collections', 'users'] as $table) {
+			$this->db->table($table)->emptyTable();
+		}
 
 		$this->root = sys_get_temp_dir() . '/emun-purger-' . bin2hex(random_bytes(4));
 		mkdir($this->root, 0750, true);
