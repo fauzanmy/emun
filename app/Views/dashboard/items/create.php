@@ -7,26 +7,21 @@
  * @var array<string, string> $itemTypes
  * @var array<string, array<int, string>> $metadataFields
  * @var array<int,string, array<int, string>> $owners
- * @var array<string, string> $schemaLabels
+ * 
+ * app/Views/dashboard/items/create.php
+ *
+ * @var array<int, array<string, mixed>> $collections
+ * @var array<string, string> $itemTypes
+ * @var array<string, array<string, mixed>> $schemas
+ * @var array<string, string> $metadataForms
+ * @var array<int, array<string, mixed>> $owners
+ * @var string $selectedSchema
  */
 
-$selectedSchema = old(
-	'metadata_schema',
-	$selectedSchema ?? 'general'
-);
-
-if (! array_key_exists($selectedSchema, $schemaLabels)) {
-	$selectedSchema = 'general';
-}
-
-// create.php:
 $selectedType = old('item_type', 'document');
 
-// edit.php:
-// $selectedType = old('item_type', $item['item_type'] ?? 'document');
-
 if (! array_key_exists($selectedType, $itemTypes)) {
-	$selectedType = 'document';
+    $selectedType = 'document';
 }
 
 $canAssignOwner = auth()->user()->can('items.assign_owner');
@@ -168,14 +163,15 @@ $canUnpublish = auth()->user()->can('items.unpublish');
 
 			<select
 				name="metadata_schema"
-				data-item-schema>
-				<?php foreach ($schemaLabels as $value => $label) : ?>
+				data-item-schema
+				required>
+				<?php foreach ($schemas as $value => $schema) : ?>
 					<option
 						value="<?= esc($value) ?>"
 						<?= $selectedSchema === $value
 							? 'selected'
 							: '' ?>>
-						<?= esc($label) ?>
+						<?= esc($schema['label'] ?? $value) ?>
 					</option>
 				<?php endforeach ?>
 			</select>
@@ -183,24 +179,13 @@ $canUnpublish = auth()->user()->can('items.unpublish');
 
 		<h3>Metadata</h3>
 
-		<?php foreach ($metadataFields as $itemType => $fields) : ?>
+		<?php foreach ($metadataForms as $schemaKey => $formHtml) : ?>
 			<div
-				data-metadata-group="<?= esc($itemType) ?>"
-				<?= $selectedSchema === $itemType ? '' : 'hidden' ?>>
-				<?php foreach ($fields as $field) : ?>
-					<p>
-						<label>
-							<?= esc(ucwords(str_replace('_', ' ', $field))) ?>
-						</label>
-						<br>
+				data-metadata-group="<?= esc($schemaKey) ?>"
+				<?= $selectedSchema === $schemaKey ? '' : 'hidden' ?>>
 
-						<input
-							type="text"
-							name="metadata[<?= esc($field) ?>]"
-							value="<?= old('metadata.' . $field) ?>"
-							<?= $selectedSchema === $itemType ? '' : 'disabled' ?>>
-					</p>
-				<?php endforeach ?>
+				<?= $formHtml ?>
+
 			</div>
 		<?php endforeach ?>
 
@@ -245,41 +230,27 @@ $canUnpublish = auth()->user()->can('items.unpublish');
 </section>
 
 <script>
-
 	(function() {
-		const typeSelect = document.querySelector('[data-item-schema]');
+		const schemaSelect = document.querySelector('[data-item-schema]');
 		const groups = document.querySelectorAll('[data-metadata-group]');
 
-		if (!typeSelect || groups.length === 0) {
+		if (!schemaSelect || groups.length === 0) {
 			return;
 		}
 
 		function syncMetadataFields() {
-			const activeValues = {};
-
 			groups.forEach(function(group) {
-				group.querySelectorAll('input:not(:disabled), select:not(:disabled), textarea:not(:disabled)')
-					.forEach(function(input) {
-						activeValues[input.name] = input.value;
-					});
-			});
-
-			groups.forEach(function(group) {
-				const isActive = group.dataset.metadataGroup === typeSelect.value;
+				const isActive = group.dataset.metadataGroup === schemaSelect.value;
 
 				group.hidden = !isActive;
 
 				group.querySelectorAll('input, select, textarea').forEach(function(input) {
 					input.disabled = !isActive;
-
-					if (isActive && Object.prototype.hasOwnProperty.call(activeValues, input.name)) {
-						input.value = activeValues[input.name];
-					}
 				});
 			});
 		}
 
-		typeSelect.addEventListener('change', syncMetadataFields);
+		schemaSelect.addEventListener('change', syncMetadataFields);
 		syncMetadataFields();
 	}());
 </script>

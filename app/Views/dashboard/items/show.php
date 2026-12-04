@@ -92,12 +92,9 @@ $counter = array_merge(
 		<?php endif ?>
 
 		<tr>
-			<th>Metadata Profile</th>
+			<th>Metadata Schema</th>
 			<td>
-				<?= esc(
-					$item['metadata_profile']
-					?? 'general'
-				) ?>
+				<?= esc($item['metadata_schema'] ?? 'general') ?>
 			</td>
 		</tr>
 
@@ -123,59 +120,74 @@ $counter = array_merge(
 
 	</table>
 
-
 	<?php
+		$metadataFields = item_metadata($item);
+		$otherMetadata = item_metadata_other($item);
+	?>
 
-$metadata = [];
+	<h2>Metadata</h2>
 
-if (! empty($item['metadata'])) {
-    $metadata = json_decode(
-        $item['metadata'],
-        true
-    ) ?? [];
-}
+	<?php if ($metadataFields === [] && $otherMetadata === []) : ?>
 
-?>
+		<p>No metadata.</p>
 
-<h2>Metadata</h2>
+	<?php else : ?>
 
-<?php if ($metadata === []) : ?>
+		<?php if ($metadataFields !== []) : ?>
 
-    <p>No metadata.</p>
+			<table>
 
-<?php else : ?>
+				<?php foreach ($metadataFields as $field) : ?>
 
-    <table>
+					<tr>
+						<th>
+							<?= esc($field['label']) ?>
+						</th>
 
-        <?php foreach (
-            $metadata as $key => $value
-        ) : ?>
+						<td>
+							<?= metadata_value_html($field['value']) ?>
+						</td>
+					</tr>
 
-            <tr>
+				<?php endforeach ?>
 
-                <th>
-                    <?= esc(
-                        ucwords(
-                            str_replace(
-                                '_',
-                                ' ',
-                                $key
-                            )
-                        )
-                    ) ?>
-                </th>
+			</table>
 
-                <td>
-                    <?= esc($value) ?>
-                </td>
+		<?php endif ?>
 
-            </tr>
+		<?php if ($otherMetadata !== []) : ?>
 
-        <?php endforeach ?>
+			<h3>Metadata Lain</h3>
 
-    </table>
+			<table>
 
-<?php endif ?>
+				<?php foreach ($otherMetadata as $key => $value) : ?>
+
+					<tr>
+						<th>
+							<?= esc(
+								ucwords(
+									str_replace(
+										['_', '-'],
+										' ',
+										(string) $key
+									)
+								)
+							) ?>
+						</th>
+
+						<td>
+							<?= metadata_value_html($value) ?>
+						</td>
+					</tr>
+
+				<?php endforeach ?>
+
+			</table>
+
+		<?php endif ?>
+
+	<?php endif ?>
 
 	<p>
 

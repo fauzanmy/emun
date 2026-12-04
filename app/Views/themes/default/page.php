@@ -178,34 +178,38 @@ $thumbnailHeight = (int) ($thumbnailMetadata['height'] ?? 0);
 			<!-- Metadata -->
 			<div class="item-metadata">
 
-				<?php if (! empty($item['metadata'])) : ?>
+				<?php $metadataFields = item_metadata($item); ?>
 
-					<?php
-						$metadata = json_decode((string) $item['metadata'], true);
-					?>
+				<?php if ($metadataFields !== []) : ?>
 
-					<?php if (is_array($metadata) && $metadata !== []) : ?>
-						
-						<h2 class="item-subtitle text-lg font-bold mb-3">Metadata</h2>
+					<h2 class="item-subtitle text-lg font-bold mb-3">
+						Metadata
+					</h2>
 
-						<dl class="description-list flex flex-col space-y-2">
-							<?php foreach ($metadata as $key => $value) : ?>
-								<?php if (! is_scalar($value) || $value === '') continue; ?>
+					<dl class="description-list flex flex-col space-y-2">
 
-								<div class="description-list-item flex">
-									<dt class="w-32 shrink-0 font-bold">
-										<?= esc(ucwords(str_replace(['_', '-'], ' ', $key))) ?>
-									</dt>
-									<dd>
-										<?= esc((string) $value) ?>
-									</dd>
-								</div>
-							<?php endforeach ?>
-						</dl>
-					<?php endif ?>
+						<?php foreach ($metadataFields as $field) : ?>
+
+							<div class="description-list-item flex">
+
+								<dt class="w-32 shrink-0 font-bold">
+									<?= esc($field['label']) ?>
+								</dt>
+
+								<dd>
+									<?= metadata_value_html($field['value']) ?>
+								</dd>
+
+							</div>
+
+						<?php endforeach ?>
+
+					</dl>
 
 				<?php endif ?>
+
 			</div>
+
 		</div>
 	</div>
 </main>

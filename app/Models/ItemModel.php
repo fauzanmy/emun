@@ -39,8 +39,9 @@ class ItemModel extends Model
 		$this->validationRules['item_type'] = 'required|in_list['
 			. implode(',', array_keys($config->types)) . ']';
 
-		$this->validationRules['metadata_schema'] = 'permit_empty|in_list['
-			. implode(',', array_keys($config->schemas)) . ']';
+		// Schema existence and active status are validated
+		// by MetadataSchemaManager in ItemController.
+		$this->validationRules['metadata_schema'] = 'permit_empty|string|max_length[64]';
 	}
 
 	/*

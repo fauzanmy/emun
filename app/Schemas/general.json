@@ -1,0 +1,130 @@
+{
+  "label": "General",
+  "description": "General descriptive metadata for repository items.",
+  "version": 1,
+  "active": true,
+  "fields": [
+    {
+      "name": "creators",
+      "label": "Creators",
+      "type": "repeater",
+      "description": "People or organizations originally responsible for the item.",
+      "required": false,
+      "max_items": 50,
+      "fields": [
+        {
+          "name": "name",
+          "label": "Name",
+          "type": "text",
+          "required": true,
+          "max_length": 255
+        },
+        {
+          "name": "type",
+          "label": "Creator Type",
+          "type": "select",
+          "required": false,
+          "options": [
+            {
+              "value": "person",
+              "label": "Person"
+            },
+            {
+              "value": "organization",
+              "label": "Organization"
+            }
+          ]
+        },
+        {
+          "name": "role",
+          "label": "Role",
+          "type": "text",
+          "required": false,
+          "max_length": 100
+        }
+      ]
+    },
+    {
+      "name": "contributors",
+      "label": "Contributors",
+      "type": "repeater",
+      "description": "People or organizations that contributed to the item.",
+      "required": false,
+      "max_items": 50,
+      "fields": [
+        {
+          "name": "name",
+          "label": "Name",
+          "type": "text",
+          "required": true,
+          "max_length": 255
+        },
+        {
+          "name": "type",
+          "label": "Contributor Type",
+          "type": "select",
+          "required": false,
+          "options": [
+            {
+              "value": "person",
+              "label": "Person"
+            },
+            {
+              "value": "organization",
+              "label": "Organization"
+            }
+          ]
+        },
+        {
+          "name": "role",
+          "label": "Role",
+          "type": "text",
+          "required": false,
+          "max_length": 100
+        }
+      ]
+    },
+    {
+      "name": "date_created",
+      "label": "Date Created",
+      "type": "date",
+      "required": false
+    },
+    {
+      "name": "date_issued",
+      "label": "Date Issued",
+      "type": "date",
+      "required": false
+    },
+    {
+      "name": "language",
+      "label": "Language",
+      "type": "text",
+      "required": false,
+      "max_length": 100
+    },
+    {
+      "name": "subjects",
+      "label": "Subjects",
+      "type": "text",
+      "description": "Subject terms describing the item.",
+      "required": false,
+      "multiple": true,
+      "max_length": 255
+    },
+    {
+      "name": "rights",
+      "label": "Rights",
+      "type": "textarea",
+      "required": false,
+      "max_length": 10000
+    },
+    {
+      "name": "source",
+      "label": "Source",
+      "type": "text",
+      "required": false,
+      "max_length": 255
+    }
+  ]
+}

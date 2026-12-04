@@ -20,6 +20,11 @@ use App\Libraries\ItemMetadataService;
 use App\Libraries\ItemPolicy;
 use App\Libraries\ItemPurger;
 
+use App\Libraries\Metadata\MetadataSchemaManager;
+use App\Libraries\Metadata\Fields\FieldTypeRegistry;
+use App\Libraries\Metadata\MetadataService;
+use App\Libraries\Metadata\Rendering\MetadataFormRenderer;
+
 use Config\ItemTypes;
 
 use App\Libraries\Storage\StorageManager;
@@ -36,7 +41,15 @@ class ItemController extends BaseController
 
 	protected StorageManager $storageManager;
 
-	protected ItemMetadataService $metadataService;
+	protected ItemMetadataService $itemMetadataService;
+
+	protected MetadataSchemaManager $schemaManager;
+
+	protected MetadataService $metadataService;
+
+	protected FieldTypeRegistry $fieldTypeRegistry;
+
+	protected MetadataFormRenderer $metadataFormRenderer;
 
 	protected ItemPurger $itemPurger;
 
@@ -54,7 +67,24 @@ class ItemController extends BaseController
 		$this->collectionModel = new CollectionModel();
 		$this->fileUploader = new ItemFileUploader();
 		$this->storageManager = service('storage');
-		$this->metadataService = new ItemMetadataService();
+
+		// Legacy service: temporarily retained for item type resolution.
+		$this->itemMetadataService = new ItemMetadataService();
+
+		// New metadata schema architecture.
+		$this->schemaManager = new MetadataSchemaManager();
+
+		$this->fieldTypeRegistry = new FieldTypeRegistry();
+
+		$this->metadataService = new MetadataService(
+			$this->schemaManager,
+			$this->fieldTypeRegistry
+		);
+
+		$this->metadataFormRenderer = new MetadataFormRenderer(
+			$this->fieldTypeRegistry
+		);
+
 		$this->itemPurger = new ItemPurger($this->storageManager);
 
 		$this->thumbnailSynchronizer = new ThumbnailVisibilitySynchronizer(
@@ -431,15 +461,43 @@ class ItemController extends BaseController
 	{
 		$config = config(ItemTypes::class);
 
-		$selectedSchema = $this->metadataService->resolveSchema(
-			$this->request->getPost('metadata_schema')
-		);
+		// Only active schemas can be selected for new items.
+		$schemas = $this->schemaManager->all(true);
+
+		$requestedSchema = $this->request->getPost('metadata_schema');
+
+		if (
+			is_string($requestedSchema)
+			&& isset($schemas[$requestedSchema])
+		) {
+			$selectedSchema = $requestedSchema;
+		} else {
+			$selectedSchema = isset($schemas['general'])
+				? 'general'
+				: (string) (array_key_first($schemas) ?? '');
+		}
+
+		$oldMetadata = old('metadata', []);
+		$oldMetadata = is_array($oldMetadata) ? $oldMetadata : [];
+
+		$metadataForms = [];
+
+		foreach ($schemas as $schemaKey => $schema) {
+			$values = $schemaKey === $selectedSchema
+				? $oldMetadata
+				: [];
+
+			$metadataForms[$schemaKey] = $this->metadataFormRenderer->render(
+				$schema['fields'] ?? [],
+				$values
+			);
+		}
 
 		return view('dashboard/items/create', [
 			'collections'    => $this->collectionModel->findAll(),
 			'itemTypes'      => $config->types,
-			'schemaLabels'   => $config->schemaLabels,
-			'metadataFields' => $config->schemas,
+			'schemas'        => $schemas,
+			'metadataForms'  => $metadataForms,
 			'selectedSchema' => $selectedSchema,
 			'owners' => $this->canAssignOwner()
 				? $this->getOwnerAccounts()
@@ -450,9 +508,19 @@ class ItemController extends BaseController
 	// Store
 	public function store(): RedirectResponse
 	{
-		$selectedSchema = $this->metadataService->resolveSchema(
-			$this->request->getPost('metadata_schema')
-		);
+
+		$selectedSchema = $this->postString('metadata_schema');
+
+		$schema = $this->schemaManager->getActive($selectedSchema);
+
+		if ($selectedSchema === '' || $schema === null) {
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', [
+					'metadata_schema' => 'Please select a valid active metadata schema.',
+				]);
+		}
 
 		if (! $this->validateCover()) {
 			return redirect()
@@ -487,10 +555,16 @@ class ItemController extends BaseController
 				]);
 		}
 
-		$metadata = $this->metadataService->collect(
-			$this->request->getPost('metadata'),
-			$selectedSchema
-		);
+		$submittedMetadata = $this->request->getPost('metadata');
+
+		if (! is_array($submittedMetadata)) {
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', [
+					'metadata' => 'Invalid metadata submission.',
+				]);
+		}
 
 		$title = $this->postString('title');
 
@@ -502,6 +576,23 @@ class ItemController extends BaseController
 			$requestedStatus !== '' ? $requestedStatus : 'draft'
 		);
 
+		$preparedMetadata = $this->metadataService->prepare(
+			$selectedSchema,
+			$submittedMetadata,
+			[],
+			$status !== 'draft'
+		);
+
+		if ($preparedMetadata['errors'] !== []) {
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', $preparedMetadata['errors']);
+		}
+
+		$metadata = $preparedMetadata['metadata'];
+		$schema = $preparedMetadata['schema'];
+
 		$data = [
 			'ulid'             => generate_ulid(),
 			'collection_id'    => $collectionId,
@@ -510,10 +601,13 @@ class ItemController extends BaseController
 			'title'            => $title,
 			'description'      => $description !== '' ? $description : null,
 			'slug'             => $this->itemModel->generateUniqueSlug($title),
-			'item_type'        => $this->metadataService->resolveType($this->request->getPost('item_type')),
+			'item_type' 	   => $this->itemMetadataService->resolveType(
+									$this->request->getPost('item_type')
+								  ),
 			'status'		   => $status,
 			'metadata_schema'  => $selectedSchema,
-			'metadata'         => json_encode($metadata, JSON_UNESCAPED_UNICODE),
+			'metadata_version' => (int) $schema['version'],
+			'metadata'         => $this->metadataService->encode($metadata),
 		];
 
 		if (! $this->itemModel->insert($data)) {
@@ -596,10 +690,55 @@ class ItemController extends BaseController
 
 		$config = config(ItemTypes::class);
 
-		$selectedSchema = $this->metadataService->resolveSchema(
-			$this->request->getGet('schema'),
-			$item['metadata_schema'] ?? 'general'
+		// Load all schemas to preserve an existing inactive schema.
+		$allSchemas = $this->schemaManager->all(false);
+
+		// Only active schemas are available for switching.
+		$activeSchemas = $this->schemaManager->all(true);
+
+		$currentSchema = (string) ($item['metadata_schema'] ?? 'general');
+		$requestedSchema = $this->request->getGet('schema');
+
+		// An explicitly requested schema must be active.
+		// Otherwise, keep the item's current schema, including if inactive.
+		if (
+			is_string($requestedSchema)
+			&& isset($activeSchemas[$requestedSchema])
+		) {
+			$selectedSchema = $requestedSchema;
+		} else {
+			$selectedSchema = $currentSchema;
+		}
+
+		// Include the current schema even when it is inactive.
+		$schemas = $activeSchemas;
+
+		if (isset($allSchemas[$selectedSchema])) {
+			$schemas[$selectedSchema] = $allSchemas[$selectedSchema];
+		}
+
+		// Preserve unknown schema keys instead of silently replacing them.
+		$schemaUnavailable = ! isset($allSchemas[$selectedSchema]);
+
+		$metadata = $this->metadataService->decode(
+			$item['metadata'] ?? null
 		);
+
+		$oldMetadata = old('metadata', $metadata);
+		$oldMetadata = is_array($oldMetadata) ? $oldMetadata : [];
+
+		$metadataForms = [];
+
+		foreach ($schemas as $schemaKey => $schema) {
+			$values = $schemaKey === $selectedSchema
+				? $oldMetadata
+				: [];
+
+			$metadataForms[$schemaKey] = $this->metadataFormRenderer->render(
+				$schema['fields'] ?? [],
+				$values
+			);
+		}
 
 		$user = auth()->user();
 
@@ -625,24 +764,24 @@ class ItemController extends BaseController
 		}
 
 		return view('dashboard/items/edit', [
-			'item'           => $item,
-			'collections'    => $this->collectionModel->findAll(),
-			'itemTypes'      => $config->types,
-			'schemaLabels'   => $config->schemaLabels,
-			'metadataFields' => $config->schemas,
-			'selectedSchema' => $selectedSchema,
-			'manualCover'    => $manualCover,
-			'coverImage'     => $coverImage,
-			'canUseLibrary'   => $canUseLibrary,
-			'coverUsageCount' => $coverUsageCount,
-			'canLock'         => $policy->canLock(),
-			'isLocked'        => $policy->isLocked($item),
+			'item'             => $item,
+			'collections'      => $this->collectionModel->findAll(),
+			'itemTypes'        => $config->types,
+			'schemas'          => $schemas,
+			'metadataForms'    => $metadataForms,
+			'schemaUnavailable' => $schemaUnavailable,
+			'selectedSchema'   => $selectedSchema,
+			'manualCover'      => $manualCover,
+			'coverImage'       => $coverImage,
+			'canUseLibrary'    => $canUseLibrary,
+			'coverUsageCount'  => $coverUsageCount,
+			'canLock'          => $policy->canLock(),
+			'isLocked'         => $policy->isLocked($item),
 			'owners' => $this->canAssignOwner()
 				? $this->getOwnerAccounts()
 				: [],
 		]);
 	}
-
 
 	// Show
 	public function show(int $id): string
@@ -711,9 +850,32 @@ class ItemController extends BaseController
 				->with('error', 'This item is locked and can only be edited by a manager.');
 		}
 
-		$selectedSchema = $this->metadataService->resolveSchema(
-			$this->request->getPost('metadata_schema')
-		);
+		$currentSchema = (string) ($item['metadata_schema'] ?? 'general');
+		$selectedSchema = $this->postString('metadata_schema');
+
+		if ($selectedSchema === '') {
+			$selectedSchema = $currentSchema;
+		}
+
+		$allowInactiveSchema = false;
+
+		if ($selectedSchema === $currentSchema) {
+			// Schema yang sedang digunakan boleh tetap dipakai
+			// meskipun sekarang berstatus inactive.
+			$schema = $this->schemaManager->get($selectedSchema);
+			$allowInactiveSchema = true;
+		} else {
+			// Schema baru wajib berstatus active.
+			$schema = $this->schemaManager->getActive($selectedSchema);
+		}
+
+		if ($schema === null) {
+			return redirect()->back()
+				->withInput()
+				->with('errors', [
+					'metadata_schema' => 'Metadata schema tidak tersedia atau tidak valid. Silakan pilih schema yang aktif.',
+				]);
+		}
 
 		if (! $this->validateCover()) {
 			return redirect()
@@ -762,10 +924,40 @@ class ItemController extends BaseController
 				]);
 		}
 
-		$metadata = $this->metadataService->collect(
-			$this->request->getPost('metadata'),
-			$selectedSchema
+		$submittedMetadata = $this->request->getPost('metadata');
+
+		if ($submittedMetadata === null) {
+			$submittedMetadata = [];
+		}
+
+		if (! is_array($submittedMetadata)) {
+			return redirect()->back()
+				->withInput()
+				->with('errors', [
+					'metadata' => 'Format metadata tidak valid.',
+				]);
+		}
+
+		$existingMetadata = $this->metadataService->decode(
+			$item['metadata'] ?? null
 		);
+
+		$preparedMetadata = $this->metadataService->prepare(
+			$selectedSchema,
+			$submittedMetadata,
+			$existingMetadata,
+			$status !== 'draft',
+			$allowInactiveSchema
+		);
+
+		if ($preparedMetadata['errors'] !== []) {
+			return redirect()->back()
+				->withInput()
+				->with('errors', $preparedMetadata['errors']);
+		}
+
+		$metadata = $preparedMetadata['metadata'];
+		$schema = $preparedMetadata['schema'];
 
 		$title = $this->postString('title');
 		$description = $this->postString('description');
@@ -776,16 +968,14 @@ class ItemController extends BaseController
 			'title'           => $title,
 			'description'     => $description !== '' ? $description : null,
 			'slug'            => $this->itemModel->generateUniqueSlug($title, $id),
-			'item_type'       => $this->metadataService->resolveType(
-				$this->request->getPost('item_type'),
-				(string) $item['item_type']
-			),
+			'item_type' 	  => $this->itemMetadataService->resolveType(
+								 $this->request->getPost('item_type'),
+								 (string) $item['item_type']
+							     ),
 			'status'          => $status,
 			'metadata_schema' => $selectedSchema,
-			'metadata'        => json_encode(
-				$metadata,
-				JSON_UNESCAPED_UNICODE
-			),
+			'metadata_version' => (int) $schema['version'],
+			'metadata' => $this->metadataService->encode($metadata),
 		];
 
 		// Only lock managers may change the lock; others keep it untouched.
