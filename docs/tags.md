@@ -114,6 +114,8 @@ A Tag page only lists Items that:
 - Have `items.status = published`.
 - Belong to a Collection with `collections.visibility = public`.
 
+**Implementation note:** the current Tag page query does not explicitly filter `collections.deleted_at`. A soft-deleted Collection that still has `visibility = public` is therefore not guaranteed to be excluded from this listing. The public search query does apply the broader public scope, including the Collection deletion check. Treat this as a visibility edge case to address in the Tag controller rather than assuming all public discovery paths currently use identical filters.
+
 The public Item detail page links each displayed Tag to its Tag page. Tag names can also match a public search query. Search continues to apply the public Item scope, so matching a Tag name does not make a draft Item or an Item in a private Collection publicly discoverable.
 
 Unknown Tag slugs return a not-found response.
