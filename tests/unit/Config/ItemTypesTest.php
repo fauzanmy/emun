@@ -8,7 +8,8 @@ use CodeIgniter\Test\CIUnitTestCase;
 use Config\ItemTypes;
 
 /**
- * Keeps digital-object types separate from descriptive metadata schemas.
+ * Item types describe the kind of digital object only.
+ * Descriptive metadata lives in schema files (see MetadataSchemaManager).
  *
  * @internal
  */
@@ -16,48 +17,40 @@ final class ItemTypesTest extends CIUnitTestCase
 {
     public function testItemTypesDescribeDigitalObjectKinds(): void
     {
-        $config = new ItemTypes();
-
         $this->assertSame(
             ['document', 'image', 'audio', 'video', 'dataset'],
-            array_keys($config->types)
+            array_keys((new ItemTypes())->types)
         );
     }
 
-    public function testMetadataSchemaLabelsMatchSchemaDefinitions(): void
+    public function testItemTypesDoNotContainMetadataSchemas(): void
     {
-        $config = new ItemTypes();
+        $types = (new ItemTypes())->types;
 
-        $this->assertSame(
-            array_keys($config->schemaLabels),
-            array_keys($config->schemas)
-        );
-    }
-
-    public function testMetadataSchemasContainOnlyListOfFieldNames(): void
-    {
-        $config = new ItemTypes();
-
-        foreach ($config->schemas as $schema => $fields) {
-            $this->assertNotEmpty($fields, $schema);
-            $this->assertSame(array_values($fields), $fields, $schema);
-
-            foreach ($fields as $field) {
-                $this->assertIsString($field, $schema);
-                $this->assertNotSame('', $field, $schema);
-            }
+        foreach (['book', 'thesis', 'journal', 'general'] as $schema) {
+            $this->assertArrayNotHasKey($schema, $types);
         }
     }
 
-    public function testObjectTypesAndMetadataSchemasAreSeparateConcepts(): void
+    public function testResolveReturnsKnownType(): void
+    {
+        $this->assertSame('image', (new ItemTypes())->resolve('image'));
+    }
+
+    public function testResolveFallsBackForInvalidValues(): void
     {
         $config = new ItemTypes();
 
-        $this->assertNotSame(
-            array_keys($config->types),
-            array_keys($config->schemaLabels)
-        );
-        $this->assertArrayNotHasKey('book', $config->types);
-        $this->assertArrayNotHasKey('image', $config->schemaLabels);
+        foreach (['nonexistent', null, ['image'], 1, ''] as $value) {
+            $this->assertSame('document', $config->resolve($value));
+        }
+    }
+
+    public function testResolveUsesKnownFallbackAndIgnoresUnknownFallback(): void
+    {
+        $config = new ItemTypes();
+
+        $this->assertSame('audio', $config->resolve('x', 'audio'));
+        $this->assertSame('document', $config->resolve('x', 'ghost'));
     }
 }

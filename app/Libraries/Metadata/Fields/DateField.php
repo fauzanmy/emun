@@ -7,7 +7,7 @@ namespace App\Libraries\Metadata\Fields;
 use DateTimeImmutable;
 use DateTimeZone;
 
-class DateField implements FieldTypeInterface
+class DateField extends AbstractField
 {
     /**
      * Render date input.
@@ -143,15 +143,4 @@ class DateField implements FieldTypeInterface
         return $date->format('Y-m-d') === $value;
     }
 
-    /**
-     * Escape HTML output.
-     */
-    private function escape(string $value): string
-    {
-        return htmlspecialchars(
-            $value,
-            ENT_QUOTES | ENT_SUBSTITUTE,
-            'UTF-8'
-        );
-    }
 }

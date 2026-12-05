@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Commands;
 
-use App\Libraries\Metadata\MetadataSchemaManager;
 use App\Models\ItemModel;
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
@@ -19,7 +18,7 @@ class EmunSchemaCheck extends BaseCommand
 
     public function run(array $params)
     {
-        $schemaManager = new MetadataSchemaManager();
+        $schemaManager = service('metadataSchemas');
         $itemModel = new ItemModel();
 
         $allSchemas = $schemaManager->all();

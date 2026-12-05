@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries\Metadata\Fields;
 
-class NumberField implements FieldTypeInterface
+class NumberField extends AbstractField
 {
     /**
      * Render number input.
@@ -147,15 +147,4 @@ class NumberField implements FieldTypeInterface
         return $value;
     }
 
-    /**
-     * Escape HTML output.
-     */
-    private function escape(string $value): string
-    {
-        return htmlspecialchars(
-            $value,
-            ENT_QUOTES | ENT_SUBSTITUTE,
-            'UTF-8'
-        );
-    }
 }

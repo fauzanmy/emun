@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Commands;
 
-use App\Libraries\Metadata\MetadataSchemaManager;
 use App\Models\ItemModel;
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
@@ -38,7 +37,7 @@ class EmunSchemaDelete extends BaseCommand
             return;
         }
 
-        $schemaManager = new MetadataSchemaManager();
+        $schemaManager = service('metadataSchemas');
         $paths = $schemaManager->paths();
 
         $builtInFile = rtrim(

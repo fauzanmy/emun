@@ -2,6 +2,9 @@
 
 namespace Config;
 
+use App\Libraries\Metadata\Fields\FieldTypeRegistry;
+use App\Libraries\Metadata\MetadataSchemaManager;
+use App\Libraries\Metadata\MetadataService;
 use App\Libraries\Storage\StorageManager;
 use CodeIgniter\Config\BaseService;
 
@@ -31,5 +34,40 @@ class Services extends BaseService
 		}
 
 		return new StorageManager(config(Storage::class));
+	}
+
+	/**
+	 * Return the metadata schema manager.
+	 *
+	 * Shared so schema files are read from disk once per request.
+	 *
+	 * @param bool $getShared Whether to return the shared instance.
+	 */
+	public static function metadataSchemas(
+		bool $getShared = true
+	): MetadataSchemaManager {
+		if ($getShared) {
+			return static::getSharedInstance('metadataSchemas');
+		}
+
+		return new MetadataSchemaManager();
+	}
+
+	/**
+	 * Return the metadata service (schemas, normalization, validation, form).
+	 *
+	 * @param bool $getShared Whether to return the shared instance.
+	 */
+	public static function metadata(
+		bool $getShared = true
+	): MetadataService {
+		if ($getShared) {
+			return static::getSharedInstance('metadata');
+		}
+
+		return new MetadataService(
+			static::metadataSchemas(),
+			new FieldTypeRegistry()
+		);
 	}
 }

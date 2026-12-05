@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries\Metadata\Fields;
 
-class RepeaterField implements FieldTypeInterface
+class RepeaterField extends AbstractField
 {
     /**
      * Supported child field components.
@@ -134,14 +134,23 @@ class RepeaterField implements FieldTypeInterface
 
                 $childValue = $row[$childName] ?? null;
 
-                $normalizedRow[$childName] = $component->normalize(
+                $normalizedChild = $component->normalize(
                     $childValue,
                     $childField
                 );
+
+                // Do not store empty subfields (null, '' or []).
+                if (
+                    $normalizedChild !== null
+                    && $normalizedChild !== ''
+                    && $normalizedChild !== []
+                ) {
+                    $normalizedRow[$childName] = $normalizedChild;
+                }
             }
 
             // Remove completely empty rows.
-            if (! $this->isEmptyRow($normalizedRow)) {
+            if ($normalizedRow !== []) {
                 $normalizedRows[] = $normalizedRow;
             }
         }
@@ -258,31 +267,5 @@ class RepeaterField implements FieldTypeInterface
         }
 
         return $displayRows;
-    }
-
-    /**
-     * Determine whether a normalized row is completely empty.
-     */
-    private function isEmptyRow(array $row): bool
-    {
-        foreach ($row as $value) {
-            if ($value !== null && $value !== '' && $value !== []) {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /**
-     * Escape HTML output.
-     */
-    private function escape(string $value): string
-    {
-        return htmlspecialchars(
-            $value,
-            ENT_QUOTES | ENT_SUBSTITUTE,
-            'UTF-8'
-        );
     }
 }

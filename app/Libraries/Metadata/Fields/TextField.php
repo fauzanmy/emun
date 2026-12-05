@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries\Metadata\Fields;
 
-class TextField implements FieldTypeInterface
+class TextField extends AbstractField
 {
     /**
      * Render text input.
@@ -187,27 +187,5 @@ class TextField implements FieldTypeInterface
         array $field
     ): mixed {
         return $value;
-    }
-
-    /**
-     * Escape HTML output.
-     */
-    private function escape(string $value): string
-    {
-        return htmlspecialchars(
-            $value,
-            ENT_QUOTES | ENT_SUBSTITUTE,
-            'UTF-8'
-        );
-    }
-
-    /**
-     * Count characters, including multibyte UTF-8 characters.
-     */
-    private function length(string $value): int
-    {
-        return function_exists('mb_strlen')
-            ? mb_strlen($value, 'UTF-8')
-            : strlen($value);
     }
 }

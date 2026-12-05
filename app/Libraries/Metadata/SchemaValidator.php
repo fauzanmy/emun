@@ -13,7 +13,6 @@ class SchemaValidator
         'description',
         'version',
         'active',
-        'default_item_type',
         'fields',
     ];
 
@@ -51,16 +50,6 @@ class SchemaValidator
         'select',
         'checkbox',
     ];
-
-    /**
-     * Valid Item Types from Config\ItemTypes.
-     *
-     * @param array<string, string> $itemTypes
-     */
-    public function __construct(
-        private readonly array $itemTypes = []
-    ) {
-    }
 
     /**
      * Validate a complete schema definition.
@@ -104,17 +93,6 @@ class SchemaValidator
             && ! is_bool($schema['active'])
         ) {
             $errors[] = 'Schema active must be a boolean.';
-        }
-
-        if (array_key_exists('default_item_type', $schema)) {
-            $itemType = $schema['default_item_type'];
-
-            if (
-                ! is_string($itemType)
-                || ! array_key_exists($itemType, $this->itemTypes)
-            ) {
-                $errors[] = 'Schema default_item_type is not a valid Item Type.';
-            }
         }
 
         if (

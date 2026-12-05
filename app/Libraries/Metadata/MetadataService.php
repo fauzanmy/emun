@@ -193,6 +193,36 @@ class MetadataService
     }
 
     /**
+     * Render the form fields of a schema.
+     *
+     * @param list<array<string, mixed>> $fields
+     * @param array<string, mixed>       $values
+     */
+    public function renderForm(array $fields, array $values = []): string
+    {
+        $html = '';
+
+        foreach ($fields as $field) {
+            $name = $field['name'] ?? null;
+            $type = $field['type'] ?? null;
+
+            if (! is_string($name) || ! is_string($type)) {
+                continue;
+            }
+
+            $html .= $this->fieldTypes->get($type)->render(
+                'metadata[' . $name . ']',
+                $field,
+                array_key_exists($name, $values)
+                    ? $values[$name]
+                    : ($field['default'] ?? null)
+            );
+        }
+
+        return $html;
+    }
+
+    /**
      * Encode metadata as a JSON object.
      *
      * Casting to object ensures empty metadata is encoded as {}

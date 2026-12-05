@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries\Metadata\Fields;
 
-class CheckboxField implements FieldTypeInterface
+class CheckboxField extends AbstractField
 {
     /**
      * Render checkbox input.
@@ -124,15 +124,4 @@ class CheckboxField implements FieldTypeInterface
         return $value === true;
     }
 
-    /**
-     * Escape HTML output.
-     */
-    private function escape(string $value): string
-    {
-        return htmlspecialchars(
-            $value,
-            ENT_QUOTES | ENT_SUBSTITUTE,
-            'UTF-8'
-        );
-    }
 }

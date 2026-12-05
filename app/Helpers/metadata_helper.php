@@ -2,10 +2,6 @@
 
 declare(strict_types=1);
 
-use App\Libraries\Metadata\Fields\FieldTypeRegistry;
-use App\Libraries\Metadata\MetadataSchemaManager;
-use App\Libraries\Metadata\MetadataService;
-
 if (! function_exists('emun_metadata_context')) {
 	/**
 	 * Resolve metadata and schema for an item.
@@ -41,12 +37,8 @@ if (! function_exists('emun_metadata_context')) {
 			return $cache[$cacheKey];
 		}
 
-		$schemaManager = new MetadataSchemaManager();
-
-		$metadataService = new MetadataService(
-			$schemaManager,
-			new FieldTypeRegistry()
-		);
+		// Shared service: schema files are read once per request.
+		$metadataService = service('metadata');
 
 		$schema = $metadataService->getSchema($schemaKey, true);
 

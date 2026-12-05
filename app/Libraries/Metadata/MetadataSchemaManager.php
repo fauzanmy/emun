@@ -44,29 +44,10 @@ class MetadataSchemaManager
 		?SchemaValidator $validator = null
 	) {
 		$this->builtInPath = $builtInPath ?? APPPATH . 'Schemas';
-
-		if ($customPath !== null) {
-			$this->customPath = $this->resolvePath($customPath);
-		} else {
-			$configuredPath = function_exists('env')
-				? env('SCHEMAS_PATH', WRITEPATH . 'schemas')
-				: WRITEPATH . 'schemas';
-
-			$this->customPath = $this->resolvePath((string) $configuredPath);
-		}
-
-		if ($validator !== null) {
-			$this->validator = $validator;
-		} else {
-			$itemTypes = [];
-
-			if (function_exists('config')) {
-				$itemTypeConfig = config('ItemTypes');
-				$itemTypes = $itemTypeConfig->types ?? [];
-			}
-
-			$this->validator = new SchemaValidator($itemTypes);
-		}
+		$this->customPath  = $this->resolvePath(
+			$customPath ?? (string) env('SCHEMAS_PATH', WRITEPATH . 'schemas')
+		);
+		$this->validator   = $validator ?? new SchemaValidator();
 	}
 
 	/**
@@ -305,70 +286,22 @@ class MetadataSchemaManager
 				continue;
 			}
 
-			if (
-				! isset($definition['label'])
-				|| ! is_string($definition['label'])
-				|| trim($definition['label']) === ''
-			) {
-				$this->addWarning(
-					$file,
-					'Schema must have a non-empty label.'
-				);
-
-				continue;
-			}
-
-			if (
-				! isset($definition['fields'])
-				|| ! is_array($definition['fields'])
-				|| ! array_is_list($definition['fields'])
-			) {
-				$this->addWarning(
-					$file,
-					'Schema fields must be a JSON array.'
-				);
-
-				continue;
-			}
-
-			if (
-				isset($this->schemas[$key])
-				&& $source === 'custom'
-			) {
+			// Built-in schemas are loaded first and take priority.
+			if (isset($this->schemas[$key])) {
 				$this->addWarning(
 					$file,
 					'Custom schema conflicts with a built-in schema. Built-in schema takes priority.'
 				);
 
-				log_message(
-					'warning',
-					'Custom metadata schema "{key}" ignored because a built-in schema has the same key.',
-					['key' => $key]
-				);
-
 				continue;
 			}
 
-			$definition['key'] = $key;
-			$definition['source'] = $source;
-			$definition['path'] = $file;
-
-			$definition['version'] = isset($definition['version'])
-				&& is_int($definition['version'])
-				&& $definition['version'] > 0
-					? $definition['version']
-					: 1;
-
-			$definition['active'] = $definition['active'] ?? true;
-
-			if (! is_bool($definition['active'])) {
-				$this->addWarning(
-					$file,
-					'Schema active property must be a boolean.'
-				);
-
-				continue;
-			}
+			// SchemaValidator already guarantees the types of these values.
+			$definition['key']     = $key;
+			$definition['source']  = $source;
+			$definition['path']    = $file;
+			$definition['version'] ??= 1;
+			$definition['active']  ??= true;
 
 			$this->schemas[$key] = $definition;
 		}

@@ -16,14 +16,11 @@ use CodeIgniter\Exceptions\PageNotFoundException;
 
 use App\Libraries\ItemCoverManager;
 use App\Libraries\ItemFileUploader;
-use App\Libraries\ItemMetadataService;
 use App\Libraries\ItemPolicy;
 use App\Libraries\ItemPurger;
 
 use App\Libraries\Metadata\MetadataSchemaManager;
-use App\Libraries\Metadata\Fields\FieldTypeRegistry;
 use App\Libraries\Metadata\MetadataService;
-use App\Libraries\Metadata\Rendering\MetadataFormRenderer;
 
 use Config\ItemTypes;
 
@@ -41,15 +38,9 @@ class ItemController extends BaseController
 
 	protected StorageManager $storageManager;
 
-	protected ItemMetadataService $itemMetadataService;
-
 	protected MetadataSchemaManager $schemaManager;
 
 	protected MetadataService $metadataService;
-
-	protected FieldTypeRegistry $fieldTypeRegistry;
-
-	protected MetadataFormRenderer $metadataFormRenderer;
 
 	protected ItemPurger $itemPurger;
 
@@ -68,22 +59,8 @@ class ItemController extends BaseController
 		$this->fileUploader = new ItemFileUploader();
 		$this->storageManager = service('storage');
 
-		// Legacy service: temporarily retained for item type resolution.
-		$this->itemMetadataService = new ItemMetadataService();
-
-		// New metadata schema architecture.
-		$this->schemaManager = new MetadataSchemaManager();
-
-		$this->fieldTypeRegistry = new FieldTypeRegistry();
-
-		$this->metadataService = new MetadataService(
-			$this->schemaManager,
-			$this->fieldTypeRegistry
-		);
-
-		$this->metadataFormRenderer = new MetadataFormRenderer(
-			$this->fieldTypeRegistry
-		);
+		$this->schemaManager  = service('metadataSchemas');
+		$this->metadataService = service('metadata');
 
 		$this->itemPurger = new ItemPurger($this->storageManager);
 
@@ -487,7 +464,7 @@ class ItemController extends BaseController
 				? $oldMetadata
 				: [];
 
-			$metadataForms[$schemaKey] = $this->metadataFormRenderer->render(
+			$metadataForms[$schemaKey] = $this->metadataService->renderForm(
 				$schema['fields'] ?? [],
 				$values
 			);
@@ -601,7 +578,7 @@ class ItemController extends BaseController
 			'title'            => $title,
 			'description'      => $description !== '' ? $description : null,
 			'slug'             => $this->itemModel->generateUniqueSlug($title),
-			'item_type' 	   => $this->itemMetadataService->resolveType(
+			'item_type' 	   => config(ItemTypes::class)->resolve(
 									$this->request->getPost('item_type')
 								  ),
 			'status'		   => $status,
@@ -734,7 +711,7 @@ class ItemController extends BaseController
 				? $oldMetadata
 				: [];
 
-			$metadataForms[$schemaKey] = $this->metadataFormRenderer->render(
+			$metadataForms[$schemaKey] = $this->metadataService->renderForm(
 				$schema['fields'] ?? [],
 				$values
 			);
@@ -968,7 +945,7 @@ class ItemController extends BaseController
 			'title'           => $title,
 			'description'     => $description !== '' ? $description : null,
 			'slug'            => $this->itemModel->generateUniqueSlug($title, $id),
-			'item_type' 	  => $this->itemMetadataService->resolveType(
+			'item_type' 	  => config(ItemTypes::class)->resolve(
 								 $this->request->getPost('item_type'),
 								 (string) $item['item_type']
 							     ),

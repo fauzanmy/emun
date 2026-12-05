@@ -82,7 +82,7 @@ class Items extends BaseMigration
 
 			'metadata_schema' => [
 				'type'       => 'VARCHAR',
-				'constraint' => 100,
+				'constraint' => 64,
 				'null'       => true,
 			],
 

@@ -24,4 +24,16 @@ class ItemTypes extends BaseConfig
         'video'    => 'Video',
         'dataset'  => 'Dataset',
     ];
+
+    /**
+     * Resolve a submitted item type, falling back when it is unknown.
+     */
+    public function resolve(mixed $type, string $fallback = 'document'): string
+    {
+        if (is_string($type) && isset($this->types[$type])) {
+            return $type;
+        }
+
+        return isset($this->types[$fallback]) ? $fallback : 'document';
+    }
 }

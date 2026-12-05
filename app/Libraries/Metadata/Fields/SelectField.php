@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries\Metadata\Fields;
 
-class SelectField implements FieldTypeInterface
+class SelectField extends AbstractField
 {
     /**
      * Render select input.
@@ -276,15 +276,4 @@ class SelectField implements FieldTypeInterface
         return [null, ''];
     }
 
-    /**
-     * Escape HTML output.
-     */
-    private function escape(string $value): string
-    {
-        return htmlspecialchars(
-            $value,
-            ENT_QUOTES | ENT_SUBSTITUTE,
-            'UTF-8'
-        );
-    }
 }
