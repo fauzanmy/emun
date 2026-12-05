@@ -6,6 +6,9 @@ use App\Libraries\Metadata\Fields\FieldTypeRegistry;
 use App\Libraries\Metadata\MetadataSchemaManager;
 use App\Libraries\Metadata\MetadataService;
 use App\Libraries\Storage\StorageManager;
+use App\Libraries\Tags\TagService;
+use App\Models\ItemTagModel;
+use App\Models\TagModel;
 use CodeIgniter\Config\BaseService;
 
 /**
@@ -70,4 +73,23 @@ class Services extends BaseService
 			new FieldTypeRegistry()
 		);
 	}
+
+	/**
+	 * Return the tag management service.
+	 *
+	 * @param bool $getShared Whether to return the shared instance.
+	 */
+	public static function tags(
+		bool $getShared = true
+	): TagService {
+		if ($getShared) {
+			return static::getSharedInstance('tags');
+		}
+
+		return new TagService(
+			new TagModel(),
+			new ItemTagModel()
+		);
+	}
+
 }

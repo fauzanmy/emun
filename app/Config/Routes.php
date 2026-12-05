@@ -173,7 +173,46 @@ $routes->group('dash', ['filter' => 'auth'], static function ($routes) {
 		'filter' => 'permission:collections.delete',
 	]);
 
+	// ------------------------------------------------------------
+	// Tags
+	// ------------------------------------------------------------
 
+	// Index
+	$routes->get('tags', 'Dashboard\TagsController::index', [
+		'as'     => 'dashboard.tags.index',
+		'filter' => 'permission:tags.view',
+	]);
+
+	// Create
+	$routes->get('tags/create', 'Dashboard\TagsController::create', [
+		'as'     => 'dashboard.tags.create',
+		'filter' => 'permission:tags.create',
+	]);
+
+	// Store
+	$routes->post('tags', 'Dashboard\TagsController::store', [
+		'as'     => 'dashboard.tags.store',
+		'filter' => 'permission:tags.create',
+	]);
+
+	// Edit
+	$routes->get('tags/(:num)/edit', 'Dashboard\TagsController::edit/$1', [
+		'as'     => 'dashboard.tags.edit',
+		'filter' => 'permission:tags.edit',
+	]);
+
+	// Update
+	$routes->post('tags/(:num)', 'Dashboard\TagsController::update/$1', [
+		'as'     => 'dashboard.tags.update',
+		'filter' => 'permission:tags.edit',
+	]);
+
+	// Delete
+	$routes->post('tags/(:num)/delete', 'Dashboard\TagsController::delete/$1', [
+		'as'     => 'dashboard.tags.delete',
+		'filter' => 'permission:tags.delete',
+	]);
+	
 	// ------------------------------------------------------------
 	// Items
 	// ------------------------------------------------------------

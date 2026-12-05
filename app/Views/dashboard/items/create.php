@@ -16,6 +16,7 @@
  * @var array<string, string> $metadataForms
  * @var array<int, array<string, mixed>> $owners
  * @var string $selectedSchema
+ * @var array<int, array<string, mixed>> $tags
  */
 
 $selectedType = old('item_type', 'document');
@@ -29,6 +30,11 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 $canPublish = auth()->user()->can('items.publish');
 
 $canUnpublish = auth()->user()->can('items.unpublish');
+
+$canAssignTags = auth()->user()->can('tags.assign');
+
+$selectedTags = old('tags', []);
+$selectedTags = is_array($selectedTags) ? $selectedTags : [];
 
 ?>
 
@@ -96,6 +102,41 @@ $canUnpublish = auth()->user()->can('items.unpublish');
 				Short description. Maximum 200 characters.
 			</small>
 		</p>
+
+		<?php if ($canAssignTags): ?>
+
+			<p>
+				<label for="tags">Tags</label><br>
+
+				<select
+					name="tags[]"
+					id="tags"
+					multiple
+					size="5">
+
+					<?php foreach ($tags as $tag): ?>
+						<option
+							value="<?= esc($tag['id']) ?>"
+							<?= in_array(
+								(string) $tag['id'],
+								array_map('strval', $selectedTags),
+								true
+							) ? 'selected' : '' ?>>
+							<?= esc($tag['name']) ?>
+						</option>
+					<?php endforeach ?>
+
+				</select>
+
+				<br>
+
+				<small>
+					Hold Ctrl (Windows/Linux) or Command (macOS)
+					to select multiple tags.
+				</small>
+			</p>
+
+		<?php endif ?>
 
 		<?php if ($canAssignOwner): ?>
 

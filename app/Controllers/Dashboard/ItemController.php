@@ -476,8 +476,11 @@ class ItemController extends BaseController
 			'schemas'        => $schemas,
 			'metadataForms'  => $metadataForms,
 			'selectedSchema' => $selectedSchema,
-			'owners' => $this->canAssignOwner()
+			'owners'         => $this->canAssignOwner()
 				? $this->getOwnerAccounts()
+				: [],
+			'tags'           => auth()->user()->can('tags.assign')
+				? service('tags')->getAllTags()
 				: [],
 		]);
 	}
@@ -570,6 +573,45 @@ class ItemController extends BaseController
 		$metadata = $preparedMetadata['metadata'];
 		$schema = $preparedMetadata['schema'];
 
+		$canAssignTags = auth()->user()->can('tags.assign');
+		$tagIds = [];
+
+		if ($canAssignTags) {
+			$submittedTagIds = $this->request->getPost('tags');
+
+			if ($submittedTagIds === null) {
+				$submittedTagIds = [];
+			}
+
+			if (! is_array($submittedTagIds)) {
+				return redirect()
+					->back()
+					->withInput()
+					->with('errors', [
+						'tags' => 'Invalid tag selection.',
+					]);
+			}
+
+			foreach ($submittedTagIds as $tagId) {
+				if (
+					! is_scalar($tagId)
+					|| ! ctype_digit((string) $tagId)
+					|| (int) $tagId < 1
+				) {
+					return redirect()
+						->back()
+						->withInput()
+						->with('errors', [
+							'tags' => 'Invalid tag selection.',
+						]);
+				}
+
+				$tagIds[] = (int) $tagId;
+			}
+
+			$tagIds = array_values(array_unique($tagIds));
+		}
+
 		$data = [
 			'ulid'             => generate_ulid(),
 			'collection_id'    => $collectionId,
@@ -587,14 +629,63 @@ class ItemController extends BaseController
 			'metadata'         => $this->metadataService->encode($metadata),
 		];
 
-		if (! $this->itemModel->insert($data)) {
+		$db = db_connect();
+
+		$db->transBegin();
+
+		try {
+			if (! $this->itemModel->insert($data)) {
+				$errors = $this->itemModel->errors();
+
+				$db->transRollback();
+
+				return redirect()
+					->back()
+					->withInput()
+					->with('errors', $errors);
+			}
+
+			$itemId = (int) $this->itemModel->getInsertID();
+
+			if (
+				$canAssignTags
+				&& ! service('tags')->syncItemTags($itemId, $tagIds)
+			) {
+				$db->transRollback();
+
+				return redirect()
+					->back()
+					->withInput()
+					->with('errors', [
+						'tags' => 'Failed to save item tags. Please try again.',
+					]);
+			}
+
+			if ($db->transStatus() === false) {
+				$db->transRollback();
+
+				return redirect()
+					->back()
+					->withInput()
+					->with('error', 'Failed to save item. Please try again.');
+			}
+
+			$db->transCommit();
+
+		} catch (\Throwable $e) {
+			$db->transRollback();
+
+			log_message(
+				'error',
+				'Failed to create item or sync tags: {message}',
+				['message' => $e->getMessage()]
+			);
+
 			return redirect()
 				->back()
 				->withInput()
-				->with('errors', $this->itemModel->errors());
+				->with('error', 'Failed to save item. Please try again.');
 		}
-
-		$itemId = (int) $this->itemModel->getInsertID();
 
 		$cover = $this->request->getFile('cover');
 
@@ -738,7 +829,27 @@ class ItemController extends BaseController
 				(string) $manualCover['disk'],
 				(string) $manualCover['path']
 			)] ?? 1;
+
+			$canAssignTags = $user->can('tags.assign');
+
+			$tags = $canAssignTags
+				? service('tags')->getAllTags()
+				: [];
+
+			$selectedTags = $canAssignTags
+				? service('tags')->getItemTagIds($id)
+				: [];
 		}
+
+		$canAssignTags = $user->can('tags.assign');
+
+		$tags = $canAssignTags
+			? service('tags')->getAllTags()
+			: [];
+
+		$selectedTags = $canAssignTags
+			? service('tags')->getItemTagIds($id)
+			: [];
 
 		return view('dashboard/items/edit', [
 			'item'             => $item,
@@ -748,6 +859,9 @@ class ItemController extends BaseController
 			'metadataForms'    => $metadataForms,
 			'schemaUnavailable' => $schemaUnavailable,
 			'selectedSchema'   => $selectedSchema,
+			'canAssignTags' 	=> $canAssignTags,
+			'tags'          	=> $tags,
+			'selectedTags'  	=> $selectedTags,
 			'manualCover'      => $manualCover,
 			'coverImage'       => $coverImage,
 			'canUseLibrary'    => $canUseLibrary,
@@ -936,6 +1050,45 @@ class ItemController extends BaseController
 		$metadata = $preparedMetadata['metadata'];
 		$schema = $preparedMetadata['schema'];
 
+		$canAssignTags = auth()->user()->can('tags.assign');
+		$tagIds = [];
+
+		if ($canAssignTags) {
+			$submittedTagIds = $this->request->getPost('tags');
+
+			if ($submittedTagIds === null) {
+				$submittedTagIds = [];
+			}
+
+			if (! is_array($submittedTagIds)) {
+				return redirect()
+					->back()
+					->withInput()
+					->with('errors', [
+						'tags' => 'Invalid tag selection.',
+					]);
+			}
+
+			foreach ($submittedTagIds as $tagId) {
+				if (
+					! is_scalar($tagId)
+					|| ! ctype_digit((string) $tagId)
+					|| (int) $tagId < 1
+				) {
+					return redirect()
+						->back()
+						->withInput()
+						->with('errors', [
+							'tags' => 'Invalid tag selection.',
+						]);
+				}
+
+				$tagIds[] = (int) $tagId;
+			}
+
+			$tagIds = array_values(array_unique($tagIds));
+		}
+
 		$title = $this->postString('title');
 		$description = $this->postString('description');
 
@@ -960,11 +1113,57 @@ class ItemController extends BaseController
 			$data['is_locked'] = (bool) $this->request->getPost('is_locked');
 		}
 
-		if (! $this->itemModel->update($id, $data)) {
+		$db = db_connect();
+		$db->transBegin();
+
+		try {
+			if (! $this->itemModel->update($id, $data)) {
+				$errors = $this->itemModel->errors();
+
+				$db->transRollback();
+
+				return redirect()
+					->back()
+					->withInput()
+					->with('errors', $errors);
+			}
+
+			if (
+				$canAssignTags
+				&& ! service('tags')->syncItemTags($id, $tagIds)
+			) {
+				$db->transRollback();
+
+				return redirect()
+					->back()
+					->withInput()
+					->with('errors', [
+						'tags' => 'Failed to save item tags. Please try again.',
+					]);
+			}
+
+			if ($db->transStatus() === false) {
+				$db->transRollback();
+
+				return redirect()
+					->back()
+					->withInput()
+					->with('error', 'Failed to update item. Please try again.');
+			}
+
+			$db->transCommit();
+		} catch (\Throwable $e) {
+			$db->transRollback();
+
+			log_message(
+				'error',
+				'Failed to update item or synchronize tags: ' . $e->getMessage()
+			);
+
 			return redirect()
 				->back()
 				->withInput()
-				->with('errors', $this->itemModel->errors());
+				->with('error', 'Failed to update item. Please try again.');
 		}
 
 		$outcome = $this->coverManager->apply(

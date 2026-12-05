@@ -94,6 +94,13 @@ class AuthGroups extends ShieldAuthGroups
 		'items.force_delete'  => 'Permanently delete items',
 		'items.bulk'         => 'Execute bulk item operations',
 
+		// Tags
+		'tags.view'   => 'View tag management list',
+		'tags.create' => 'Create tags',
+		'tags.edit'   => 'Edit tags',
+		'tags.delete' => 'Delete tags',
+		'tags.assign' => 'Assign existing tags to items',
+
 		// Files
 		'files.manage.all'   => 'Manage files of all manageable items',
 		'files.manage.own'   => 'Manage files of own items',
@@ -161,6 +168,13 @@ class AuthGroups extends ShieldAuthGroups
 			'items.force_delete',
 			'items.bulk',
 
+			// Tags
+			'tags.view',
+			'tags.create',
+			'tags.edit',
+			'tags.delete',
+			'tags.assign',
+
 			// Files
 			'files.manage.all',
 			'files.manage.own',
@@ -215,6 +229,13 @@ class AuthGroups extends ShieldAuthGroups
 			'items.restore',
 			'items.bulk',
 
+			// Tags
+			'tags.view',
+			'tags.create',
+			'tags.edit',
+			'tags.delete',
+			'tags.assign',
+
 			// Files
 			'files.manage.all',
 			'files.upload.batch',
@@ -260,6 +281,13 @@ class AuthGroups extends ShieldAuthGroups
 			'items.restore',
 			'items.bulk',
 
+			// Tags
+			'tags.view',
+			'tags.create',
+			'tags.edit',
+			'tags.delete',
+			'tags.assign',
+
 			// Files
 			'files.manage.all',
 			'files.upload.batch',
@@ -281,6 +309,9 @@ class AuthGroups extends ShieldAuthGroups
 			'items.view.own',
 			'items.create',
 			'items.edit.own',
+			
+			// Tags
+			'tags.assign',
 
 			// Files
 			'files.manage.own',
