@@ -14,5 +14,5 @@ class Emun extends BaseConfig
     /**
 	* Current Emun application version.
 	*/
-    public string $version = '0.7.0';
+    public string $version = '0.7.1';
 }
