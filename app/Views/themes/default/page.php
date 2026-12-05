@@ -22,16 +22,16 @@
 
 
 <?php
-$thumbnailMetadata = [];
+	$thumbnailMetadata = [];
 
-if ($thumbnail !== null) {
-    $thumbnailMetadata = \App\Models\ItemFileModel::decodeMetadata(
-        $thumbnail['metadata'] ?? null
-    );
-}
+	if ($thumbnail !== null) {
+		$thumbnailMetadata = \App\Models\ItemFileModel::decodeMetadata(
+			$thumbnail['metadata'] ?? null
+		);
+	}
 
-$thumbnailWidth = (int) ($thumbnailMetadata['width'] ?? 0);
-$thumbnailHeight = (int) ($thumbnailMetadata['height'] ?? 0);
+	$thumbnailWidth = (int) ($thumbnailMetadata['width'] ?? 0);
+	$thumbnailHeight = (int) ($thumbnailMetadata['height'] ?? 0);
 ?>
 
 <main class="site-main max-w-7xl mx-auto space-y-8">
@@ -102,6 +102,25 @@ $thumbnailHeight = (int) ($thumbnailMetadata['height'] ?? 0);
 
 			<?php if (! empty($item['description'])) : ?>
 				<p class="description"><?= esc($item['description']) ?></p>
+			<?php endif ?>
+
+			<?php if (! empty($tags)) : ?>
+				<div class="item-tags">
+					<h2 class="text-sm font-semibold mb-2">Tags</h2>
+
+					<ul class="flex flex-wrap gap-2">
+						<?php foreach ($tags as $tag) : ?>
+							<li>
+								<a
+									href="<?= url_to('emun.tags.show', $tag['slug']) ?>"
+									class="inline-block rounded-full border px-3 py-1 text-sm hover:bg-blaga-100 dark:hover:bg-blaga-800"
+								>
+									<?= esc($tag['name']) ?>
+								</a>
+							</li>
+						<?php endforeach ?>
+					</ul>
+				</div>
 			<?php endif ?>
 
 			<!-- Description -->

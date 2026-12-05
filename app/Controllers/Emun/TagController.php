@@ -1,0 +1,64 @@
+<?php
+
+namespace App\Controllers\Emun;
+
+use App\Controllers\BaseController;
+use App\Models\ItemModel;
+use App\Models\ItemFileModel;
+use CodeIgniter\Exceptions\PageNotFoundException;
+
+class TagController extends BaseController
+{
+    /**
+     * Display published items associated with a public tag.
+     */
+    public function show(string $slug): string
+    {
+        $tag = service('tags')->getTagBySlug($slug);
+
+        if ($tag === null) {
+            throw PageNotFoundException::forPageNotFound();
+        }
+
+        $items = (new ItemModel())
+            ->select('items.*')
+            ->join(
+                'item_tags',
+                'item_tags.item_id = items.id',
+                'inner'
+            )
+            ->join(
+                'collections',
+                'collections.id = items.collection_id',
+                'inner'
+            )
+            ->where('item_tags.tag_id', (int) $tag['id'])
+            ->where('items.status', 'published')
+            ->where('collections.visibility', 'public')
+            ->orderBy('items.created_at', 'DESC')
+            ->orderBy('items.title', 'ASC')
+            ->findAll();
+
+        if ($items !== []) {
+            $itemIds = array_column($items, 'id');
+
+            $thumbnails = (new ItemFileModel())
+                ->findPreferredThumbnails($itemIds);
+
+            foreach ($items as &$item) {
+                $item['thumbnail'] =
+                    $thumbnails[(int) $item['id']] ?? null;
+            }
+
+            unset($item);
+        }
+
+        helper('theme');
+
+        return view(theme_view('tag'), [
+            'pageTitle' => $tag['name'],
+            'tag'       => $tag,
+            'items'     => $items,
+        ]);
+    }
+}

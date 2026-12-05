@@ -77,10 +77,23 @@ class SearchController extends BaseController
 					->like('items.title', $keyword)
 
 					->orLike('collections.name', $keyword)
+
 					->orWhere(
 						'LOWER(CAST(items.metadata AS ' . $metadataCastType . ')) LIKE',
 						'%' . strtolower($keyword) . '%'
 					)
+
+					// Search by tag name without duplicating items.
+					->orWhereIn('items.id', static function ($subquery) use ($keyword) {
+						$subquery
+							->select('item_tags.item_id')
+							->from('item_tags')
+							->join(
+								'tags',
+								'tags.id = item_tags.tag_id'
+							)
+							->like('tags.name', $keyword);
+					})
 				->groupEnd();
 		}
 

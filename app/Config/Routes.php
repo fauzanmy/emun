@@ -37,6 +37,11 @@ $routes->get('collections/(:segment)', 'Emun\CollectionController::show/$1', [
 	'as' => 'emun.collections.show',
 ]);
 
+// Render single tag page (Public)
+$routes->get('tags/(:segment)', 'Emun\TagController::show/$1', [
+    'as' => 'emun.tags.show',
+]);
+
 // Render single item page (Public)
 $routes->get('items/(:segment)', 'Emun\ItemController::show/$1', [
 	'as' => 'emun.items.show',
