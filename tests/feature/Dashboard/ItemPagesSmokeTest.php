@@ -68,6 +68,7 @@ final class ItemPagesSmokeTest extends CIUnitTestCase
 	|--------------------------------------------------------------------------
 	*/
 
+
 	private function createUser(string $group): User
 	{
 		$users = auth()->getProvider();
@@ -82,10 +83,14 @@ final class ItemPagesSmokeTest extends CIUnitTestCase
 		$user = $users->findById($users->getInsertID());
 
 		$user->activate();
+
+		$user = $users->findById($user->id);
+
 		$user->addGroup($group);
 
-		return $user;
+		return $users->findById($user->id);
 	}
+
 
 	private function createItem(int $ownerId): int
 	{

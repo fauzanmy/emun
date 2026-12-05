@@ -21,7 +21,7 @@ final class ItemPurgerTest extends CIUnitTestCase
 	protected $namespace   = null;
 	protected $migrate     = true;
 	protected $migrateOnce = true;
-	protected $refresh     = false;
+	protected $refresh     = true;
 
 	private string $root;
 	private ItemPurger $purger;
