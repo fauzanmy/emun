@@ -233,6 +233,30 @@ Permission registry ini menjadi referensi utama untuk konfigurasi Groups dan Per
 
 Permission tambahan dapat ditambahkan ketika fitur baru membutuhkan kontrol akses yang berbeda.
 
+### 3.2 Implemented Tag Permissions
+
+The Tag module is implemented and uses the following permissions in `app/Config/AuthGroups.php`:
+
+| Permission | Purpose |
+|---|---|
+| `tags.view` | View the dashboard Tag list. |
+| `tags.create` | Create Tags. |
+| `tags.edit` | Rename Tags. |
+| `tags.delete` | Delete Tags. |
+| `tags.assign` | Assign existing Tags to Items. |
+
+The current group assignment is:
+
+| Group | View / Create / Edit / Delete | Assign to Items |
+|---|---|---|
+| `superadmin` | Yes | Yes |
+| `admin` | Yes | Yes |
+| `editor` | Yes | Yes |
+| `author` | No | Yes |
+| `user` | No | No |
+
+Dashboard Tag routes enforce the corresponding permission individually. The Tag menu is a visibility convenience based on `tags.view`; direct requests remain protected by route filters. Authors can assign existing Tags without gaining access to Tag CRUD.
+
 ---
 
 ## 4. Role Permission Matrix
@@ -304,7 +328,16 @@ Admin cannot delete users, regardless of their role.
 | Upload settings | ✓ | ✓ | — | — | — |
 | Analytics and tracking code | ✓ | — | — | — | — |
 
-### 4.6 System
+### 4.6 Tags (Implemented)
+
+| Feature | Superadmin | Admin | Editor | Author | User |
+|---|---|---|---|---|---|
+| Manage Tag catalogue | ✓ | ✓ | ✓ | — | — |
+| Assign existing Tags to Items | ✓ | ✓ | ✓ | ✓ | — |
+
+This is the current Tag permission matrix, not a proposed future rule. See [Tags](../tags.md) for the full feature behavior.
+
+### 4.7 System
 
 | Feature | Superadmin | Admin | Editor | Author | User |
 |---|---|---|---|---|---|
@@ -312,7 +345,7 @@ Admin cannot delete users, regardless of their role.
 | Backup | ✓ | — | — | — | — |
 | Restore | ✓ | — | — | — | — |
 
-### 4.7 Public Access
+### 4.8 Public Access
 
 Public repository content is not restricted to authenticated users.
 
@@ -844,9 +877,17 @@ Minimum test coverage:
 - Only Superadmin can manage themes.
 - Only Superadmin can execute backup and restore operations.
 
+### Tags
+
+- Superadmin, Admin, and Editor can manage the Tag catalogue.
+- Author can assign existing Tags when creating or editing an Item.
+- Author cannot create, rename, or delete Tags.
+- User cannot manage or assign Tags.
+- Direct Tag management routes reject users without their corresponding permissions.
+
 ### Public Repository
 
-- Guest can view published public content.
+- Guest can view published public content and public Tag pages.
 - Guest cannot view draft or pending items.
 - Private and internal collections remain protected.
 - Public file downloads cannot bypass item visibility rules.
