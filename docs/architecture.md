@@ -409,7 +409,6 @@ The search engine operates on repository content.
 Search sources include:
 
 * Item titles
-* Item descriptions
 * Collection names
 * Metadata fields
 * Tag names
