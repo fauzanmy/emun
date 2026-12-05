@@ -22,11 +22,26 @@ Examples of permissions include:
 - `profile.view`, `profile.edit`, `profile.password`
 - `collections.view`, `collections.create`, `collections.edit`, `collections.delete`
 - `items.view.all`, `items.view.own`, `items.create`, `items.edit.all`, `items.edit.own`, `items.publish`
+- `tags.view`, `tags.create`, `tags.edit`, `tags.delete`, `tags.assign`
 - `files.manage.all`, `files.manage.own`
 - `users.view`, `users.create`, `users.manage_roles`, `users.activate`
 - `settings.general`, `settings.registration`, `settings.analytics`, `themes.manage`
 
 The complete permission catalogue and group matrix are maintained in `app/Config/AuthGroups.php`.
+
+### Tag permissions
+
+Tag management is available to the `superadmin`, `admin`, and `editor` groups. The `author` group receives only `tags.assign`, which allows Authors to select existing Tags on their own Item forms without managing the shared Tag catalogue. The `user` group has no Tag permissions.
+
+| Permission | Superadmin | Admin | Editor | Author | User |
+|---|---|---|---|---|---|
+| `tags.view` | ✓ | ✓ | ✓ | — | — |
+| `tags.create` | ✓ | ✓ | ✓ | — | — |
+| `tags.edit` | ✓ | ✓ | ✓ | — | — |
+| `tags.delete` | ✓ | ✓ | ✓ | — | — |
+| `tags.assign` | ✓ | ✓ | ✓ | ✓ | — |
+
+See [Tags](tags.md) for the Tag workflow and data model.
 
 ## Managing Users
 
