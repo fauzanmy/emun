@@ -66,7 +66,7 @@ class Services extends BaseService
 		}
 
 		return new MetadataService(
-			static::metadataSchemas(),
+			static::metadataSchemas($getShared),
 			new FieldTypeRegistry()
 		);
 	}
