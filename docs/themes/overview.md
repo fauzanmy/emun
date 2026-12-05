@@ -128,41 +128,30 @@ These templates allow themes to customize specific repository views.
 
 ---
 
-# Theme Resolver
+# Template Resolution
 
-Emun uses a fallback-based resolver.
+The current `theme_view()` helper resolves templates only within the active theme.
 
 Resolution order:
 
-```text
-Active Theme
-        ↓
-Default Theme
-```
+1. Use the requested template when it exists in the active theme.
+2. Otherwise, use that same theme's `layout.php`.
+3. If neither file exists, throw a `RuntimeException`.
+
+It does **not** fall back to the equivalent template in the bundled `default` theme.
 
 Example:
 
 ```text
-rembele/
+app/Views/themes/rembele/
+├── theme.json
 ├── layout.php
 └── home.php
-
-default/
-├── page.php
-├── section.php
-└── search.php
 ```
 
-Result:
+If the active theme does not contain `search.php`, the resolver returns `themes/rembele/layout`, not `themes/default/search`.
 
-```text
-home.php    → rembele/home.php
-page.php    → default/page.php
-section.php → default/section.php
-search.php  → default/search.php
-```
-
-This allows developers to create lightweight themes without duplicating every template file.
+A usable active theme therefore needs `theme.json` and `layout.php`. Individual page templates and partials can be added as needed, but a missing requested template is rendered through the active theme's layout fallback.
 
 ---
 

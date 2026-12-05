@@ -2,31 +2,30 @@
 
 /**
  * @file app/Views/dashboard/items/edit.php
- * 
+ *
  * @var array<string, mixed> $item
  * @var array<int, array<string, mixed>> $collections
  * @var array<string, string> $itemTypes
- * @var array<string, array<int, string>> $metadataFields
+ * @var array<string, array<string, mixed>> $schemas
+ * @var array<string, string> $metadataForms
+ * @var bool $schemaUnavailable
  * @var bool $canUseLibrary
  * @var int $coverUsageCount
- * @var array<string, array<int, string>> $owners
+ * @var array<int, array<string, mixed>> $owners
  * @var string $selectedSchema
  */
-$metadata = [];
 
-if (! empty($item['metadata'])) {
-	$metadata = json_decode($item['metadata'], true) ?? [];
-}
-
-$selectedSchema = old(
-	'metadata_schema',
-	$item['metadata_schema']
-		?? $item['item_type']
-		?? 'general'
+$selectedType = old(
+    'item_type',
+    $item['item_type'] ?? 'document'
 );
 
-if (! array_key_exists($selectedSchema, $itemTypes)) {
-	$selectedSchema = 'general';
+if (! array_key_exists($selectedType, $itemTypes)) {
+    $selectedType = 'document';
+}
+
+if (! array_key_exists($selectedType, $itemTypes)) {
+	$selectedType = 'document';
 }
 
 $canAssignOwner = auth()->user()->can('items.assign_owner');
@@ -112,9 +111,7 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 				<select
 					name="owner_id"
 					id="owner_id"
-					data-owner-account>
-
-					<option value="">No Emun account</option>
+					required>
 
 					<?php foreach ($owners as $owner): ?>
 						<option
@@ -126,22 +123,6 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 						</option>
 					<?php endforeach ?>
 				</select>
-			</p>
-
-			<p>
-				<label for="creator">Owner Name (Manual)</label><br>
-
-				<input
-					type="text"
-					name="creator"
-					id="creator"
-					maxlength="255"
-					value="<?= esc(old('creator', $item['creator'] ?? '')) ?>"
-					data-owner-manual>
-
-				<small>
-					Fill this field when the owner does not have an Emun account.
-				</small>
 			</p>
 
 		<?php endif ?>
@@ -272,7 +253,7 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 				<?php foreach ($itemTypes as $value => $label) : ?>
 					<option
 						value="<?= esc($value) ?>"
-						<?= $selectedSchema === $value
+						<?= $selectedType === $value
 							? 'selected'
 							: '' ?>>
 						<?= esc($label) ?>
@@ -286,56 +267,84 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 
 			<select
 				name="metadata_schema"
-				data-item-schema>
-				<?php foreach ($itemTypes as $value => $label) : ?>
+				data-item-schema
+				required>
+
+				<?php if ($schemaUnavailable) : ?>
+					<option
+						value="<?= esc($selectedSchema) ?>"
+						selected>
+						Unavailable schema (<?= esc($selectedSchema) ?>)
+					</option>
+				<?php endif ?>
+
+				<?php foreach ($schemas as $value => $schema) : ?>
 					<option
 						value="<?= esc($value) ?>"
 						<?= $selectedSchema === $value
 							? 'selected'
 							: '' ?>>
-						<?= esc($label) ?>
+
+						<?= esc($schema['label'] ?? $value) ?>
+
+						<?= empty($schema['active']) ? ' (inactive)' : '' ?>
 					</option>
 				<?php endforeach ?>
 			</select>
+
+			<?php if ($schemaUnavailable) : ?>
+				<br>
+				<small>
+					The current metadata schema is unavailable.
+					Select an active schema before saving this item.
+				</small>
+			<?php endif ?>
 		</p>
 
 		<h3>Metadata</h3>
 
-		<?php foreach ($metadataFields as $itemType => $fields) : ?>
+		<?php foreach ($metadataForms as $schemaKey => $formHtml) : ?>
 			<div
-				data-metadata-group="<?= esc($itemType) ?>"
-				<?= $selectedSchema === $itemType ? '' : 'hidden' ?>>
-				<?php foreach ($fields as $field) : ?>
-					<p>
-						<label>
-							<?= esc(ucwords(str_replace('_', ' ', $field))) ?>
-						</label>
-						<br>
+				data-metadata-group="<?= esc($schemaKey) ?>"
+				<?= $selectedSchema === $schemaKey ? '' : 'hidden' ?>>
 
-						<input
-							type="text"
-							name="metadata[<?= esc($field) ?>]"
-							value="<?= esc(old('metadata.' . $field, $metadata[$field] ?? '')) ?>"
-							<?= $selectedSchema === $itemType ? '' : 'disabled' ?>>
-					</p>
-				<?php endforeach ?>
+				<?= $formHtml ?>
+
 			</div>
 		<?php endforeach ?>
 
-		<p>
-			<label>Item Date</label><br>
-
-			<input
-				type="date"
-				name="item_date"
-				value="<?= old('item_date', $item['item_date']) ?>">
-		</p>
+		<?php if ($schemaUnavailable) : ?>
+			<p>
+				<em>
+					Metadata fields cannot be rendered because the current schema
+					is unavailable.
+				</em>
+			</p>
+		<?php endif ?>
 
 		<p>
 			<label>Status</label><br>
 
+			<?php
+			$currentStatus = (string) $item['status'];
+			$canPublish    = auth()->user()->can('items.publish');
+			$canUnpublish  = auth()->user()->can('items.unpublish');
+
+			// Mirror ItemController::resolveStatus(): offer only the current
+			// status and the transitions this user is allowed to make.
+			$allowedStatuses = array_filter(
+				['draft', 'published', 'archived'],
+				static fn (string $status): bool => match ($status) {
+					$currentStatus => true,
+					'published'    => $canPublish,
+					'archived'     => $canUnpublish,
+					default        => $currentStatus !== 'published' || $canUnpublish,
+				}
+			);
+			?>
+
 			<select name="status">
-				<?php foreach (['draft', 'published', 'archived'] as $status) : ?>
+				<?php foreach ($allowedStatuses as $status) : ?>
 					<option
 						value="<?= esc($status) ?>"
 						<?= old('status', $item['status']) === $status
@@ -346,6 +355,28 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 				<?php endforeach ?>
 			</select>
 		</p>
+
+		<?php if (! empty($canLock)) : ?>
+			<?php
+			// old() cannot tell "unchecked" from "absent": use the previous
+			// submission only when one exists.
+			$lockChecked = old('title') !== null
+				? (bool) old('is_locked')
+				: ! empty($isLocked);
+			?>
+
+			<p>
+				<label>
+					<input
+						type="checkbox"
+						name="is_locked"
+						value="1"
+						<?= $lockChecked ? 'checked' : '' ?>
+					>
+					Lock item (owners cannot edit the item or its files)
+				</label>
+			</p>
+		<?php endif ?>
 
 		<button type="submit">
 			Update
@@ -369,64 +400,27 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 
 <script>
 
-	(function () {
-		const accountSelect = document.querySelector('[data-owner-account]');
-		const manualInput = document.querySelector('[data-owner-manual]');
-
-		if (!accountSelect || !manualInput) {
-			return;
-		}
-
-		function syncOwnerFields() {
-			const hasAccount = accountSelect.value !== '';
-
-			manualInput.disabled = hasAccount;
-			manualInput.required = !hasAccount;
-
-			if (hasAccount) {
-				manualInput.value = '';
-			}
-		}
-
-		accountSelect.addEventListener('change', syncOwnerFields);
-
-		syncOwnerFields();
-	}());
-
 	(function() {
-		const typeSelect = document.querySelector('[data-item-schema]');
+		const schemaSelect = document.querySelector('[data-item-schema]');
 		const groups = document.querySelectorAll('[data-metadata-group]');
 
-		if (!typeSelect || groups.length === 0) {
+		if (!schemaSelect || groups.length === 0) {
 			return;
 		}
 
 		function syncMetadataFields() {
-			const activeValues = {};
-
 			groups.forEach(function(group) {
-				group.querySelectorAll('input:not(:disabled), select:not(:disabled), textarea:not(:disabled)')
-					.forEach(function(input) {
-						activeValues[input.name] = input.value;
-					});
-			});
-
-			groups.forEach(function(group) {
-				const isActive = group.dataset.metadataGroup === typeSelect.value;
+				const isActive = group.dataset.metadataGroup === schemaSelect.value;
 
 				group.hidden = !isActive;
 
 				group.querySelectorAll('input, select, textarea').forEach(function(input) {
 					input.disabled = !isActive;
-
-					if (isActive && Object.prototype.hasOwnProperty.call(activeValues, input.name)) {
-						input.value = activeValues[input.name];
-					}
 				});
 			});
 		}
 
-		typeSelect.addEventListener('change', syncMetadataFields);
+		schemaSelect.addEventListener('change', syncMetadataFields);
 		syncMetadataFields();
 	}());
 

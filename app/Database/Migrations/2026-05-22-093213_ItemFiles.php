@@ -50,6 +50,14 @@ class ItemFiles extends BaseMigration
 				'default' => false,
 			],
 
+			// Access policy. Enforced only for original and attachment files.
+			'access' => [
+				'type'       => 'VARCHAR',
+				'constraint' => 20,
+				'default'    => 'public',
+				'null'       => false,
+			],
+
 			'disk' => [
 				'type'       => 'VARCHAR',
 				'constraint' => 50,
@@ -134,6 +142,19 @@ class ItemFiles extends BaseMigration
 					'original',
 					'thumbnail',
 					'attachment'
+				)
+			)
+		");
+
+		// CHECK constraint for file access
+		$this->db->query("
+			ALTER TABLE item_files
+			ADD CONSTRAINT chk_item_files_access
+			CHECK (
+				access IN (
+					'public',
+					'authenticated',
+					'private'
 				)
 			)
 		");

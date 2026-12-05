@@ -2,9 +2,9 @@
 
 This document describes the architecture, design principles, conventions, and development rules of the Emun Dashboard.
 
-The Dashboard is the administrative interface used to manage repository content, files, themes, settings, and future system modules.
+The Dashboard is the administrative interface used to manage repository content, files, themes, settings, and system modules.
 
-This document serves as the primary reference for all dashboard development.
+This document serves as the primary reference for dashboard development.
 
 ---
 
@@ -62,13 +62,16 @@ Dashboard
 └── Settings
 ```
 
-Planned modules:
+The Metadata Schema System supports metadata management for Items. It is implemented through schema definitions, validation, metadata services, and dashboard forms rather than being a separate top-level Dashboard module.
+
+The Sitemap is a public-facing feature. Its configuration is managed through Site Settings; it is not a separate Dashboard module.
+
+Future modules may include:
 
 ```text
 Dashboard
 ├── Activity
-├── Tags
-├── Metadata Profiles
+├── Tag Manager
 ├── REST API
 └── Auto Update
 ```
@@ -117,6 +120,8 @@ Bad:
 ```
 
 Using route names prevents broken links when routes change.
+
+Public endpoints, such as the Sitemap, belong to the public-facing route architecture rather than the `/dash` route group.
 
 ---
 
@@ -319,6 +324,8 @@ Examples:
 ThemeManager
 SearchService
 MetadataService
+MetadataSchemaManager
+SchemaValidator
 ```
 
 Services should be reusable across:
@@ -326,6 +333,36 @@ Services should be reusable across:
 * Controllers
 * Commands
 * Future APIs
+
+The Metadata Schema System follows this principle by separating schema discovery, validation, and metadata processing from the dashboard views.
+
+---
+
+# Metadata Schema System
+
+Emun uses JSON-based metadata schemas to define the metadata fields available for repository Items.
+
+Schema definitions are separated into two locations:
+
+```text
+app/Schemas/          Built-in schemas (read-only)
+writable/schemas/     Custom schemas
+```
+
+The schema system is separate from the Item Type system:
+
+* `item_type` identifies the kind of repository object.
+* `metadata_schema` identifies the schema used to describe its metadata.
+
+These values serve different purposes and should not be treated as interchangeable.
+
+The schema system provides metadata field definitions and validation. Dashboard forms are rendered from the selected schema.
+
+For the full schema format, validation rules, CLI commands, and operational behavior, see:
+
+```text
+docs/metadata-schemas.md
+```
 
 ---
 
@@ -390,6 +427,8 @@ Services:
 ```text
 ThemeManager
 SearchService
+MetadataService
+MetadataSchemaManager
 ```
 
 Use predictable naming whenever possible.
@@ -527,6 +566,7 @@ Theme Upload
 File Upload
 Slug Input
 Route Parameters
+Metadata Input
 ```
 
 Invalid input should fail early.
@@ -535,17 +575,18 @@ Invalid input should fail early.
 
 # Future Dashboard Modules
 
-Planned modules:
+Potential future modules:
 
 ```text
 Activity Dashboard
-Metadata Profiles
 Tag Manager
 REST API Manager
 Auto Update
 ```
 
-These modules should follow the same dashboard architecture and layout contract.
+The Metadata Schema System is already implemented and should not be listed as a planned module.
+
+Future modules should follow the same dashboard architecture and layout contract.
 
 No module should introduce a separate layout system.
 
@@ -588,5 +629,7 @@ Route Names
         ↓
 Validation First
 ```
+
+The Metadata Schema System extends Item metadata management without introducing a separate Dashboard module. Site Settings also provide configuration for public-facing features such as the Sitemap.
 
 Following these principles ensures that all dashboard modules remain consistent, maintainable, and easy to extend as Emun continues to grow.

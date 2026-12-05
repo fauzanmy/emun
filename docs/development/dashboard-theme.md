@@ -460,7 +460,6 @@ Actions
 Cards provide better visual organization for:
 
 * Themes
-* Metadata Profiles
 * Future Plugins
 
 Tables remain appropriate for:
@@ -468,6 +467,8 @@ Tables remain appropriate for:
 * Collections
 * Items
 * Files
+
+Item metadata forms are rendered according to the selected Metadata Schema. They belong to the Items management workflow and do not require a separate Metadata Profiles card or Dashboard module.
 
 ---
 

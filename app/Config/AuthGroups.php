@@ -88,6 +88,7 @@ class AuthGroups extends ShieldAuthGroups
 		'items.edit.own'     => 'Edit own items',
 		'items.publish'      => 'Publish items',
 		'items.unpublish'    => 'Unpublish items',
+		'items.lock'         => 'Lock and unlock items',
 		'items.delete'       => 'Soft delete items',
 		'items.restore'      => 'Restore soft-deleted items',
 		'items.force_delete'  => 'Permanently delete items',
@@ -97,6 +98,7 @@ class AuthGroups extends ShieldAuthGroups
 		'files.manage.all'   => 'Manage files of all manageable items',
 		'files.manage.own'   => 'Manage files of own items',
 		'files.upload.batch' => 'Upload multiple files in a batch',
+		'files.access.private' => 'Access private files',
 
 		// Collections
 		'collections.view'   => 'View collection management list',
@@ -153,6 +155,7 @@ class AuthGroups extends ShieldAuthGroups
 			'items.edit.own',
 			'items.publish',
 			'items.unpublish',
+			'items.lock',
 			'items.delete',
 			'items.restore',
 			'items.force_delete',
@@ -162,6 +165,7 @@ class AuthGroups extends ShieldAuthGroups
 			'files.manage.all',
 			'files.manage.own',
 			'files.upload.batch',
+			'files.access.private',
 
 			// Collections
 			'collections.view',
@@ -204,6 +208,8 @@ class AuthGroups extends ShieldAuthGroups
 			'items.edit.all',
 			'items.publish',
 			'items.unpublish',
+			'items.lock',
+			'items.unpublish',
 			'items.delete',
 			'items.force_delete',
 			'items.restore',
@@ -212,6 +218,7 @@ class AuthGroups extends ShieldAuthGroups
 			// Files
 			'files.manage.all',
 			'files.upload.batch',
+			'files.access.private',
 
 			// Collections
 			'collections.view',
@@ -247,6 +254,8 @@ class AuthGroups extends ShieldAuthGroups
 			'items.edit.all',
 			'items.publish',
 			'items.unpublish',
+			'items.lock',
+			'items.unpublish',
 			'items.delete',
 			'items.restore',
 			'items.bulk',
@@ -275,6 +284,7 @@ class AuthGroups extends ShieldAuthGroups
 
 			// Files
 			'files.manage.own',
+			'files.access.private',
 		],
 
 		'user' => [

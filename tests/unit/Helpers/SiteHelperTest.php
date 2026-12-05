@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\App\Helpers;
+namespace Tests\Unit\Helpers;
 
 use CodeIgniter\Test\CIUnitTestCase;
 

@@ -43,7 +43,11 @@
 	"scripts": {
 		"pre-autoload-dump": [
 			"Aws\\Script\\Composer\\Composer::removeUnusedServices"
-		]
+		],
+		"test": "@php vendor/bin/phpunit",
+		"test:unit": "@php vendor/bin/phpunit --testsuite Unit",
+		"test:integration": "@php vendor/bin/phpunit --testsuite Integration",
+		"test:feature": "@php vendor/bin/phpunit --testsuite Feature"
 	},
 	"extra": {
 		"aws/aws-sdk-php": [

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\App\Libraries;
+namespace Tests\Unit\Libraries;
 
 use App\Libraries\SiteAssetException;
 use App\Libraries\SiteAssetManager;

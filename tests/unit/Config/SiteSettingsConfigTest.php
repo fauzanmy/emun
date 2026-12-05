@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Tests\App\Config;
+namespace Tests\Unit\Config;
 
 use CodeIgniter\Test\CIUnitTestCase;
 use Config\AuthGroups;
@@ -71,10 +71,6 @@ final class SiteSettingsConfigTest extends CIUnitTestCase
 	public function testStoredValuesAreNeverReplacedByDefaults(): void
 	{
 		// Fresh installation: defaults from Config\Site apply.
-		$default = (new Site())->recentItems;
-
-		$this->assertSame('Emun', setting('Site.siteTitle'));
-		$this->assertSame($default, setting('Site.recentItems'));		// Fresh installation: defaults from Config\Site apply.
 		$default = (new Site())->recentItems;
 
 		$this->assertSame('Emun', setting('Site.siteTitle'));

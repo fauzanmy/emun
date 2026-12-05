@@ -105,6 +105,7 @@ The `item_files` table records the storage and descriptive information for each 
 | `original_name` | Sanitized client filename |
 | `stored_name` | Random generated storage filename |
 | `is_primary` | Marks the primary original file where applicable |
+| `access` | Public access policy for `original` and `attachment` files |
 | `disk` | Storage disk name, such as `local` or `s3` |
 | `path` | Relative path on that disk |
 | `mime_type` | Detected MIME type |
@@ -123,6 +124,24 @@ The valid `kind` values are:
 | `attachment` | Additional file associated with an Item |
 
 There is no separate `preview` kind. A manual cover is stored as `kind = thumbnail`, just like an automatically generated thumbnail. The source is distinguished through metadata.
+
+
+### Per-file access policy
+
+The `access` column applies only to `original` and `attachment` records:
+
+| Value | Public endpoint behavior |
+|---|---|
+| `public` | Available when the parent Item is published and its Collection is public. |
+| `authenticated` | Requires the same public Item and Collection conditions, plus an authenticated user session. |
+| `private` | Requires an authenticated user with `files.access.private` and permission to view the parent Item (`items.view.all`, or `items.view.own` when the user owns it). |
+
+Missing or unrecognized access values are treated as `private` (fail-closed).
+
+The `thumbnail` kind is intentionally excluded from per-file access control. Thumbnails are decorative UI assets: they are always stored with public access semantics and are delivered through the public thumbnail synchronization mechanism. The synchronizer still publishes a thumbnail copy only when its parent Item is published and belongs to a public Collection. Do not store confidential source documents as thumbnails.
+
+The public file endpoints enforce both the parent Item/Collection visibility and the file's access policy. Knowing a file ID or URL does not bypass these checks. Dashboard file management is a separate authorization path and requires the relevant `files.manage.all` or `files.manage.own` permission.
+
 
 ### Image metadata
 

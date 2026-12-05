@@ -61,10 +61,6 @@
 						<h3 class="font-semibold line-clamp-2 leading-tight"><?= esc($item['title']) ?></h3>
 
 						<ul class="text-sm space-y-0.5">						
-						
-							<?php if (! empty($item['creator'])) : ?>
-								<li><?= esc($item['creator']) ?></li>
-							<?php endif ?>
 
 							<li class="text-">
 								Collection:

@@ -71,7 +71,95 @@ Historical Archive Document
 
 Items contain metadata and files.
 
-Each item belongs to a collection.
+A published Item belongs to a Collection. Draft Items created by the draft-first upload workflow may temporarily have `collection_id = NULL` until the author completes the record.
+
+An Item separates two independent concepts:
+
+- `item_type` describes the digital object kind, such as `document`, `image`, `audio`, `video`, or `dataset`.
+- `metadata_schema` identifies the metadata structure used to catalogue the Item.
+
+These values serve different purposes. An Item's type does not determine its metadata schema. For example, a book record can describe a document file while using a metadata schema intended for book cataloguing.
+
+The available Item Types are defined in `app/Config/ItemTypes.php`. Metadata schemas are managed separately through the Metadata Schema System.
+
+---
+
+## Metadata Schema System
+
+Emun uses a JSON-based metadata schema system to define the metadata fields available when creating and editing Items.
+
+The system separates schema definitions from repository records and does not require a database table for schema definitions.
+
+### Schema locations
+
+Schema definitions are loaded from two locations:
+
+```text
+app/Schemas/
+    Built-in schemas
+
+writable/schemas/
+    Custom schemas
+```
+
+The custom schema directory can be changed through the `SCHEMAS_PATH` environment configuration.
+
+Built-in schemas are read-only application resources. Custom schemas are stored in the writable directory so administrators can maintain additional schemas without modifying application source files.
+
+When both locations contain the same schema key, the built-in schema takes precedence. Invalid schema files are skipped and logged rather than being loaded as active schemas.
+
+### Schema selection and storage
+
+The selected schema key is stored in the Item's `metadata_schema` column. The metadata values themselves are stored as JSON in the `metadata` column.
+
+The existing `item_type` and `metadata_schema` columns remain separate:
+
+```text
+item_type
+    Identifies the digital object kind.
+
+metadata_schema
+    Identifies the metadata structure.
+
+metadata
+    Stores the Item's metadata values as JSON.
+```
+
+Schema definitions describe the fields and validation rules used by the application. They are not stored as individual database records.
+
+### Metadata behavior
+
+Metadata updates use merge behavior rather than replacing the entire JSON object:
+
+- Submitted known fields are normalized and validated.
+- An omitted field retains its existing value.
+- An explicitly empty submitted field removes that key.
+- Unknown existing metadata keys are preserved.
+- Required-field validation is applied when publishing, not when saving drafts or processing bulk uploads.
+
+This allows draft records to remain incomplete while preserving metadata that may not be part of the currently active schema.
+
+### Schema availability
+
+An inactive schema can remain associated with existing Items. Those Items can still display their stored metadata, and the existing schema selection can be retained when editing.
+
+If an Item references an unknown schema, the application can use the general schema as a display fallback while preserving the original `metadata_schema` value. Updating such an Item requires selecting a valid active schema explicitly.
+
+The fallback is intended for display; it does not silently replace the schema key stored on the Item.
+
+### Schema management
+
+The schema system provides CLI commands for inspection and maintenance:
+
+```bash
+php spark emun:schema:list
+php spark emun:schema:check [key]
+php spark emun:schema:delete <key>
+```
+
+Custom schema deletion is restricted. A schema cannot be deleted while it is referenced by an Item, including soft-deleted Items.
+
+For the JSON format, supported field types, validation limits, and operational details, see [Metadata Schemas](metadata-schemas.md).
 
 ---
 
@@ -89,7 +177,7 @@ ZIP Archive
 Office Document
 ```
 
-An item may contain multiple files.
+An Item may contain multiple files.
 
 ---
 
@@ -109,6 +197,8 @@ Publish
 Public Discovery
 ```
 
+Draft-first upload also allows files to be uploaded before the author completes the Item record. Such draft Items may temporarily exist without a Collection.
+
 This flow keeps repository management straightforward while supporting a wide variety of use cases.
 
 ---
@@ -127,7 +217,7 @@ Public Repository
 
 Administrators manage content through the Dashboard.
 
-Visitors access content through public-facing pages.
+Visitors access published content through public-facing pages.
 
 ---
 
@@ -151,7 +241,7 @@ Collection page.
 /items/{slug}
 ```
 
-Repository item page.
+Repository Item page.
 
 ```text
 /search
@@ -274,13 +364,23 @@ Allowed kinds are:
 
 A manual cover is not a separate `preview` kind. Both manual and generated thumbnails use `kind = thumbnail`; `metadata.source` distinguishes `manual` from `generated`.
 
+Per-file access is stored in `item_files.access` for `original` and `attachment` records. Supported values are `public`, `authenticated`, and `private`. Thumbnails are decorative assets and are not subject to this per-file policy; public thumbnail delivery still depends on the parent Item being published and its Collection being public.
+
 For supported raster images, metadata may contain `width`, `height`, and `format`. Thumbnail records also include `source`. Metadata is nullable and is not populated with image dimensions for non-image files.
 
 ### Thumbnail delivery
 
 The master thumbnail remains on the storage disk recorded in `item_files`. A delivery copy is synchronized to `public/uploads/thumbnails/` only when the Item is published and its Collection is public. This public copy is generated output, not the authoritative master file.
 
-Use `php spark thumbnails:sync` to rebuild/synchronize public thumbnail copies after a restore or when required. See [Storage and File Management](storage.md) for disk configuration, upload paths, thumbnail generation, and operational details.
+Use:
+
+```bash
+php spark thumbnails:sync
+```
+
+to rebuild or synchronize public thumbnail copies after a restore or when required.
+
+See [Storage and File Management](storage.md) for disk configuration, upload paths, thumbnail generation, and operational details.
 
 ---
 
@@ -323,7 +423,7 @@ Bookmarks
 Activity Metrics
 ```
 
-Counters are stored separately from repository content to keep item records lightweight.
+Counters are stored separately from repository content to keep Item records lightweight.
 
 ---
 
@@ -336,12 +436,12 @@ The configured groups are:
 - `superadmin` — complete site control
 - `admin` — day-to-day administration
 - `editor` — repository review and content management
-- `author` — creates and manages own items
+- `author` — creates and manages own Items
 - `user` — basic dashboard and profile access
 
 Permissions are declared centrally in `app/Config/AuthGroups.php` and mapped to groups. Examples include `items.view.all`, `items.view.own`, `items.edit.own`, `users.create`, `users.manage_roles`, `users.activate`, and `themes.manage`.
 
-Item and file operations also apply ownership-aware checks. A user's group alone does not grant access to every record; the relevant permission and item ownership determine the allowed operation.
+Item and file operations also apply ownership-aware checks. A user's group alone does not grant access to every record; the relevant permission and Item ownership determine the allowed operation.
 
 See [User Management and Account Activation](user-management.md) for the dashboard account lifecycle.
 
@@ -371,11 +471,11 @@ The permanent marker is created only after the first super administrator has bee
 
 # Security Principles
 
-Emun follows several security principles:
+Emun follows several security principles.
 
 ## Separation of Public and Private Resources
 
-Templates:
+Theme templates:
 
 ```text
 app/Views/
@@ -383,13 +483,14 @@ app/Views/
 
 are never publicly accessible.
 
-Only published assets are exposed:
+Only published assets are exposed through public directories such as:
 
 ```text
 public/themes/
+public/uploads/thumbnails/
 ```
 
----
+Private repository files are delivered through application-controlled file operations and access checks.
 
 ## Slug-Based Routing
 
@@ -407,8 +508,6 @@ instead of:
 /items/123
 ```
 
----
-
 ## Validation First
 
 Repository operations follow a validation-first approach.
@@ -416,7 +515,8 @@ Repository operations follow a validation-first approach.
 Examples:
 
 * Theme validation
-* Metadata validation
+* Metadata schema validation
+* Metadata value validation
 * Upload validation
 * Route parameter validation
 * Permission checks and ownership validation
@@ -432,14 +532,15 @@ Planned components include:
 
 ```text
 REST API
-Advanced Metadata Profiles
 Full Text Search
 Auto Update
 Tag System
 Activity Dashboard
 ```
 
-These features will extend Emun while preserving the core repository model:
+The Metadata Schema System is part of the current architecture and is documented in [Metadata Schemas](metadata-schemas.md).
+
+Future components will extend Emun while preserving the core repository model:
 
 ```text
 Collection

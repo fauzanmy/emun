@@ -106,12 +106,6 @@
                                 </p>
                             <?php endif ?>
 
-                            <?php if (! empty($item['item_date'])) : ?>
-                                <p class="text-sm text-blaga-500">
-                                    <?= esc($item['item_date']) ?>
-                                </p>
-                            <?php endif ?>
-
                         </div>
 
                     </article>

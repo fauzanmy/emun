@@ -49,6 +49,22 @@ Informasi yang diperoleh sejauh tersedia:
 
 Deteksi `item_type` dilakukan berdasarkan MIME type dan pemetaan format yang didukung.
 
+`item_type` and `metadata_schema` are separate fields with separate purposes:
+
+- `item_type` identifies the digital object, such as `document`, `image`, `audio`, `video`, or `dataset`.
+- `metadata_schema` identifies the metadata structure used to describe the Item.
+
+Do not use metadata schema keys as `item_type` values.
+
+Metadata schemas are dynamically discovered from:
+
+```text
+app/Schemas/          Built-in schemas (read-only)
+writable/schemas/     Custom schemas
+```
+
+The built-in schema currently includes `general`. Additional schema keys depend on the available custom schema definitions. Do not maintain a hardcoded list of schema keys in the upload workflow.
+
 Informasi yang tidak dapat diperoleh tidak boleh dibuat-buat.
 
 ### 2.3 Create Draft Items
@@ -61,11 +77,9 @@ Nilai awal:
 |---|---|
 | `title` | Nama file tanpa ekstensi, dirapikan |
 | `collection_id` | `NULL` |
-| `creator` | `NULL` |
 | `item_type` | Hasil deteksi file |
 | `metadata_schema` | `NULL` |
 | `metadata` | `NULL` atau kosong sesuai representasi model |
-| `item_date` | `NULL` |
 | `status` | `draft` |
 
 Title sementara dapat diedit oleh pengguna.
@@ -98,8 +112,6 @@ Informasi yang dapat dilengkapi:
 
 - Title.
 - Collection.
-- Creator.
-- Item Date.
 - Item Type jika diperlukan.
 - Metadata Schema.
 - Metadata.
@@ -108,6 +120,8 @@ Informasi yang dapat dilengkapi:
 Collection dipilih dari Collection yang sudah tersedia dan dapat diakses pengguna.
 
 Metadata fields ditampilkan berdasarkan Metadata Schema yang dipilih.
+
+Schema yang tersedia berasal dari schema aktif yang ditemukan oleh Metadata Schema System. Pengguna tidak boleh mengandalkan daftar schema yang ditulis secara statis di dalam workflow upload.
 
 Pengguna dapat menyimpan perubahan tanpa harus memublikasikan Item.
 
@@ -142,9 +156,8 @@ Kebijakan yang direncanakan:
 
 - `items.title` tetap memiliki nilai, menggunakan nama file sebagai judul sementara.
 - `items.collection_id` harus dapat bernilai `NULL` untuk draft.
-- `items.creator` dan `items.item_date` dapat kosong pada draft.
 - `items.status` menggunakan nilai `draft`, `published`, atau `archived`.
-- `metadata_schema` dan `metadata` tetap mengikuti struktur yang sudah ada.
+- `metadata_schema` dan `metadata` mengikuti struktur metadata Item yang sudah ada. Draft hasil upload dapat belum memiliki schema maupun metadata.
 
 Tidak mengubah atau menghapus data Item lama.
 
@@ -175,15 +188,15 @@ Setiap file diproses secara independen.
 
 Urutan untuk setiap file:
 
-1. Validate uploaded file.
-2. Inspect file information.
-3. Generate temporary title from original filename.
-4. Determine item type.
-5. Store original file.
-6. Create Draft Item.
-7. Create original `item_files` record.
-8. Generate automatic thumbnail when supported.
-9. Return the created Draft Item or file-specific error.
+1. Validate the uploaded file and detect its actual MIME type.
+2. Inspect file information and calculate the checksum/metadata.
+3. Generate a temporary title from the original filename.
+4. Determine the digital-object `item_type`.
+5. Create the Draft Item with `collection_id = NULL`, `metadata_schema = NULL`, and `status = draft`.
+6. Store the original object and create its `item_files` record.
+7. Generate an automatic thumbnail when supported.
+8. If storing the original file fails, remove the Draft Item created for that file.
+9. Return the created Draft Item or a file-specific error.
 
 Implementasi harus menjaga konsistensi antara database Item, database File, dan filesystem.
 
@@ -192,6 +205,15 @@ Jika proses penyimpanan gagal di tengah jalan, lakukan cleanup terhadap record a
 Jangan membatalkan hasil file lain yang sudah berhasil.
 
 ## 6. Security and Visibility Contract
+
+Per-file access policy is stored on `item_files.access` for `original` and `attachment` only:
+
+- `public` requires a published Item in a public Collection.
+- `authenticated` requires those same visibility conditions and a logged-in user.
+- `private` requires `files.access.private` plus permission to view the parent Item.
+- Missing or invalid values are treated as private.
+
+The `thumbnail` kind is decorative and is not governed by per-file access control. Its public delivery copy is synchronized only for a published Item in a public Collection.
 
 - Upload hanya tersedia bagi pengguna yang berwenang.
 - Validasi MIME type dilakukan di server.
@@ -217,9 +239,14 @@ Prioritas implementasi:
 - Pertahankan route naming yang konsisten.
 - Hindari Service, Entity, Helper, atau Library baru kecuali benar-benar diperlukan.
 
-Jangan melakukan refactor besar terhadap arsitektur Collection, Item, File, dan Metadata sebagai bagian dari pekerjaan ini.
+Metadata Schema System sudah menjadi bagian dari arsitektur metadata Item. Workflow Draft-first harus menggunakan pemisahan yang sudah berlaku:
 
-Pemisahan `item_type` dan `metadata_schema` merupakan pembahasan desain terpisah dan tidak menjadi prasyarat fitur upload Draft-first.
+- `item_type` untuk mengidentifikasi jenis objek digital.
+- `metadata_schema` untuk menentukan struktur metadata.
+
+Jangan mengembalikan fungsi ganda `item_type` sebagai pemilih metadata schema.
+
+Pekerjaan Draft-first tidak memerlukan redesign terhadap arsitektur Collection, Item, File, dan Metadata.
 
 ## 8. Implementation Scope
 

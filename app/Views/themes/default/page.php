@@ -1,13 +1,14 @@
 <?php
 	/**
 	 * @file app/Views/theme/default/page.php
-	 * 
+	 *
 	 * Displays the detail page for a single post item
-	 * 
+	 *
 	 * @var array<string, mixed> $item
 	 * @var array<string, mixed> $collection
 	 * @var array<int, array<string, mixed>> $files
-	 * @var array<int, array<string, mixed>> $thumbnail
+	 * @var array<string, mixed>|null $thumbnail
+	 * @var array<string, mixed> $counter
 	 */
 ?>
 
@@ -117,20 +118,6 @@ $thumbnailHeight = (int) ($thumbnailMetadata['height'] ?? 0);
 						<dt class="w-32 font-bold">Type</dt>
 						<dd><?= esc(ucwords(str_replace('_', ' ', $item['item_type']))) ?></dd>
 					</div>
-
-					<?php if (! empty($item['creator'])) : ?>
-					<div class="description-list-item flex">
-						<dt class="w-32 font-bold">Creator</dt>
-						<dd><?= esc($item['creator']) ?></dd>
-					</div>
-					<?php endif ?>
-
-					<?php if (! empty($item['item_date'])) : ?>
-					<div class="description-list-item flex">
-						<dt class="w-32 font-bold">Date</dt>
-						<dd><?= esc($item['item_date']) ?></dd>
-					</div>
-					<?php endif ?>
 					
 					<?php if (auth()->loggedIn()) : ?>
 					<div class="description-list-item flex">
@@ -168,9 +155,19 @@ $thumbnailHeight = (int) ($thumbnailMetadata['height'] ?? 0);
 							<?php endif ?>
 						</p>
 
-						<a class="btn hover:text-primary" href="<?= url_to('emun.download', $file['id']) ?>">
-							Download
-						</a>
+						<?php $state = $file['access_state'] ?? 'allow'; ?>
+
+						<?php if ($state === 'allow') : ?>
+							<a class="btn hover:text-primary" href="<?= url_to('emun.download', $file['id']) ?>">
+								Download
+							</a>
+						<?php elseif ($state === 'login') : ?>
+							<a class="btn hover:text-primary" href="<?= url_to('emun.download', $file['id']) ?>">
+								Log in to download
+							</a>
+						<?php else : ?>
+							<span class="text-sm">Restricted</span>
+						<?php endif ?>
 
 					<?php endforeach ?>
 
@@ -181,34 +178,38 @@ $thumbnailHeight = (int) ($thumbnailMetadata['height'] ?? 0);
 			<!-- Metadata -->
 			<div class="item-metadata">
 
-				<?php if (! empty($item['metadata'])) : ?>
+				<?php $metadataFields = item_metadata($item); ?>
 
-					<?php
-						$metadata = json_decode((string) $item['metadata'], true);
-					?>
+				<?php if ($metadataFields !== []) : ?>
 
-					<?php if (is_array($metadata) && $metadata !== []) : ?>
-						
-						<h2 class="item-subtitle text-lg font-bold mb-3">Metadata</h2>
+					<h2 class="item-subtitle text-lg font-bold mb-3">
+						Metadata
+					</h2>
 
-						<dl class="description-list flex flex-col space-y-2">
-							<?php foreach ($metadata as $key => $value) : ?>
-								<?php if (! is_scalar($value) || $value === '') continue; ?>
+					<dl class="description-list flex flex-col space-y-2">
 
-								<div class="description-list-item flex">
-									<dt class="w-32 shrink-0 font-bold">
-										<?= esc(ucwords(str_replace(['_', '-'], ' ', $key))) ?>
-									</dt>
-									<dd>
-										<?= esc((string) $value) ?>
-									</dd>
-								</div>
-							<?php endforeach ?>
-						</dl>
-					<?php endif ?>
+						<?php foreach ($metadataFields as $field) : ?>
+
+							<div class="description-list-item flex">
+
+								<dt class="w-32 shrink-0 font-bold">
+									<?= esc($field['label']) ?>
+								</dt>
+
+								<dd>
+									<?= metadata_value_html($field['value']) ?>
+								</dd>
+
+							</div>
+
+						<?php endforeach ?>
+
+					</dl>
 
 				<?php endif ?>
+
 			</div>
+
 		</div>
 	</div>
 </main>

@@ -1,8 +1,8 @@
 # Dashboard View Variables
 
-This document defines the standard variables available to Dashboard views.
+This document defines the standard variables available to Emun Dashboard views.
 
-The purpose of this document is to establish a consistent naming convention and predictable data structures across all Dashboard modules.
+The purpose is to establish consistent naming conventions and predictable data structures across Dashboard modules.
 
 Dashboard views should rely on documented variables instead of undocumented controller behavior.
 
@@ -23,69 +23,52 @@ without knowing its structure.
 Good:
 
 ```php
-<?= esc($pageTitle) ?>
+<?= esc($title) ?>
 ```
 
 with a documented variable contract.
 
 All Dashboard variables should:
 
-* Use descriptive names
-* Follow consistent structures
-* Remain stable across releases
-* Be documented before use
+- Use descriptive names.
+- Follow consistent structures.
+- Remain stable across releases where possible.
+- Be documented when introduced or changed.
+- Match the data actually passed by their controllers.
+
+Not every variable described as a shared convention is automatically available in every view. A view should only use variables explicitly passed by its controller or provided by the framework.
 
 ---
 
 # Naming Conventions
 
-Use:
+Use descriptive names.
+
+Good:
 
 ```php
 $pageTitle
+$activeTheme
+$collections
+$metadataForms
 ```
 
-instead of:
+Avoid generic names:
 
 ```php
 $title
-```
-
-Use:
-
-```php
-$activeTheme
-```
-
-instead of:
-
-```php
-$theme
-```
-
-Use:
-
-```php
-$collections
-```
-
-instead of:
-
-```php
 $data
+$result
+$row
 ```
 
-Variable names should describe their purpose.
+Generic names may still be used when they are part of an existing controller contract, such as `$title` in the Settings and File modules. Do not rename established variables without updating the corresponding controller and view contracts.
 
 ---
 
-# Global Variables
+# Shared and Layout Variables
 
-These variables may be used by multiple Dashboard modules.
-
----
-
-## $pageTitle
+## `$title`
 
 Type:
 
@@ -93,27 +76,37 @@ Type:
 string
 ```
 
-Purpose:
+Used by several Dashboard controllers as the page heading.
 
-Page heading and browser title.
+The Dashboard header partial also reads `$title`.
 
-Example:
+This variable is explicitly passed by modules such as Settings and Files. It is not guaranteed to exist in every Dashboard view unless the controller supplies it.
 
-```php
-$pageTitle = 'Themes';
-```
+## `$subtitle`
 
-Usage:
+Type:
 
 ```php
-<h1><?= esc($pageTitle) ?></h1>
+string
 ```
 
-Recommended for all Dashboard pages.
+Optional page description or supporting heading text.
 
----
+The Settings controller passes `$subtitle` to its view.
 
-## $pageDescription
+## `$pageTitle`
+
+Type:
+
+```php
+string
+```
+
+Reserved naming convention for future or newly developed Dashboard pages.
+
+It is not a universal variable automatically injected into every Dashboard view.
+
+## `$pageDescription`
 
 Type:
 
@@ -121,28 +114,9 @@ Type:
 string|null
 ```
 
-Purpose:
+Reserved naming convention for an optional page description.
 
-Optional page description.
-
-Example:
-
-```php
-$pageDescription =
-    'Manage frontend themes.';
-```
-
-Usage:
-
-```php
-<p>
-    <?= esc($pageDescription) ?>
-</p>
-```
-
----
-
-## $breadcrumbs
+## `$breadcrumbs`
 
 Type:
 
@@ -150,7 +124,9 @@ Type:
 array<int,array<string,string>>
 ```
 
-Structure:
+Reserved structure for future breadcrumb navigation.
+
+Example:
 
 ```php
 [
@@ -158,13 +134,11 @@ Structure:
         'label' => 'Dashboard',
         'url' => '/dash',
     ],
+    [
+        'label' => 'Themes',
+        'url' => '/dash/themes',
+    ],
 ]
-```
-
-Future use:
-
-```text
-Breadcrumb Navigation
 ```
 
 ---
@@ -177,9 +151,7 @@ Used by:
 dashboard/themes/*
 ```
 
----
-
-## $activeTheme
+## `$activeTheme`
 
 Type:
 
@@ -187,27 +159,17 @@ Type:
 string
 ```
 
+Purpose:
+
+The currently activated theme slug.
+
 Example:
 
 ```php
-'default'
+$activeTheme = 'default';
 ```
 
-Purpose:
-
-Currently activated theme slug.
-
-Usage:
-
-```php
-if (
-    $activeTheme === $theme['slug']
-)
-```
-
----
-
-## $themes
+## `$themes`
 
 Type:
 
@@ -215,27 +177,24 @@ Type:
 array<int,array<string,mixed>>
 ```
 
+Purpose:
+
+List of discovered themes.
+
 Structure:
 
 ```php
 [
     [
         'slug' => string,
-
         'name' => string,
-
         'version' => string,
-
         'author' => ?string,
-
         'description' => ?string,
-
         'homepage' => ?string,
-
         'license' => ?string,
-
         'screenshot' => ?string,
-    ]
+    ],
 ]
 ```
 
@@ -245,27 +204,18 @@ Example:
 [
     [
         'slug' => 'academic',
-
         'name' => 'Academic Theme',
-
         'version' => '1.0.0',
-
         'author' => 'Academic Project',
-
         'description' => 'Modern theme.',
-
         'homepage' => 'https://example.com',
-
         'license' => 'MIT',
-
         'screenshot' => '/dash/themes/screenshot/academic',
-    ]
+    ],
 ]
 ```
 
----
-
-## $theme
+## `$theme`
 
 Type:
 
@@ -273,32 +223,21 @@ Type:
 array<string,mixed>
 ```
 
-Used for:
+Purpose:
 
-```text
-Single Theme View
-Theme Details
-Theme Edit
-```
+One theme record, used by theme detail or management views.
 
 Structure:
 
 ```php
 [
     'slug' => string,
-
     'name' => string,
-
     'version' => string,
-
     'author' => ?string,
-
     'description' => ?string,
-
     'homepage' => ?string,
-
     'license' => ?string,
-
     'screenshot' => ?string,
 ]
 ```
@@ -313,71 +252,7 @@ Used by:
 dashboard/collections/*
 ```
 
----
-
-## $collections
-
-Type:
-
-```php
-array<int,array<string,mixed>>
-```
-
-Structure:
-
-```php
-[
-    [
-        'id' => int,
-
-        'parent_id' => ?int,
-
-        'title' => string,
-
-        'slug' => string,
-
-        'description' => ?string,
-
-        'visibility' => string,
-
-        'created_at' => string,
-
-        'updated_at' => string,
-    ]
-]
-```
-
----
-
-## $collection
-
-Type:
-
-```php
-array<string,mixed>
-```
-
-Structure:
-
-```php
-[
-    'id' => int,
-
-    'parent_id' => ?int,
-
-    'title' => string,
-
-    'slug' => string,
-
-    'description' => ?string,
-
-    'visibility' => string,
-]
-```
-
----
-
-## $parents
+## `$collections`
 
 Type:
 
@@ -387,14 +262,65 @@ array<int,array<string,mixed>>
 
 Purpose:
 
-Collection selection list.
+List of collections.
 
-Used in:
+Structure:
 
-```text
-Create Collection
-Edit Collection
+```php
+[
+    [
+        'id' => int,
+        'parent_id' => int|null,
+        'name' => string,
+        'slug' => string,
+        'description' => string|null,
+        'visibility' => string,
+        'created_at' => string|null,
+        'updated_at' => string|null,
+    ],
+]
 ```
+
+Collection names use the `name` field.
+
+Do not assume that the database field is named `title`.
+
+## `$collection`
+
+Type:
+
+```php
+array<string,mixed>
+```
+
+Purpose:
+
+One collection record.
+
+Common fields:
+
+```php
+[
+    'id' => int,
+    'parent_id' => int|null,
+    'name' => string,
+    'slug' => string,
+    'description' => string|null,
+    'visibility' => string,
+]
+```
+
+## `$parents`
+
+Type:
+
+```php
+array<int,array<string,mixed>>
+```
+
+Purpose:
+
+Available parent collections for collection creation and editing.
 
 ---
 
@@ -406,79 +332,14 @@ Used by:
 dashboard/items/*
 ```
 
----
+The Item module uses `item_type` and `metadata_schema` as separate concepts:
 
-## $items
+- `item_type` identifies the digital object type.
+- `metadata_schema` identifies the metadata definition used by the Item.
 
-Type:
+Do not treat these values as interchangeable.
 
-```php
-array<int,array<string,mixed>>
-```
-
-Structure:
-
-```php
-[
-    [
-        'id' => int,
-
-        'ulid' => string,
-
-        'collection_id' => int,
-
-        'title' => string,
-
-        'description' => ?string,
-
-        'slug' => string,
-
-        'status' => string,
-
-        'metadata' => array,
-
-        'created_at' => string,
-
-        'updated_at' => string,
-    ]
-]
-```
-
----
-
-## $item
-
-Type:
-
-```php
-array<string,mixed>
-```
-
-Structure:
-
-```php
-[
-    'id' => int,
-
-    'ulid' => string,
-
-    'collection_id' => int,
-
-    'title' => string,
-
-    'description' => ?string,
-
-    'slug' => string,
-
-    'status' => string,
-
-    'metadata' => array,
-]
-```
-
----
-
-## $collections
+## `$items`
 
 Type:
 
@@ -488,13 +349,359 @@ array<int,array<string,mixed>>
 
 Purpose:
 
-Item collection selector.
+Current Item list, including the filtered and paginated result set.
+
+Core fields may include:
+
+```php
+[
+    'id' => int,
+    'ulid' => string,
+    'collection_id' => int|null,
+    'created_by' => int,
+    'owner_id' => int,
+    'is_locked' => bool|int|string,
+    'title' => string,
+    'description' => string|null,
+    'slug' => string,
+    'item_type' => string,
+    'status' => string,
+    'metadata_schema' => string|null,
+    'metadata' => array|string|null,
+    'metadata_version' => int,
+    'created_at' => string|null,
+    'updated_at' => string|null,
+    'deleted_at' => string|null,
+]
+```
+
+A Draft Item may have `collection_id = null`. Views must not assume that every Item already belongs to a Collection.
+
+The exact fields available in a list row depend on the query and any joined or derived data.
+
+## `$item`
+
+Type:
+
+```php
+array<string,mixed>
+```
+
+Purpose:
+
+One Item record.
+
+The core structure follows the Item fields described under `$items`.
+
+Create, edit, and show views receive additional variables depending on their workflow.
+
+## `$collections`
+
+Type:
+
+```php
+array<int,array<string,mixed>>
+```
+
+Purpose:
+
+Collection options used by Item filters and create/edit forms.
+
+The collection selector uses the collection `id` and `name` fields.
+
+## `$itemTypes`
+
+Type:
+
+```php
+array<string,string>
+```
+
+Purpose:
+
+Available digital-object types and their display labels.
+
+Source:
+
+```php
+Config\ItemTypes::$types
+```
+
+Example keys may include:
+
+```text
+document
+image
+audio
+video
+dataset
+```
+
+This list describes Item Type values. It is not a list of metadata schema keys.
+
+## `$schemas`
+
+Type:
+
+```php
+array<string,array<string,mixed>>
+```
+
+Purpose:
+
+Metadata schemas available to the current Item form.
+
+The array key is the schema key derived from the schema filename.
+
+Schema definitions are discovered by `MetadataSchemaManager` from:
+
+```text
+app/Schemas/
+writable/schemas/
+```
+
+The create view receives active schemas.
+
+The edit view may also receive the current schema when it is inactive, so an existing Item can retain its schema while being edited.
+
+The built-in `general` schema is currently available. Custom schema keys depend on the JSON files installed in `writable/schemas/`.
+
+Do not hardcode a fixed list of schema keys in Dashboard views.
+
+## `$metadataForms`
+
+Type:
+
+```php
+array<string,string>
+```
+
+Purpose:
+
+Rendered metadata form HTML, indexed by metadata schema key.
+
+Each value is generated by `MetadataFormRenderer` using the corresponding schema fields.
+
+Example structure:
+
+```php
+[
+    'general' => '<!-- rendered metadata form -->',
+    'thesis' => '<!-- rendered metadata form -->',
+]
+```
+
+The actual keys depend on the schemas discovered by the Metadata Schema Manager.
+
+Views display the rendered form for the selected schema. Only the selected schema form should be enabled for submission.
+
+## `$selectedSchema`
+
+Type:
+
+```php
+string
+```
+
+Purpose:
+
+Metadata schema key currently selected by the create or edit form.
+
+This value identifies a metadata schema. It does not identify the Item Type.
+
+## `$schemaUnavailable`
+
+Type:
+
+```php
+bool
+```
 
 Used by:
 
 ```text
-Create Item
-Edit Item
+dashboard/items/edit.php
+```
+
+Purpose:
+
+Indicates that the Item's stored metadata schema is no longer available.
+
+The edit workflow must not silently replace an unavailable schema with another schema. The user must explicitly select a valid active schema before changing to a different schema.
+
+## `$owners`
+
+Type:
+
+```php
+array<int,array<string,mixed>>
+```
+
+Purpose:
+
+Available active user accounts for Item owner assignment.
+
+The controller supplies owner accounts only when the current user has the `items.assign_owner` permission. Otherwise, the value is an empty array.
+
+---
+
+# Item Create View
+
+View:
+
+```text
+dashboard/items/create.php
+```
+
+Controller:
+
+```php
+ItemController::create()
+```
+
+Variables passed:
+
+| Variable | Type | Purpose |
+|---|---|---|
+| `$collections` | `array<int,array<string,mixed>>` | Collection selection |
+| `$itemTypes` | `array<string,string>` | Available Item Types |
+| `$schemas` | `array<string,array<string,mixed>>` | Active metadata schemas |
+| `$metadataForms` | `array<string,string>` | Rendered forms indexed by schema key |
+| `$selectedSchema` | `string` | Selected metadata schema key |
+| `$owners` | `array<int,array<string,mixed>>` | Assignable active user accounts, or empty array |
+
+The create form uses the following independent inputs:
+
+```text
+Collection
+Title
+Description
+Owner (when permitted)
+Item Type
+Metadata Schema
+Metadata fields
+Cover (when supported by the form)
+Status
+```
+
+The selected metadata schema determines which metadata form is displayed.
+
+---
+
+# Item Edit View
+
+View:
+
+```text
+dashboard/items/edit.php
+```
+
+Controller:
+
+```php
+ItemController::edit()
+```
+
+Variables passed:
+
+| Variable | Type | Purpose |
+|---|---|---|
+| `$item` | `array<string,mixed>` | Current Item |
+| `$collections` | `array<int,array<string,mixed>>` | Collection selection |
+| `$itemTypes` | `array<string,string>` | Available Item Types |
+| `$schemas` | `array<string,array<string,mixed>>` | Active schemas plus the current schema when available |
+| `$metadataForms` | `array<string,string>` | Rendered metadata forms |
+| `$schemaUnavailable` | `bool` | Whether the stored schema is unavailable |
+| `$selectedSchema` | `string` | Selected metadata schema key |
+| `$manualCover` | `array<string,mixed>|null` | Current manual cover record |
+| `$coverImage` | `string|null` or cover display data | Cover representation used by the view |
+| `$canUseLibrary` | `bool` | Whether the user may select a cover from the Media Library |
+| `$coverUsageCount` | `int` | Number of active references to the selected cover object |
+| `$canLock` | `bool` | Whether the current user may manage the Item lock |
+| `$isLocked` | `bool` | Current Item lock state |
+| `$owners` | `array<int,array<string,mixed>>` | Assignable active user accounts, or empty array |
+
+The edit workflow supports:
+
+- Updating Item information.
+- Changing Item Type independently from metadata schema.
+- Updating metadata using the selected schema.
+- Preserving metadata keys omitted from the submitted form.
+- Keeping an existing inactive schema when it has not been changed.
+- Requiring an explicit active schema selection when the current schema is unavailable.
+- Selecting or removing a manual cover.
+- Selecting a cover from the Media Library when permitted.
+- Managing Item lock state when permitted.
+- Assigning an owner when permitted.
+
+The view must not silently replace an existing metadata schema.
+
+---
+
+# Item Index View
+
+View:
+
+```text
+dashboard/items/index.php
+```
+
+Controller:
+
+```php
+ItemController::index()
+```
+
+Variables passed:
+
+| Variable | Type | Purpose |
+|---|---|---|
+| `$items` | `array<int,array<string,mixed>>` | Current filtered Item list |
+| `$pager` | `CodeIgniter\Pager\Pager` | Pagination |
+| `$keyword` | `string` | Search keyword |
+| `$collectionId` | `int` | Collection filter; `0` means no collection filter |
+| `$status` | `string` | Status filter |
+| `$sort` | `string` | Current sort option |
+| `$view` | `string` | Current list view mode |
+| `$isTrashView` | `bool` | Whether Trash is active |
+| `$allCount` | `int` | Count of active Items |
+| `$trashCount` | `int` | Count of soft-deleted Items |
+| `$collections` | `array<int,array<string,mixed>>` | Collection filter options |
+
+The Trash view uses the same Item list view with `$isTrashView` indicating the current mode.
+
+## Item Show View
+
+View:
+
+```text
+dashboard/items/show.php
+```
+
+Controller:
+
+```php
+ItemController::show(int $id)
+```
+
+Variables passed:
+
+| Variable | Type | Purpose |
+|---|---|---|
+| `$item` | `array<string,mixed>` | Item record, including collection name when available |
+| `$files` | `array<int,array<string,mixed>>` | Associated file records |
+| `$counter` | `array<string,int>` | View, download, and like counters |
+| `$manualCover` | `array<string,mixed>|null` | Manual cover record |
+| `$coverImage` | `string|null` or cover display data | Cover representation used by the view |
+
+The counter structure:
+
+```php
+[
+    'view_count' => int,
+    'download_count' => int,
+    'like_count' => int,
+]
 ```
 
 ---
@@ -505,11 +712,11 @@ Used by:
 
 ```text
 dashboard/files/*
+dashboard/items/upload.php
+dashboard/items/upload-result.php
 ```
 
----
-
-## $files
+## `$files`
 
 Type:
 
@@ -517,31 +724,47 @@ Type:
 array<int,array<string,mixed>>
 ```
 
-Structure:
+Purpose:
+
+List of `item_files` records associated with an Item.
+
+Core structure:
 
 ```php
 [
     [
         'id' => int,
-
         'item_id' => int,
-
-        'filename' => string,
-
-        'mime_type' => string,
-
-        'size' => int,
-
-        'checksum' => string,
-
-        'created_at' => string,
-    ]
+        'kind' => string,
+        'original_name' => string,
+        'stored_name' => string,
+        'is_primary' => bool|int|string,
+        'access' => string,
+        'disk' => string,
+        'path' => string,
+        'mime_type' => string|null,
+        'extension' => string|null,
+        'file_size' => int|null,
+        'checksum' => string|null,
+        'metadata' => array|string|null,
+        'created_at' => string|null,
+    ],
 ]
 ```
 
----
+Valid file kinds:
 
-## $file
+```text
+original
+thumbnail
+attachment
+```
+
+The `access` policy applies to `original` and `attachment` files.
+
+A `thumbnail` is decorative and does not use per-file access control.
+
+## `$file`
 
 Type:
 
@@ -549,23 +772,166 @@ Type:
 array<string,mixed>
 ```
 
-Structure:
+Purpose:
+
+One complete `item_files` record.
+
+It uses the same field structure as `$files`.
+
+## Batch Upload `$results`
+
+Type:
+
+```php
+array<int,array<string,mixed>>
+```
+
+Purpose:
+
+Per-file results returned by the batch upload workflow.
+
+Successful result:
 
 ```php
 [
-    'id' => int,
-
-    'item_id' => int,
-
-    'filename' => string,
-
-    'mime_type' => string,
-
-    'size' => int,
-
-    'checksum' => string,
+    'success' => true,
+    'name' => string,
+    'item' => array<string,mixed>,
 ]
 ```
+
+Failed result:
+
+```php
+[
+    'success' => false,
+    'name' => string,
+    'message' => string,
+]
+```
+
+The view must check `success` before accessing `item` or `message`.
+
+---
+
+# File List View
+
+View:
+
+```text
+dashboard/files/index.php
+```
+
+Controller:
+
+```php
+FileController::index(int $itemId)
+```
+
+Variables:
+
+| Variable | Type | Purpose |
+|---|---|---|
+| `$title` | `string` | Page heading |
+| `$item` | `array<string,mixed>` | Parent Item |
+| `$files` | `array<int,array<string,mixed>>` | Associated files |
+
+# Single File Upload View
+
+View:
+
+```text
+dashboard/files/create.php
+```
+
+Controller:
+
+```php
+FileController::create(int $itemId)
+```
+
+Variables:
+
+| Variable | Type | Purpose |
+|---|---|---|
+| `$title` | `string` | Page heading |
+| `$item` | `array<string,mixed>` | Parent Item |
+
+The form submits an uploaded file as `file`, with `kind`, optional `is_primary`, and `access` for original or attachment files.
+
+Allowed access values:
+
+```text
+public
+authenticated
+private
+```
+
+Thumbnail uploads are always public.
+
+# Batch Upload View
+
+View:
+
+```text
+dashboard/items/upload.php
+```
+
+Controller:
+
+```php
+FileController::uploadBatch()
+```
+
+Variables:
+
+| Variable | Type | Purpose |
+|---|---|---|
+| `$title` | `string` | Page heading |
+
+# Batch Upload Results View
+
+View:
+
+```text
+dashboard/items/upload-result.php
+```
+
+Controller:
+
+```php
+FileController::storeBatch()
+```
+
+Variables:
+
+| Variable | Type | Purpose |
+|---|---|---|
+| `$title` | `string` | Page heading |
+| `$results` | `array<int,array<string,mixed>>` | Per-file upload results |
+
+Each result must be handled according to its `success` value.
+
+# File Edit View
+
+View:
+
+```text
+dashboard/files/edit.php
+```
+
+Controller:
+
+```php
+FileController::edit(int $id)
+```
+
+Variables:
+
+| Variable | Type | Purpose |
+|---|---|---|
+| `$title` | `string` | Page heading |
+| `$file` | `array<string,mixed>` | Complete file record |
 
 ---
 
@@ -577,19 +943,41 @@ Used by:
 dashboard/settings/*
 ```
 
----
-
-## $groups
+## `$title`
 
 Type:
 
 ```php
-list<string>
+string
 ```
 
 Purpose:
 
-Setting groups the current user may manage. Only these tabs and forms are rendered.
+Settings page heading.
+
+## `$subtitle`
+
+Type:
+
+```php
+string
+```
+
+Purpose:
+
+Supporting description for the Settings page.
+
+## `$groups`
+
+Type:
+
+```php
+array<int,string>
+```
+
+Purpose:
+
+Setting groups the current user may manage.
 
 Possible values:
 
@@ -603,9 +991,9 @@ seo
 analytics
 ```
 
----
+Only permitted groups and their forms should be rendered.
 
-## $values
+## `$values`
 
 Type:
 
@@ -615,25 +1003,23 @@ array<string,mixed>
 
 Purpose:
 
-Current value of each setting key, for the allowed groups only.
+Current value of each setting key for the allowed groups.
 
 Example:
 
 ```php
 [
     'siteTitle' => 'Emun',
-
     'enableRegistration' => true,
-
     'recentItems' => 6,
 ]
 ```
 
-Keys follow the `Site.*` setting names. See [Site Settings](../site-settings.md).
+Keys follow the `Site.*` setting names.
 
----
+See [Site Settings](../site-settings.md).
 
-## $assets
+## `$assets`
 
 Type:
 
@@ -655,29 +1041,22 @@ Structure:
 [
     'siteLogo' => [
         'url' => string,
-
         'custom' => bool,
     ],
 ]
 ```
 
-`url` is the preview URL. `custom` is `true` when an uploaded file is in use and `false` when the theme default is shown.
+`url` is the preview URL.
 
----
-
-## $title and $subtitle
-
-The settings controller passes the page heading as `$title` and `$subtitle`, like the other Dashboard controllers. The Dashboard header partial reads `$title`.
+`custom` is `true` when an uploaded file is in use and `false` when the theme default is shown.
 
 ---
 
 # Flash Variables
 
-Used globally.
+Flash messages are provided through the session and rendered by the shared Dashboard flash partial.
 
----
-
-## success
+## `success`
 
 Type:
 
@@ -685,19 +1064,17 @@ Type:
 string
 ```
 
+Purpose:
+
+Success message.
+
 Example:
 
 ```php
-session('success')
+session('success');
 ```
 
-Purpose:
-
-Success messages.
-
----
-
-## error
+## `error`
 
 Type:
 
@@ -705,19 +1082,17 @@ Type:
 string
 ```
 
+Purpose:
+
+General failure or access message.
+
 Example:
 
 ```php
-session('error')
+session('error');
 ```
 
-Purpose:
-
-Failure messages.
-
----
-
-## errors
+## `errors`
 
 Type:
 
@@ -732,32 +1107,30 @@ Validation errors.
 Example:
 
 ```php
-session('errors')
+session('errors');
 ```
+
+A view should display validation messages without assuming that every field has an error.
 
 ---
 
 # Reserved Variables
 
-The following names should be reserved for future Dashboard use:
+The following names are reserved as conventions for future Dashboard development:
 
 ```php
 $pageTitle
-
 $pageDescription
-
 $breadcrumbs
-
 $filters
-
 $pagination
-
 $statistics
-
 $activity
 ```
 
 Avoid using these names for unrelated purposes.
+
+These variables are not automatically injected into every Dashboard view.
 
 ---
 
@@ -765,75 +1138,64 @@ Avoid using these names for unrelated purposes.
 
 ## Prefer Singular and Plural Naming
 
-Collection:
+One record:
 
 ```php
 $collection
+$theme
+$item
+$file
 ```
 
-Collection List:
+A list:
 
 ```php
 $collections
-```
-
-Theme:
-
-```php
-$theme
-```
-
-Theme List:
-
-```php
 $themes
+$items
+$files
 ```
 
 Maintain consistency.
 
----
-
 ## Avoid Generic Names
 
-Bad:
+Avoid introducing new variables with unclear names:
 
 ```php
 $data
-
 $result
-
 $row
-
 $object
 ```
 
-Good:
+Prefer descriptive names:
 
 ```php
-$themes
-
-$items
-
+$metadataForms
+$activeTheme
 $collections
-
-$settings
+$uploadResults
 ```
 
----
+Existing controller contracts may continue to use established names such as `$title` and `$values`.
 
 ## Document New Variables
 
-Whenever a new variable becomes part of a controller contract:
+Whenever a controller adds or changes data passed to a view:
 
 ```php
 return view(
-    ...
+    'dashboard/example',
+    [
+        'exampleData' => $exampleData,
+    ]
 );
 ```
 
-the variable should be added to this document.
+the corresponding view contract must be updated.
 
-This keeps Dashboard development predictable.
+Do not document a variable as available if the controller does not pass it.
 
 ---
 
@@ -844,35 +1206,44 @@ Dashboard variables flow through:
 ```text
 Controller
         ↓
-Contract
+View Contract
         ↓
 View
         ↓
 Rendered UI
 ```
 
-Controllers own the data.
+Controllers own data preparation.
 
 Views consume the data.
 
-Views should never assume undocumented structures.
+Views should not query databases, perform business operations, or assume undocumented structures.
+
+---
+
+# Related Documentation
+
+- [Dashboard Overview](dashboard-overview.md)
+- [Dashboard Controller Contracts](dashboard-controller-contracts.md)
+- [Metadata Schema System](../metadata-schemas.md)
+- [Site Settings](../site-settings.md)
 
 ---
 
 # Summary
 
-This document serves as the internal variable registry for the Emun Dashboard.
+This document serves as the variable reference for Emun Dashboard views.
 
 Core principles:
 
 ```text
 Descriptive Names
         ↓
-Stable Structures
+Accurate Structures
         ↓
 Documented Contracts
         ↓
 Predictable Views
 ```
 
-If every Dashboard module follows these conventions, UI development becomes significantly easier, safer, and more maintainable as Emun continues to grow.
+The contract must describe the data actually passed by controllers. When implementation changes, update this document together with the affected controller and view.

@@ -118,7 +118,7 @@ Each record contains the collection fields:
 |---|---|
 | `id` | Collection ID |
 | `parent_id` | Parent collection ID, if any |
-| `created_by` | User ID of the creator |
+| `created_by` | User ID of the author |
 | `name` | Collection name |
 | `slug` | Collection URL identifier |
 | `description` | Collection description |
@@ -167,9 +167,7 @@ Each record contains only the fields selected by the controller:
 | `ulid` | Unique ULID identifier |
 | `slug` | Item URL identifier |
 | `title` | Item title |
-| `creator` | Item creator |
 | `item_type` | Item type |
-| `item_date` | Original item date |
 | `created_at` | Date the item was added |
 | `collection_name` | Parent collection name |
 | `collection_slug` | Parent collection slug |
@@ -194,10 +192,6 @@ Example:
                 <?= esc($item['collection_name']) ?>
             </a>
         </p>
-
-        <?php if (! empty($item['creator'])) : ?>
-            <p><?= esc($item['creator']) ?></p>
-        <?php endif ?>
     </article>
 
 <?php endforeach ?>
@@ -239,7 +233,8 @@ The controller returns only collections with `visibility = public`. Any other co
 
 ### `$items`
 
-An array of the published items in the collection, ordered by `item_date` (newest first), then by title.
+An array of the published items in the collection, ordered by
+`created_at` (newest first), then by title.
 
 Each record contains the item fields:
 
@@ -248,14 +243,13 @@ Each record contains the item fields:
 | `id` | Item ID |
 | `ulid` | Unique ULID identifier |
 | `collection_id` | Parent collection ID |
-| `uploaded_by` | User ID of the uploader |
+| `created_by` | User ID of the user who created the item record |
+| `owner_id` | User ID of the item's owner |
 | `title` | Item title |
 | `description` | Short item description; nullable, up to 200 characters |
 | `slug` | Item URL identifier |
 | `item_type` | Item type |
-| `item_date` | Item date |
 | `status` | Publication status |
-| `creator` | Item creator |
 | `metadata_schema` | Metadata schema identifier |
 | `metadata` | Item metadata |
 | `metadata_version` | Metadata version |
@@ -281,10 +275,6 @@ Example:
             <a href="<?= url_to('emun.items.show', $item['slug'] ?: $item['ulid']) ?>">
                 <?= esc($item['title']) ?>
             </a>
-
-            <?php if (! empty($item['item_date'])) : ?>
-                <span><?= esc($item['item_date']) ?></span>
-            <?php endif ?>
         </li>
     <?php endforeach ?>
 </ul>
@@ -321,14 +311,14 @@ Contains the item's database fields:
 - `id`
 - `ulid`
 - `collection_id`
-- `uploaded_by`
+- `created_by`
+- `owner_id`
 - `title`
 - `description`
 - `slug`
 - `item_type`
-- `item_date`
 - `status`
-- `creator`
+- `is_locked`
 - `metadata_schema`
 - `metadata`
 - `metadata_version`
@@ -418,10 +408,6 @@ The controller increments the view count before passing the counter to the templ
 
 <p>Collection: <?= esc($collection['name']) ?></p>
 
-<?php if (! empty($item['creator'])) : ?>
-    <p>Creator: <?= esc($item['creator']) ?></p>
-<?php endif ?>
-
 <p>Views: <?= number_format((int) ($counter['view_count'] ?? 0)) ?></p>
 
 <h2>Files</h2>
@@ -494,7 +480,6 @@ The controller selects only these fields:
 | `ulid` | Item ULID |
 | `slug` | Item URL identifier |
 | `title` | Item title |
-| `creator` | Item creator |
 | `metadata` | Item metadata |
 | `created_at` | Item creation date |
 | `collection_name` | Parent collection name |
@@ -551,10 +536,6 @@ A CodeIgniter Pager instance used to render pagination links:
                 <?= esc($item['title']) ?>
             </a>
         </h2>
-
-        <?php if (! empty($item['creator'])) : ?>
-            <p><?= esc($item['creator']) ?></p>
-        <?php endif ?>
 
         <?php if (! empty($item['collection_name'])) : ?>
             <p><?= esc($item['collection_name']) ?></p>
@@ -632,14 +613,6 @@ Cast numeric values to the expected type:
 ```
 
 ### Check optional values
-
-Some fields can be `null` or empty:
-
-```php
-<?php if (! empty($item['creator'])) : ?>
-    <p><?= esc($item['creator']) ?></p>
-<?php endif ?>
-```
 
 ### Use named routes
 

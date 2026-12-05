@@ -14,12 +14,17 @@ use App\Models\ItemCounterModel;
 use App\Models\CollectionModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
+use App\Libraries\ItemCoverManager;
 use App\Libraries\ItemFileUploader;
+use App\Libraries\ItemPolicy;
+use App\Libraries\ItemPurger;
+
+use App\Libraries\Metadata\MetadataSchemaManager;
+use App\Libraries\Metadata\MetadataService;
 
 use Config\ItemTypes;
 
 use App\Libraries\Storage\StorageManager;
-use Throwable;
 
 use App\Libraries\ThumbnailVisibilitySynchronizer;
 
@@ -33,15 +38,13 @@ class ItemController extends BaseController
 
 	protected StorageManager $storageManager;
 
-	protected array $availableItemTypes = [
-		'general'  => 'General',
-		'document' => 'Document',
-		'thesis'   => 'Thesis',
-		'book'     => 'Book',
-		'photo'    => 'Photo',
-		'video'    => 'Video',
-		'dataset'  => 'Dataset',
-	];
+	protected MetadataSchemaManager $schemaManager;
+
+	protected MetadataService $metadataService;
+
+	protected ItemPurger $itemPurger;
+
+	protected ItemCoverManager $coverManager;
 
 	/**
 	 * @var \App\Libraries\ThumbnailVisibilitySynchronizer
@@ -56,23 +59,19 @@ class ItemController extends BaseController
 		$this->fileUploader = new ItemFileUploader();
 		$this->storageManager = service('storage');
 
+		$this->schemaManager  = service('metadataSchemas');
+		$this->metadataService = service('metadata');
+
+		$this->itemPurger = new ItemPurger($this->storageManager);
+
 		$this->thumbnailSynchronizer = new ThumbnailVisibilitySynchronizer(
 			$this->storageManager
 		);
-	}
 
-	// Resolve item Type
-	private function resolveItemType(mixed $type, string $fallback = 'general'): string
-	{
-		if (is_string($type) && array_key_exists($type, $this->availableItemTypes)) {
-			return $type;
-		}
-
-		if (array_key_exists($fallback, $this->availableItemTypes)) {
-			return $fallback;
-		}
-
-		return 'general';
+		$this->coverManager = new ItemCoverManager(
+			$this->fileUploader,
+			$this->thumbnailSynchronizer
+		);
 	}
 
 	/**
@@ -140,6 +139,7 @@ class ItemController extends BaseController
 		return db_connect()
 			->table('users')
 			->select('id, username')
+			->where('active', 1)
 			->orderBy('username', 'ASC')
 			->get()
 			->getResultArray();
@@ -168,95 +168,52 @@ class ItemController extends BaseController
 	 */
 	private function assertItemAccess(array $item): void
 	{
-		$user = auth()->user();
-
-		if ($user->can('items.view.all')) {
-			return;
-		}
-
-		if (
-			! $user->can('items.view.own')
-			|| (int) $item['owner_id'] !== (int) auth()->id()
-		) {
+		if (! (new ItemPolicy())->canView($item)) {
 			throw PageNotFoundException::forPageNotFound();
 		}
 	}
 
+
 	/**
-	 * Resolve the item owner from an Author account or manual name.
+	 * Resolve and validate the selected item owner.
 	 *
-	 * @return array{
-	 *     owner_id: int|null,
-	 *     creator: string|null
-	 * }|array{
-	 *     errors: array<string, string>
-	 * }
+	 * @return array{owner_id: int}|array{errors: array<string, string>}
 	 */
 	private function resolveOwnerData(): array
 	{
 		$ownerValue = $this->postString('owner_id');
-		$creator    = $this->postString('creator');
 
-		// Owner is linked to an Emun Author account.
-		if ($ownerValue !== '') {
-			if (! ctype_digit($ownerValue) || (int) $ownerValue < 1) {
-				return [
-					'errors' => [
-						'owner_id' => 'Please select a valid Author account.',
-					],
-				];
-			}
-
-			$ownerId = (int) $ownerValue;
-
-			$ownerExists = db_connect()
-				->table('users')
-				->where('id', $ownerId)
-				->countAllResults() > 0;
-
-			if (! $ownerExists) {
-				return [
-					'errors' => [
-						'owner_id' => 'Selected owner account does not exist.',
-					],
-				];
-			}
-
-			return [
-				'owner_id' => $ownerId,
-				'creator'  => null,
-			];
-		}
-
-		// Owner does not have an Emun account.
-		if ($creator === '') {
+		if (! ctype_digit($ownerValue) || (int) $ownerValue < 1) {
 			return [
 				'errors' => [
-					'creator' => 'Please enter the owner name.',
+					'owner_id' => 'Please select a valid owner account.',
 				],
 			];
 		}
 
-		if (mb_strlen($creator) > 255) {
+		$ownerId = (int) $ownerValue;
+
+		$ownerExists = db_connect()
+			->table('users')
+			->where('id', $ownerId)
+			->where('active', 1)
+			->countAllResults() > 0;
+
+		if (! $ownerExists) {
 			return [
 				'errors' => [
-					'creator' => 'Owner name must not exceed 255 characters.',
+					'owner_id' => 'Selected owner account does not exist or is not active.',
 				],
 			];
 		}
 
 		return [
-			'owner_id' => null,
-			'creator'  => $creator,
+			'owner_id' => $ownerId,
 		];
 	}
 
 	/**
-	 * Permanently delete a trashed item together with its file records,
-	 * counters, and physical files.
-	 *
-	 * Physical files are deleted through the configured storage disk,
-	 * after the database transaction has committed.
+	 * Permanently delete a trashed item after permission and scope checks.
 	 */
 	private function purgeItem(int $id): bool
 	{
@@ -264,9 +221,7 @@ class ItemController extends BaseController
 			return false;
 		}
 
-		$model = new ItemModel();
-
-		$item = $model
+		$item = (new ItemModel())
 			->withDeleted()
 			->find($id);
 
@@ -276,178 +231,7 @@ class ItemController extends BaseController
 
 		$this->assertItemAccess($item);
 
-		$fileModel = new ItemFileModel();
-
-		$files = $fileModel
-			->where('item_id', $id)
-			->findAll();
-
-		// Collect storage metadata before deleting database records.
-		$storedFiles = [];
-
-		foreach ($files as $file) {
-			$path = $file['path'] ?? null;
-
-			if (! is_string($path) || trim($path) === '') {
-				log_message(
-					'error',
-					'Invalid file path while purging item {itemId}.',
-					['itemId' => $id]
-				);
-
-				continue;
-			}
-
-			// Legacy records without a disk value are assumed to use
-			// the original local storage disk.
-			$diskName = $file['disk'] ?? 'local';
-
-			if (! is_string($diskName) || trim($diskName) === '') {
-				$diskName = 'local';
-			}
-
-			$storedFiles[] = [
-				'disk' => $diskName,
-				'path' => $path,
-			];
-		}
-
-		$db = \Config\Database::connect();
-
-		if (! $db->transBegin()) {
-			return false;
-		}
-
-		try {
-			$fileModel->where('item_id', $id)->delete();
-
-			(new ItemCounterModel())
-				->where('item_id', $id)
-				->delete();
-
-			$model->delete($id, true);
-
-			if ($db->transStatus() === false) {
-				throw new \RuntimeException(
-					'Database transaction failed while purging item.'
-				);
-			}
-
-			if (! $db->transCommit()) {
-				throw new \RuntimeException(
-					'Unable to commit item purge transaction.'
-				);
-			}
-		} catch (Throwable $e) {
-			$db->transRollback();
-
-			log_message(
-				'error',
-				'Failed to purge item {itemId}: {message}',
-				[
-					'itemId'  => $id,
-					'message' => $e->getMessage(),
-				]
-			);
-
-			return false;
-		}
-
-		// Database deletion succeeded. Remove physical objects afterward,
-		// but only those no other item_files record references.
-		try {
-			$stillReferenced = $fileModel
-				->findReferencedObjects($storedFiles);
-		} catch (Throwable $e) {
-			log_message(
-				'error',
-				'Reference check failed while purging item {itemId}; '
-				. 'physical deletion skipped: {message}',
-				[
-					'itemId'  => $id,
-					'message' => $e->getMessage(),
-				]
-			);
-
-			return true;
-		}
-
-		$handled = [];
-
-		foreach ($storedFiles as $file) {
-			$key = ItemFileModel::objectKey($file['disk'], $file['path']);
-
-			if (isset($stillReferenced[$key]) || isset($handled[$key])) {
-				continue;
-			}
-
-			$handled[$key] = true;
-
-			try {
-				$disk = $this->storageManager->disk($file['disk']);
-
-				$disk->delete($file['path']);
-			} catch (Throwable $e) {
-				log_message(
-					'error',
-					'Failed to delete file while purging item {itemId}. '
-					. 'Disk: {disk}, Path: {path}, Error: {message}',
-					[
-						'itemId'  => $id,
-						'disk'    => $file['disk'],
-						'path'    => $file['path'],
-						'message' => $e->getMessage(),
-					]
-				);
-			}
-		}
-
-		return true;
-	}
-
-	/**
-	 * Collect validated metadata fields for the selected schema.
-	 *
-	 * @return array<string, string>
-	 */
-	private function collectMetadata(string $itemType): array
-	{
-		$config = config(ItemTypes::class);
-
-		$submitted = $this->request->getPost('metadata') ?? [];
-
-		if (! is_array($submitted)) {
-			return [];
-		}
-
-		$fields = $config->schemas[$itemType] ?? [];
-		$metadata = [];
-
-		foreach ($fields as $field) {
-			$value = $submitted[$field] ?? null;
-
-			if ($value === null || $value === '') {
-				continue;
-			}
-
-			if (! is_string($value)) {
-				continue;
-			}
-
-			$value = trim($value);
-
-			if ($value === '') {
-				continue;
-			}
-
-			if (mb_strlen($value) > 2000) {
-				continue;
-			}
-
-			$metadata[$field] = $value;
-		}
-
-		return $metadata;
+		return $this->itemPurger->purge($id);
 	}
 
 	/**
@@ -483,53 +267,6 @@ class ItemController extends BaseController
 				],
 			],
 		]);
-	}
-
-	/**
-	 * Find the manually uploaded thumbnail.
-	 */
-	private function findManualCover(int $itemId): ?array
-	{
-		$files = (new ItemFileModel())
-			->where('item_id', $itemId)
-			->where('kind', 'thumbnail')
-			->orderBy('id', 'DESC')
-			->findAll();
-
-		foreach ($files as $file) {
-			$metadata = ItemFileModel::decodeMetadata(
-				$file['metadata'] ?? null
-			);
-
-			if (($metadata['source'] ?? null) === 'manual') {
-				return $file;
-			}
-		}
-
-		return null;
-	}
-
-	/**
-	 * Check whether the current user may reuse a media source file.
-	 */
-	private function canUseMediaSource(array $source): bool
-	{
-		$user = auth()->user();
-
-		// find() skips soft-deleted items: media of trashed items
-		// is not reusable by anyone.
-		$sourceItem = $this->itemModel->find((int) $source['item_id']);
-
-		if ($sourceItem === null) {
-			return false;
-		}
-
-		if ($user->can('files.manage.all')) {
-			return true;
-		}
-
-		return $user->can('files.manage.own')
-			&& (int) $sourceItem['owner_id'] === (int) auth()->id();
 	}
 
 	/**
@@ -618,7 +355,6 @@ class ItemController extends BaseController
 			$builder
 				->groupStart()
 					->like('items.title', $keyword)
-					->orLike('items.creator', $keyword)
 					->orLike('collections.name', $keyword)
 					->orLike('items.metadata', $keyword)
 				->groupEnd();
@@ -641,14 +377,6 @@ class ItemController extends BaseController
 
 			case 'title_desc':
 				$builder->orderBy('items.title', 'DESC');
-				break;
-
-			case 'date_desc':
-				$builder->orderBy('items.item_date', 'DESC');
-				break;
-
-			case 'date_asc':
-				$builder->orderBy('items.item_date', 'ASC');
 				break;
 
 			default:
@@ -710,14 +438,43 @@ class ItemController extends BaseController
 	{
 		$config = config(ItemTypes::class);
 
-		$selectedSchema = $this->resolveItemType(
-			$this->request->getGet('schema')
-		);
+		// Only active schemas can be selected for new items.
+		$schemas = $this->schemaManager->all(true);
+
+		$requestedSchema = $this->request->getPost('metadata_schema');
+
+		if (
+			is_string($requestedSchema)
+			&& isset($schemas[$requestedSchema])
+		) {
+			$selectedSchema = $requestedSchema;
+		} else {
+			$selectedSchema = isset($schemas['general'])
+				? 'general'
+				: (string) (array_key_first($schemas) ?? '');
+		}
+
+		$oldMetadata = old('metadata', []);
+		$oldMetadata = is_array($oldMetadata) ? $oldMetadata : [];
+
+		$metadataForms = [];
+
+		foreach ($schemas as $schemaKey => $schema) {
+			$values = $schemaKey === $selectedSchema
+				? $oldMetadata
+				: [];
+
+			$metadataForms[$schemaKey] = $this->metadataService->renderForm(
+				$schema['fields'] ?? [],
+				$values
+			);
+		}
 
 		return view('dashboard/items/create', [
 			'collections'    => $this->collectionModel->findAll(),
-			'itemTypes'      => $this->availableItemTypes,
-			'metadataFields' => $config->schemas,
+			'itemTypes'      => $config->types,
+			'schemas'        => $schemas,
+			'metadataForms'  => $metadataForms,
 			'selectedSchema' => $selectedSchema,
 			'owners' => $this->canAssignOwner()
 				? $this->getOwnerAccounts()
@@ -728,9 +485,19 @@ class ItemController extends BaseController
 	// Store
 	public function store(): RedirectResponse
 	{
-		$selectedSchema = $this->resolveItemType(
-			$this->request->getPost('metadata_schema')
-		);
+
+		$selectedSchema = $this->postString('metadata_schema');
+
+		$schema = $this->schemaManager->getActive($selectedSchema);
+
+		if ($selectedSchema === '' || $schema === null) {
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', [
+					'metadata_schema' => 'Please select a valid active metadata schema.',
+				]);
+		}
 
 		if (! $this->validateCover()) {
 			return redirect()
@@ -749,10 +516,8 @@ class ItemController extends BaseController
 					->with('errors', $ownerData['errors']);
 			}
 		} else {
-			// Author can only assign the item to their own account.
 			$ownerData = [
-				'owner_id' => auth()->id(),
-				'creator'  => null,
+				'owner_id' => (int) auth()->id(),
 			];
 		}
 
@@ -767,15 +532,20 @@ class ItemController extends BaseController
 				]);
 		}
 
-		$metadata = $this->collectMetadata(
-			$selectedSchema
-		);
+		$submittedMetadata = $this->request->getPost('metadata');
+
+		if (! is_array($submittedMetadata)) {
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', [
+					'metadata' => 'Invalid metadata submission.',
+				]);
+		}
 
 		$title = $this->postString('title');
 
 		$description = $this->postString('description');
-
-		$itemDate = $this->postString('item_date');
 
 		$requestedStatus = $this->postString('status');
 
@@ -783,20 +553,38 @@ class ItemController extends BaseController
 			$requestedStatus !== '' ? $requestedStatus : 'draft'
 		);
 
+		$preparedMetadata = $this->metadataService->prepare(
+			$selectedSchema,
+			$submittedMetadata,
+			[],
+			$status !== 'draft'
+		);
+
+		if ($preparedMetadata['errors'] !== []) {
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', $preparedMetadata['errors']);
+		}
+
+		$metadata = $preparedMetadata['metadata'];
+		$schema = $preparedMetadata['schema'];
+
 		$data = [
 			'ulid'             => generate_ulid(),
 			'collection_id'    => $collectionId,
-			'uploaded_by'      => auth()->id(),
+			'created_by'       => auth()->id(),
 			'owner_id'         => $ownerData['owner_id'],
 			'title'            => $title,
 			'description'      => $description !== '' ? $description : null,
 			'slug'             => $this->itemModel->generateUniqueSlug($title),
-			'item_type'        => $this->postString('item_type'),
-			'item_date'        => $itemDate !== '' ? $itemDate : null,
+			'item_type' 	   => config(ItemTypes::class)->resolve(
+									$this->request->getPost('item_type')
+								  ),
 			'status'		   => $status,
-			'creator'          => $ownerData['creator'],
 			'metadata_schema'  => $selectedSchema,
-			'metadata'         => json_encode($metadata, JSON_UNESCAPED_UNICODE),
+			'metadata_version' => (int) $schema['version'],
+			'metadata'         => $this->metadataService->encode($metadata),
 		];
 
 		if (! $this->itemModel->insert($data)) {
@@ -857,34 +645,84 @@ class ItemController extends BaseController
 	}
 
 	// Edit
-	public function edit(int $id): string
+	public function edit(int $id): string|RedirectResponse
 	{
 		$item = $this->itemModel->find($id);
 
 		if (! $item) {
 			throw PageNotFoundException::forPageNotFound();
 		}
-		
-		if (
-			! auth()->user()->can('items.edit.all')
-			&& (int) $item['owner_id'] !== (int) auth()->id()
-		) {
-			throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+
+		$policy = new ItemPolicy();
+
+		if (! $policy->canEdit($item, true)) {
+			throw PageNotFoundException::forPageNotFound();
+		}
+
+		if (! $policy->canEdit($item)) {
+			return redirect()
+				->route('dashboard.items.show', [$id])
+				->with('error', 'This item is locked and can only be edited by a manager.');
 		}
 
 		$config = config(ItemTypes::class);
 
-		$selectedSchema = $this->resolveItemType(
-			$this->request->getGet('schema'),
-			$item['metadata_schema'] ?? ($item['item_type'] ?? 'general')
+		// Load all schemas to preserve an existing inactive schema.
+		$allSchemas = $this->schemaManager->all(false);
+
+		// Only active schemas are available for switching.
+		$activeSchemas = $this->schemaManager->all(true);
+
+		$currentSchema = (string) ($item['metadata_schema'] ?? 'general');
+		$requestedSchema = $this->request->getGet('schema');
+
+		// An explicitly requested schema must be active.
+		// Otherwise, keep the item's current schema, including if inactive.
+		if (
+			is_string($requestedSchema)
+			&& isset($activeSchemas[$requestedSchema])
+		) {
+			$selectedSchema = $requestedSchema;
+		} else {
+			$selectedSchema = $currentSchema;
+		}
+
+		// Include the current schema even when it is inactive.
+		$schemas = $activeSchemas;
+
+		if (isset($allSchemas[$selectedSchema])) {
+			$schemas[$selectedSchema] = $allSchemas[$selectedSchema];
+		}
+
+		// Preserve unknown schema keys instead of silently replacing them.
+		$schemaUnavailable = ! isset($allSchemas[$selectedSchema]);
+
+		$metadata = $this->metadataService->decode(
+			$item['metadata'] ?? null
 		);
+
+		$oldMetadata = old('metadata', $metadata);
+		$oldMetadata = is_array($oldMetadata) ? $oldMetadata : [];
+
+		$metadataForms = [];
+
+		foreach ($schemas as $schemaKey => $schema) {
+			$values = $schemaKey === $selectedSchema
+				? $oldMetadata
+				: [];
+
+			$metadataForms[$schemaKey] = $this->metadataService->renderForm(
+				$schema['fields'] ?? [],
+				$values
+			);
+		}
 
 		$user = auth()->user();
 
 		$canUseLibrary = $user->can('files.manage.all')
 			|| $user->can('files.manage.own');
 
-		$manualCover = $this->findManualCover($id);
+		$manualCover = $this->coverManager->findManualCover($id);
 		$coverImage  = $this->findCoverImage($id);
 
 		// How many active items use the manual cover's physical object.
@@ -903,21 +741,24 @@ class ItemController extends BaseController
 		}
 
 		return view('dashboard/items/edit', [
-			'item'           => $item,
-			'collections'    => $this->collectionModel->findAll(),
-			'itemTypes'      => $this->availableItemTypes,
-			'metadataFields' => $config->schemas,
-			'selectedSchema' => $selectedSchema,
-			'manualCover'    => $manualCover,
-			'coverImage'     => $coverImage,
-			'canUseLibrary'   => $canUseLibrary,
-			'coverUsageCount' => $coverUsageCount,
+			'item'             => $item,
+			'collections'      => $this->collectionModel->findAll(),
+			'itemTypes'        => $config->types,
+			'schemas'          => $schemas,
+			'metadataForms'    => $metadataForms,
+			'schemaUnavailable' => $schemaUnavailable,
+			'selectedSchema'   => $selectedSchema,
+			'manualCover'      => $manualCover,
+			'coverImage'       => $coverImage,
+			'canUseLibrary'    => $canUseLibrary,
+			'coverUsageCount'  => $coverUsageCount,
+			'canLock'          => $policy->canLock(),
+			'isLocked'         => $policy->isLocked($item),
 			'owners' => $this->canAssignOwner()
 				? $this->getOwnerAccounts()
 				: [],
 		]);
 	}
-
 
 	// Show
 	public function show(int $id): string
@@ -935,14 +776,11 @@ class ItemController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		if (
-			! auth()->user()->can('items.view.all')
-			&& (int) $item['owner_id'] !== (int) auth()->id()
-		) {
-			throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
+		if (! (new ItemPolicy())->canView($item)) {
+			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$manualCover = $this->findManualCover($id);
+		$manualCover = $this->coverManager->findManualCover($id);
 		$coverImage  = $this->findCoverImage($id);
 
 		$fileModel = new ItemFileModel();
@@ -977,16 +815,44 @@ class ItemController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		if (
-			! auth()->user()->can('items.edit.all')
-			&& (int) $item['owner_id'] !== (int) auth()->id()
-		) {
+		$policy = new ItemPolicy();
+
+		if (! $policy->canEdit($item, true)) {
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$selectedSchema = $this->resolveItemType(
-			$this->request->getPost('metadata_schema')
-		);
+		if (! $policy->canEdit($item)) {
+			return redirect()
+				->route('dashboard.items.show', [$id])
+				->with('error', 'This item is locked and can only be edited by a manager.');
+		}
+
+		$currentSchema = (string) ($item['metadata_schema'] ?? 'general');
+		$selectedSchema = $this->postString('metadata_schema');
+
+		if ($selectedSchema === '') {
+			$selectedSchema = $currentSchema;
+		}
+
+		$allowInactiveSchema = false;
+
+		if ($selectedSchema === $currentSchema) {
+			// Schema yang sedang digunakan boleh tetap dipakai
+			// meskipun sekarang berstatus inactive.
+			$schema = $this->schemaManager->get($selectedSchema);
+			$allowInactiveSchema = true;
+		} else {
+			// Schema baru wajib berstatus active.
+			$schema = $this->schemaManager->getActive($selectedSchema);
+		}
+
+		if ($schema === null) {
+			return redirect()->back()
+				->withInput()
+				->with('errors', [
+					'metadata_schema' => 'Metadata schema tidak tersedia atau tidak valid. Silakan pilih schema yang aktif.',
+				]);
+		}
 
 		if (! $this->validateCover()) {
 			return redirect()
@@ -1006,8 +872,7 @@ class ItemController extends BaseController
 			}
 		} else {
 			$ownerData = [
-				'owner_id' => $item['owner_id'],
-				'creator'  => $item['creator'],
+				'owner_id' => (int) $item['owner_id'],
 			];
 		}
 
@@ -1036,11 +901,43 @@ class ItemController extends BaseController
 				]);
 		}
 
-		$metadata = $this->collectMetadata($selectedSchema);
+		$submittedMetadata = $this->request->getPost('metadata');
+
+		if ($submittedMetadata === null) {
+			$submittedMetadata = [];
+		}
+
+		if (! is_array($submittedMetadata)) {
+			return redirect()->back()
+				->withInput()
+				->with('errors', [
+					'metadata' => 'Format metadata tidak valid.',
+				]);
+		}
+
+		$existingMetadata = $this->metadataService->decode(
+			$item['metadata'] ?? null
+		);
+
+		$preparedMetadata = $this->metadataService->prepare(
+			$selectedSchema,
+			$submittedMetadata,
+			$existingMetadata,
+			$status !== 'draft',
+			$allowInactiveSchema
+		);
+
+		if ($preparedMetadata['errors'] !== []) {
+			return redirect()->back()
+				->withInput()
+				->with('errors', $preparedMetadata['errors']);
+		}
+
+		$metadata = $preparedMetadata['metadata'];
+		$schema = $preparedMetadata['schema'];
 
 		$title = $this->postString('title');
 		$description = $this->postString('description');
-		$itemDate = $this->postString('item_date');
 
 		$data = [
 			'collection_id'   => $collectionId,
@@ -1048,16 +945,20 @@ class ItemController extends BaseController
 			'title'           => $title,
 			'description'     => $description !== '' ? $description : null,
 			'slug'            => $this->itemModel->generateUniqueSlug($title, $id),
-			'item_type'       => $this->postString('item_type'),
-			'item_date'       => $itemDate !== '' ? $itemDate : null,
+			'item_type' 	  => config(ItemTypes::class)->resolve(
+								 $this->request->getPost('item_type'),
+								 (string) $item['item_type']
+							     ),
 			'status'          => $status,
-			'creator'         => $ownerData['creator'],
 			'metadata_schema' => $selectedSchema,
-			'metadata'        => json_encode(
-				$metadata,
-				JSON_UNESCAPED_UNICODE
-			),
+			'metadata_version' => (int) $schema['version'],
+			'metadata' => $this->metadataService->encode($metadata),
 		];
+
+		// Only lock managers may change the lock; others keep it untouched.
+		if ($policy->canLock()) {
+			$data['is_locked'] = (bool) $this->request->getPost('is_locked');
+		}
 
 		if (! $this->itemModel->update($id, $data)) {
 			return redirect()
@@ -1066,112 +967,18 @@ class ItemController extends BaseController
 				->with('errors', $this->itemModel->errors());
 		}
 
-		$cover = $this->request->getFile('cover');
+		$outcome = $this->coverManager->apply(
+			$id,
+			$this->request->getFile('cover'),
+			(int) $this->request->getPost('library_file_id'),
+			$this->request->getPost('remove_cover') === '1'
+		);
 
-		if (
-			$cover !== null
-			&& $cover->isValid()
-			&& $cover->getError() !== UPLOAD_ERR_NO_FILE
-		) {
-			try {
-				$this->fileUploader->upload(
-					$id,
-					$cover,
-					'thumbnail'
-				);
-			} catch (\Throwable $e) {
-				log_message(
-					'error',
-					'Thumbnail replacement failed for item {itemId}: {message}',
-					[
-						'itemId'  => $id,
-						'message' => $e->getMessage(),
-					]
-				);
+		$redirect = $outcome['redirect'] === 'back'
+			? redirect()->back()
+			: redirect()->route('dashboard.items.index');
 
-				$thumbnailSynced = $this->thumbnailSynchronizer->sync($id);
-
-				$message = 'Item updated, but thumbnail replacement failed.';
-
-				if (! $thumbnailSynced) {
-					$message .= ' Public thumbnail synchronization also failed. '
-						. 'Please check the application log.';
-				}
-
-				return redirect()
-					->back()
-					->with('warning', $message);
-			}
-		} elseif ((int) $this->request->getPost('library_file_id') > 0) {
-			$source = (new ItemFileModel())->find(
-				(int) $this->request->getPost('library_file_id')
-			);
-
-			if ($source === null || ! $this->canUseMediaSource($source)) {
-				$this->thumbnailSynchronizer->sync($id);
-
-				return redirect()
-					->back()
-					->with(
-						'warning',
-						'Item updated, but the selected media is not available.'
-					);
-			}
-
-			try {
-				$this->fileUploader->attachManualThumbnail(
-					$id,
-					(int) $source['id']
-				);
-			} catch (\Throwable $e) {
-				log_message(
-					'error',
-					'Attaching media failed for item {itemId}: {message}',
-					[
-						'itemId'  => $id,
-						'message' => $e->getMessage(),
-					]
-				);
-
-				$this->thumbnailSynchronizer->sync($id);
-
-				return redirect()
-					->back()
-					->with(
-						'warning',
-						'Item updated, but the selected media could not be attached.'
-					);
-			}
-		} elseif ($this->request->getPost('remove_cover') === '1') {
-			$thumbnailSynced = $this->fileUploader->removeManualCover($id);
-
-			if (! $thumbnailSynced) {
-				return redirect()
-					->route('dashboard.items.index')
-					->with(
-						'warning',
-						'Item updated and manual cover removed, but public thumbnail synchronization failed. '
-						. 'Please check the application log.'
-					);
-			}
-		}
-
-		// Re-evaluate publication status and collection visibility.
-		$thumbnailSynced = $this->thumbnailSynchronizer->sync($id);
-
-		if (! $thumbnailSynced) {
-			return redirect()
-				->route('dashboard.items.index')
-				->with(
-					'warning',
-					'Item updated, but public thumbnail synchronization failed. '
-					. 'Please check the application log.'
-				);
-		}
-
-		return redirect()
-			->route('dashboard.items.index')
-			->with('success', 'Item updated.');
+		return $redirect->with($outcome['level'], $outcome['message']);
 	}
 
 	/**
@@ -1185,10 +992,7 @@ class ItemController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		if (
-			! auth()->user()->can('items.view.all')
-			&& (int) $item['owner_id'] !== (int) auth()->id()
-		) {
+		if (! (new ItemPolicy())->canView($item)) {
 			throw PageNotFoundException::forPageNotFound();
 		}
 

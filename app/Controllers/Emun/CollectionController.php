@@ -30,7 +30,7 @@ class CollectionController extends BaseController
 		$items = $itemModel
 			->where('collection_id', $collection['id'])
 			->where('status', 'published')
-			->orderBy('item_date', 'DESC')
+			->orderBy('created_at', 'DESC')
 			->orderBy('title', 'ASC')
 			->findAll();
 

@@ -5,7 +5,11 @@ namespace App\Controllers\Dashboard;
 use App\Controllers\BaseController;
 use App\Models\ItemFileModel;
 use App\Models\ItemModel;
+use App\Libraries\FileAccessService;
 use App\Libraries\ItemFileUploader;
+use App\Libraries\ItemPolicy;
+use CodeIgniter\HTTP\RedirectResponse;
+use CodeIgniter\HTTP\ResponseInterface;
 use App\Models\ItemCounterModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\Files\UploadedFile;
@@ -76,6 +80,40 @@ class FileController extends BaseController
 	}
 
 	/**
+	 * Redirect back when the item's files may not be modified by the
+	 * current user (own scope on a locked item).
+	 */
+	private function denyIfLocked(int $itemId): ?RedirectResponse
+	{
+		$item = $this->itemModel->find($itemId);
+
+		if ($item !== null && (new ItemPolicy())->canManageFiles($item)) {
+			return null;
+		}
+
+		return redirect()
+			->route('dashboard.files.index', [$itemId])
+			->with('error', 'This item is locked. Files can only be changed by a manager.');
+	}
+
+	/**
+	 * Return a 403 response when the current user may not open or modify
+	 * this file, or null when access is allowed.
+	 *
+	 * @param array<string, mixed> $file
+	 */
+	private function denyUnlessAllowed(array $file): ?ResponseInterface
+	{
+		if ((new FileAccessService())->decideDashboard($file) === FileAccessService::ALLOW) {
+			return null;
+		}
+
+		return $this->response
+			->setStatusCode(403)
+			->setBody('You do not have permission to access this file.');
+	}
+
+	/**
 	 * Validation rules.
 	 *
 	 * @var array<string, mixed>
@@ -87,6 +125,10 @@ class FileController extends BaseController
 
 		'file' => [
 			'rules' => 'uploaded[file]|max_size[file,102400]',
+		],
+
+		'access' => [
+			'rules' => 'permit_empty|in_list[public,authenticated,private]',
 		],
 	];
 
@@ -124,6 +166,12 @@ class FileController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
+		$locked = $this->denyIfLocked($itemId);
+
+		if ($locked !== null) {
+			return $locked;
+		}
+
 		return view('dashboard/files/create', [
 			'title' => 'Upload File',
 			'item'  => $item,
@@ -141,6 +189,12 @@ class FileController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
+		$locked = $this->denyIfLocked($itemId);
+
+		if ($locked !== null) {
+			return $locked;
+		}
+
 		if (! $this->validate($this->rules)) {
 			return redirect()
 				->back()
@@ -156,7 +210,8 @@ class FileController extends BaseController
 				$itemId,
 				$uploadedFile,
 				$kind,
-				(bool) $this->request->getPost('is_primary')
+				(bool) $this->request->getPost('is_primary'),
+				(string) ($this->request->getPost('access') ?: FileAccessService::ACCESS_PUBLIC)
 			);
 		} catch (\Throwable $e) {
 			log_message(
@@ -301,12 +356,11 @@ class FileController extends BaseController
 		$itemId = $this->itemModel->insert([
 			'ulid'            => generate_ulid(),
 			'collection_id'   => null,
-			'uploaded_by'     => (int) auth()->id(),
+			'created_by'      => (int) auth()->id(),
+			'owner_id'        => (int) auth()->id(),
 			'title'           => $title,
 			'slug'            => $this->itemModel->generateUniqueSlug($title),
 			'item_type'       => $itemType,
-			'item_date'       => null,
-			'creator'         => null,
 			'metadata_schema' => null,
 			'metadata'        => null,
 			'status'          => 'draft',
@@ -344,7 +398,11 @@ class FileController extends BaseController
 	private function resolveUploadedItemType(string $mimeType): string
 	{
 		if (str_starts_with($mimeType, 'image/')) {
-			return 'photo';
+			return 'image';
+		}
+
+		if (str_starts_with($mimeType, 'audio/')) {
+			return 'audio';
 		}
 
 		if (str_starts_with($mimeType, 'video/')) {
@@ -369,7 +427,7 @@ class FileController extends BaseController
 			return 'document';
 		}
 
-		return 'general';
+		return 'document';
 	}
 
 
@@ -382,6 +440,18 @@ class FileController extends BaseController
 
 		if ($file === null) {
 			throw PageNotFoundException::forPageNotFound();
+		}
+
+		$denied = $this->denyUnlessAllowed($file);
+
+		if ($denied !== null) {
+			return $denied;
+		}
+
+		$locked = $this->denyIfLocked((int) $file['item_id']);
+
+		if ($locked !== null) {
+			return $locked;
 		}
 
 		return view('dashboard/files/edit', [
@@ -397,9 +467,24 @@ class FileController extends BaseController
 	{
 		$file = $this->findAccessibleFile($id);
 
+		$denied = $this->denyUnlessAllowed($file);
+
+		if ($denied !== null) {
+			return $denied;
+		}
+
+		$locked = $this->denyIfLocked((int) $file['item_id']);
+
+		if ($locked !== null) {
+			return $locked;
+		}
+
 		$validationRules = [
 			'kind' => [
 				'rules' => 'required|in_list[original,thumbnail,attachment]',
+			],
+			'access' => [
+				'rules' => 'permit_empty|in_list[public,authenticated,private]',
 			],
 		];
 
@@ -414,10 +499,13 @@ class FileController extends BaseController
 		$isPrimary = (bool) $this->request->getPost('is_primary');
 
 		try {
+			$postedAccess = $this->request->getPost('access');
+
 			$updateResult = $this->fileUploader->updateFileKind(
 				$id,
 				$newKind,
-				$isPrimary
+				$isPrimary,
+				is_string($postedAccess) && $postedAccess !== '' ? $postedAccess : null
 			);
 
 			if (! $updateResult['updated']) {
@@ -467,6 +555,12 @@ class FileController extends BaseController
 
 		if ($file === null) {
 			throw PageNotFoundException::forPageNotFound();
+		}
+
+		$denied = $this->denyUnlessAllowed($file);
+
+		if ($denied !== null) {
+			return $denied;
 		}
 
 		try {
@@ -587,6 +681,12 @@ class FileController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
+		$denied = $this->denyUnlessAllowed($file);
+
+		if ($denied !== null) {
+			return $denied;
+		}
+
 		try {
 			$diskName = ! empty($file['disk'])
 				? $file['disk']
@@ -690,6 +790,12 @@ class FileController extends BaseController
 
 		if ($file === null) {
 			throw PageNotFoundException::forPageNotFound();
+		}
+
+		$locked = $this->denyIfLocked((int) $file['item_id']);
+
+		if ($locked !== null) {
+			return $locked;
 		}
 
 		try {

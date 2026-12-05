@@ -1,11 +1,17 @@
 <?php
 
+declare(strict_types=1);
+
+namespace Tests\Integration\ItemFiles;
+
 use App\Libraries\ItemFileUploader;
 use App\Libraries\Storage\StorageManager;
 use App\Libraries\ThumbnailVisibilitySynchronizer;
 use App\Models\ItemFileModel;
 use CodeIgniter\Test\CIUnitTestCase;
 use Config\Storage;
+use FilesystemIterator;
+use RuntimeException;
 
 /**
  * @internal
@@ -47,6 +53,12 @@ final class ItemFileUploaderAttachmentTest extends CIUnitTestCase
             'is_primary' => [
                 'type'    => 'BOOLEAN',
                 'default' => false,
+            ],
+            'access' => [
+                'type'       => 'VARCHAR',
+                'constraint' => 20,
+                'default'    => 'public',
+                'null'       => false,
             ],
             'disk' => [
                 'type'       => 'VARCHAR',

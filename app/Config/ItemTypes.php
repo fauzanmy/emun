@@ -1,8 +1,9 @@
 <?php
 
+declare(strict_types=1);
+
 /**
  * @file app/Config/ItemTypes.php
- * 
  */
 
 namespace Config;
@@ -11,58 +12,28 @@ use CodeIgniter\Config\BaseConfig;
 
 class ItemTypes extends BaseConfig
 {
-	/**
-	 * Metadata schema by item type.
-	 *
-	 * @var array<string, array<int, string>>
-	 */
-	
-	public array $schemas = [
+    /**
+     * Kind of digital object (what the files are).
+     *
+     * @var array<string, string>
+     */
+    public array $types = [
+        'document' => 'Document',
+        'image'    => 'Image',
+        'audio'    => 'Audio',
+        'video'    => 'Video',
+        'dataset'  => 'Dataset',
+    ];
 
-		'general' => [
-			'publisher',
-			'subject',
-			'description',
-		],
+    /**
+     * Resolve a submitted item type, falling back when it is unknown.
+     */
+    public function resolve(mixed $type, string $fallback = 'document'): string
+    {
+        if (is_string($type) && isset($this->types[$type])) {
+            return $type;
+        }
 
-		'document' => [
-			'publisher',
-			'subject',
-			'description',
-			'language',
-		],
-
-		'thesis' => [
-			'advisor',
-			'faculty',
-			'department',
-			'degree',
-			'abstract',
-		],
-
-		'book' => [
-			'isbn',
-			'publisher',
-			'edition',
-			'language',
-		],
-
-		'photo' => [
-			'photographer',
-			'camera',
-			'location',
-		],
-
-		'video' => [
-			'producer',
-			'duration',
-			'resolution',
-		],
-
-		'dataset' => [
-			'format',
-			'source',
-			'license',
-		],
-	];
+        return isset($this->types[$fallback]) ? $fallback : 'document';
+    }
 }

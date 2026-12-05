@@ -37,7 +37,7 @@ class SearchController extends BaseController
 				'items.ulid',
 				'items.slug',
 				'items.title',
-				'items.creator',
+
 				'items.metadata',
 				'items.created_at',
 
@@ -75,7 +75,7 @@ class SearchController extends BaseController
 			$builder
 				->groupStart()
 					->like('items.title', $keyword)
-					->orLike('items.creator', $keyword)
+
 					->orLike('collections.name', $keyword)
 					->orWhere(
 						'LOWER(CAST(items.metadata AS ' . $metadataCastType . ')) LIKE',

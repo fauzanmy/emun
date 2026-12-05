@@ -26,6 +26,7 @@ class ItemFileModel extends Model
 		'original_name',
 		'stored_name',
 		'is_primary',
+		'access',
 		'disk',
 		'path',
 		'mime_type',
