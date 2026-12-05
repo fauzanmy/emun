@@ -114,9 +114,11 @@ A Tag page only lists Items that:
 - Have `items.status = published`.
 - Belong to a Collection with `collections.visibility = public`.
 
-**Implementation note:** the current Tag page query does not explicitly filter `collections.deleted_at`. A soft-deleted Collection that still has `visibility = public` is therefore not guaranteed to be excluded from this listing. The public search query does apply the broader public scope, including the Collection deletion check. Treat this as a visibility edge case to address in the Tag controller rather than assuming all public discovery paths currently use identical filters.
+The Tag controller applies `ItemModel::scopePublic()` to this query. That shared scope requires a published Item, excludes soft-deleted Items, excludes soft-deleted Collections, and requires `collections.visibility = public`.
 
 The public Item detail page links each displayed Tag to its Tag page. Tag names can also match a public search query. Search continues to apply the public Item scope, so matching a Tag name does not make a draft Item or an Item in a private Collection publicly discoverable.
+
+The Tag page displays 12 Items per page. Pagination uses the theme's Pager links. A Tag page returns not found when the Tag does not exist, has no publicly accessible Items, or the requested page contains no Items.
 
 Unknown Tag slugs return a not-found response.
 
@@ -155,7 +157,7 @@ These tests cover Tag model behavior, unique slug generation, Tag lookup and val
 
 ## Sitemap
 
-Tag pages are public routes, but they are not currently included in the XML sitemap index or its child sitemaps. See [XML Sitemap](sitemap.md) for the sitemap endpoints and current coverage.
+Public Tag pages are included in the sitemap index through `/sitemap-tags.xml`. Only Tags with at least one published Item in a public, non-deleted Collection are listed. The sitemap includes at most 5,000 Tag URLs and uses the latest associated Item `updated_at` value as `<lastmod>`. See [XML Sitemap](sitemap.md) for details.
 
 ## Related documentation
 
