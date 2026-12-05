@@ -7,6 +7,7 @@
  * @var array<string, mixed> $tag
  * @var array<int, array<string, mixed>> $items
  * @var array<string, mixed> $item
+ * @var \CodeIgniter\Pager\Pager $pager
  */
 ?>
 
@@ -106,6 +107,9 @@
                 <?php endforeach ?>
 
             </div>
+
+            <!-- Pagination -->
+            <?= $pager->links() ?>
 
         <?php else : ?>
 

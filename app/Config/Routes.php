@@ -23,6 +23,10 @@ $routes->get('sitemap-collections.xml', 'Emun\SitemapController::collections', [
     'as' => 'emun.sitemap.collections',
 ]);
 
+$routes->get('sitemap-tags.xml', 'Emun\SitemapController::tags', [
+    'as' => 'emun.sitemap.tags',
+]);
+
 $routes->get('sitemap-items-(:num).xml', 'Emun\SitemapController::items/$1', [
     'as' => 'emun.sitemap.items',
 ]);
