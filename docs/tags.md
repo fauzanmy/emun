@@ -140,6 +140,17 @@ Collection filtering, sorting, pagination, and the existing public visibility sc
 | Tag models tests | `tests/integration/Tags/TagModelsTest.php` |
 | Tag service tests | `tests/integration/Tags/TagServiceTest.php` |
 
+## Tests
+
+Run the focused integration tests with:
+
+```bash
+vendor/bin/phpunit tests/integration/Tags/TagModelsTest.php
+vendor/bin/phpunit tests/integration/Tags/TagServiceTest.php
+```
+
+These tests cover Tag model behavior, unique slug generation, Tag lookup and validation, many-to-many association synchronization, and cascade cleanup when a Tag is deleted.
+
 ## Sitemap
 
 Tag pages are public routes, but they are not currently included in the XML sitemap index or its child sitemaps. See [XML Sitemap](sitemap.md) for the sitemap endpoints and current coverage.
