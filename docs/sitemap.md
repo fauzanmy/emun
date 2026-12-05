@@ -1,7 +1,7 @@
 # XML Sitemap
 
 Emun generates XML sitemaps dynamically for public repository pages, collections,
-and items. The sitemap endpoints are public and are registered in
+Tags, and items. The sitemap endpoints are public and are registered in
 `app/Config/Routes.php`, with their implementation in
 `app/Controllers/Emun/SitemapController.php`.
 
@@ -21,6 +21,7 @@ installed below the web root, include its base path.
 | `/sitemap.xml` | Sitemap index linking to all child sitemaps. |
 | `/sitemap-pages.xml` | Static pages. Currently contains the repository homepage. |
 | `/sitemap-collections.xml` | Collections whose visibility is `public` and which have not been soft-deleted. |
+| `/sitemap-tags.xml` | Tags that have at least one published Item in a public, non-deleted Collection. |
 | `/sitemap-items-1.xml`, `/sitemap-items-2.xml`, ... | Published items belonging to public, non-deleted collections. |
 
 All endpoints return XML with the `application/xml; charset=UTF-8` content type.
@@ -41,6 +42,23 @@ included. URLs use the public collection route:
 ```text
 /collections/{slug}
 ```
+
+### Tags
+
+The Tag sitemap includes a Tag only when it is associated with at least one Item that satisfies all of the following conditions:
+
+- Its status is `published`.
+- The Item has not been soft-deleted.
+- Its Collection has not been soft-deleted.
+- Its Collection has `visibility = public`.
+
+Tag URLs use the public Tag route:
+
+```text
+/tags/{slug}
+```
+
+The query groups by Tag and uses the latest associated Item `updated_at` value for `<lastmod>`. It is ordered by Tag ID and currently includes at most **5,000 Tags**. Tags without publicly accessible Items are omitted.
 
 ### Items
 
@@ -64,10 +82,8 @@ items and calculates how many item sitemap files are needed. It includes at
 least `sitemap-items-1.xml`, even when there are currently no public items.
 
 Private collections, draft items, and soft-deleted records are not exposed by
-these sitemap queries. Download URLs, search results, dashboard pages, public
-Tag pages (`/tags/{slug}`), and authentication routes are not included. Tag
-pages are available as public routes, but the current sitemap controller does
-not generate a Tag sitemap.
+these sitemap queries. Download URLs, search results, dashboard pages, and
+authentication routes are not included.
 
 ## Last modification dates
 
@@ -92,6 +108,7 @@ Generated XML is cached for **900 seconds (15 minutes)**.
 | Index | `sitemap_index` |
 | Pages | `sitemap_pages` |
 | Collections | `sitemap_collections` |
+| Tags | `sitemap_tags` |
 | Item page N | `sitemap_items_N` |
 
 Each sitemap is cached independently. After repository content changes, the
@@ -126,7 +143,7 @@ installation, make sure the sitemap directive is present in the host's root
 `robots.txt`, not only in a file below the application subdirectory.
 
 Only the sitemap index needs to be declared. It links to the pages, collections,
-and item sitemap files.
+Tags, and item sitemap files.
 
 ## SEO indexing setting
 
