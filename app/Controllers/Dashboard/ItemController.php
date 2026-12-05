@@ -574,16 +574,12 @@ class ItemController extends BaseController
 		$schema = $preparedMetadata['schema'];
 
 		$canAssignTags = auth()->user()->can('tags.assign');
-		$tagIds = [];
+		$tagIds        = [];
 
 		if ($canAssignTags) {
-			$submittedTagIds = $this->request->getPost('tags');
+			$tagIds = $this->request->getPost('tags') ?? [];
 
-			if ($submittedTagIds === null) {
-				$submittedTagIds = [];
-			}
-
-			if (! is_array($submittedTagIds)) {
+			if (! is_array($tagIds)) {
 				return redirect()
 					->back()
 					->withInput()
@@ -591,25 +587,6 @@ class ItemController extends BaseController
 						'tags' => 'Invalid tag selection.',
 					]);
 			}
-
-			foreach ($submittedTagIds as $tagId) {
-				if (
-					! is_scalar($tagId)
-					|| ! ctype_digit((string) $tagId)
-					|| (int) $tagId < 1
-				) {
-					return redirect()
-						->back()
-						->withInput()
-						->with('errors', [
-							'tags' => 'Invalid tag selection.',
-						]);
-				}
-
-				$tagIds[] = (int) $tagId;
-			}
-
-			$tagIds = array_values(array_unique($tagIds));
 		}
 
 		$data = [
@@ -672,6 +649,16 @@ class ItemController extends BaseController
 
 			$db->transCommit();
 
+		} catch (\InvalidArgumentException $e) {
+			// Invalid or deleted tag IDs: show the reason next to the tag field.
+			$db->transRollback();
+
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', [
+					'tags' => $e->getMessage(),
+				]);
 		} catch (\Throwable $e) {
 			$db->transRollback();
 
@@ -829,16 +816,6 @@ class ItemController extends BaseController
 				(string) $manualCover['disk'],
 				(string) $manualCover['path']
 			)] ?? 1;
-
-			$canAssignTags = $user->can('tags.assign');
-
-			$tags = $canAssignTags
-				? service('tags')->getAllTags()
-				: [];
-
-			$selectedTags = $canAssignTags
-				? service('tags')->getItemTagIds($id)
-				: [];
 		}
 
 		$canAssignTags = $user->can('tags.assign');
@@ -1051,16 +1028,12 @@ class ItemController extends BaseController
 		$schema = $preparedMetadata['schema'];
 
 		$canAssignTags = auth()->user()->can('tags.assign');
-		$tagIds = [];
+		$tagIds        = [];
 
 		if ($canAssignTags) {
-			$submittedTagIds = $this->request->getPost('tags');
+			$tagIds = $this->request->getPost('tags') ?? [];
 
-			if ($submittedTagIds === null) {
-				$submittedTagIds = [];
-			}
-
-			if (! is_array($submittedTagIds)) {
+			if (! is_array($tagIds)) {
 				return redirect()
 					->back()
 					->withInput()
@@ -1068,25 +1041,6 @@ class ItemController extends BaseController
 						'tags' => 'Invalid tag selection.',
 					]);
 			}
-
-			foreach ($submittedTagIds as $tagId) {
-				if (
-					! is_scalar($tagId)
-					|| ! ctype_digit((string) $tagId)
-					|| (int) $tagId < 1
-				) {
-					return redirect()
-						->back()
-						->withInput()
-						->with('errors', [
-							'tags' => 'Invalid tag selection.',
-						]);
-				}
-
-				$tagIds[] = (int) $tagId;
-			}
-
-			$tagIds = array_values(array_unique($tagIds));
 		}
 
 		$title = $this->postString('title');
@@ -1152,6 +1106,16 @@ class ItemController extends BaseController
 			}
 
 			$db->transCommit();
+		} catch (\InvalidArgumentException $e) {
+			// Invalid or deleted tag IDs: show the reason next to the tag field.
+			$db->transRollback();
+
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', [
+					'tags' => $e->getMessage(),
+				]);
 		} catch (\Throwable $e) {
 			$db->transRollback();
 

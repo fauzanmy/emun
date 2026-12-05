@@ -32,7 +32,11 @@ if (! array_key_exists($selectedType, $itemTypes)) {
 
 $canAssignOwner = auth()->user()->can('items.assign_owner');
 
-$selectedTags = old('tags', $selectedTags ?? []);
+// old() cannot tell "nothing selected" from "absent": use the previous
+// submission only when one exists.
+$selectedTags = old('title') !== null
+    ? (old('tags') ?? [])
+    : ($selectedTags ?? []);
 $selectedTags = is_array($selectedTags) ? $selectedTags : [];
 
 $selectedTagIds = array_map('strval', $selectedTags);

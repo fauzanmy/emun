@@ -10,7 +10,9 @@ class TagModel extends Model
 {
     protected $table         = 'tags';
     protected $primaryKey    = 'id';
-    protected $useTimestamps = false;
+    protected $useTimestamps = true;
+    protected $createdField  = 'created_at';
+    protected $updatedField  = '';
     protected $returnType    = 'array';
 
     protected $allowedFields = [

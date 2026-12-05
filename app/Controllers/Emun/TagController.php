@@ -20,7 +20,9 @@ class TagController extends BaseController
             throw PageNotFoundException::forPageNotFound();
         }
 
-        $items = (new ItemModel())
+        $itemModel = new ItemModel();
+
+        $builder = $itemModel
             ->select('items.*')
             ->join(
                 'item_tags',
@@ -32,26 +34,32 @@ class TagController extends BaseController
                 'collections.id = items.collection_id',
                 'inner'
             )
-            ->where('item_tags.tag_id', (int) $tag['id'])
-            ->where('items.status', 'published')
-            ->where('collections.visibility', 'public')
+            ->where('item_tags.tag_id', (int) $tag['id']);
+
+        // Single source of truth for public visibility
+        // (published item, public and not deleted collection).
+        $itemModel->scopePublic($builder);
+
+        $items = $builder
             ->orderBy('items.created_at', 'DESC')
             ->orderBy('items.title', 'ASC')
-            ->findAll();
+            ->paginate(12);
 
-        if ($items !== []) {
-            $itemIds = array_column($items, 'id');
-
-            $thumbnails = (new ItemFileModel())
-                ->findPreferredThumbnails($itemIds);
-
-            foreach ($items as &$item) {
-                $item['thumbnail'] =
-                    $thumbnails[(int) $item['id']] ?? null;
-            }
-
-            unset($item);
+        // A tag without publicly accessible items (or an out-of-range page)
+        // is not a public page.
+        if ($items === []) {
+            throw PageNotFoundException::forPageNotFound();
         }
+
+        $thumbnails = (new ItemFileModel())->findPreferredThumbnails(
+            array_column($items, 'id')
+        );
+
+        foreach ($items as &$item) {
+            $item['thumbnail'] = $thumbnails[(int) $item['id']] ?? null;
+        }
+
+        unset($item);
 
         helper('theme');
 
@@ -59,6 +67,7 @@ class TagController extends BaseController
             'pageTitle' => $tag['name'],
             'tag'       => $tag,
             'items'     => $items,
+            'pager'     => $itemModel->pager,
         ]);
     }
 }

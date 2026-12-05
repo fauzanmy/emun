@@ -11,6 +11,8 @@ use RuntimeException;
 
 class TagService
 {
+    private const MAX_TAGS_PER_ITEM = 50;
+
     public function __construct(
         private readonly TagModel $tagModel,
         private readonly ItemTagModel $itemTagModel
@@ -29,7 +31,7 @@ class TagService
             ->orderBy('name', 'ASC');
 
         if ($search !== null && trim($search) !== '') {
-            $builder->like('name', trim($search));
+            $builder->like('name', trim($search), 'both', null, true);
         }
 
         return $builder->get()->getResultArray();
@@ -179,10 +181,12 @@ class TagService
 
         if ($tagIds !== []) {
             $existing = $this->tagModel
+                ->builder()
+                ->select('id')
                 ->whereIn('id', $tagIds)
-                ->findAll();
+                ->countAllResults();
 
-            if (count($existing) !== count($tagIds)) {
+            if ($existing !== count($tagIds)) {
                 throw new InvalidArgumentException(
                     'One or more selected tags do not exist.'
                 );
@@ -223,7 +227,7 @@ class TagService
     ): bool {
         $builder = $this->tagModel
             ->builder()
-            ->where('name', $name);
+            ->where('LOWER(name) =', mb_strtolower($name));
 
         if ($ignoreId !== null) {
             $builder->where('id !=', $ignoreId);
@@ -263,6 +267,15 @@ class TagService
             $normalized[] = $id;
         }
 
-        return array_values(array_unique($normalized));
+        $normalized = array_values(array_unique($normalized));
+
+        if (count($normalized) > self::MAX_TAGS_PER_ITEM) {
+            throw new InvalidArgumentException(
+                'An item cannot have more than '
+                . self::MAX_TAGS_PER_ITEM . ' tags.'
+            );
+        }
+
+        return $normalized;
     }
 }
