@@ -64,8 +64,10 @@ items and calculates how many item sitemap files are needed. It includes at
 least `sitemap-items-1.xml`, even when there are currently no public items.
 
 Private collections, draft items, and soft-deleted records are not exposed by
-these sitemap queries. Download URLs, search results, dashboard pages, and
-authentication routes are not included.
+these sitemap queries. Download URLs, search results, dashboard pages, public
+Tag pages (`/tags/{slug}`), and authentication routes are not included. Tag
+pages are available as public routes, but the current sitemap controller does
+not generate a Tag sitemap.
 
 ## Last modification dates
 
