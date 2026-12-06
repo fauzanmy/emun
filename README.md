@@ -802,14 +802,13 @@ Additional technical documentation is available in the `docs/` directory.
 - [x] Site Settings
 - [x] XML Sitemap
 - [x] Metadata Schema System
+- [x] Tags System
 
 ### Planned
 
-- [ ] Advanced setting information
 - [ ] Auto Update (GitHub Release Based)
 - [ ] REST API
 - [ ] Full Text Search
-- [ ] Tag System UI
 - [ ] Like System UI
 - [ ] Activity Dashboard
 
