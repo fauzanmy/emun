@@ -23,6 +23,10 @@ $routes->get('sitemap-collections.xml', 'Emun\SitemapController::collections', [
     'as' => 'emun.sitemap.collections',
 ]);
 
+$routes->get('sitemap-tags.xml', 'Emun\SitemapController::tags', [
+    'as' => 'emun.sitemap.tags',
+]);
+
 $routes->get('sitemap-items-(:num).xml', 'Emun\SitemapController::items/$1', [
     'as' => 'emun.sitemap.items',
 ]);
@@ -35,6 +39,11 @@ $routes->get('/', 'Emun\HomeController::index', [
 // Render single collection page (Public)
 $routes->get('collections/(:segment)', 'Emun\CollectionController::show/$1', [
 	'as' => 'emun.collections.show',
+]);
+
+// Render single tag page (Public)
+$routes->get('tags/(:segment)', 'Emun\TagController::show/$1', [
+    'as' => 'emun.tags.show',
 ]);
 
 // Render single item page (Public)
@@ -173,7 +182,46 @@ $routes->group('dash', ['filter' => 'auth'], static function ($routes) {
 		'filter' => 'permission:collections.delete',
 	]);
 
+	// ------------------------------------------------------------
+	// Tags
+	// ------------------------------------------------------------
 
+	// Index
+	$routes->get('tags', 'Dashboard\TagsController::index', [
+		'as'     => 'dashboard.tags.index',
+		'filter' => 'permission:tags.view',
+	]);
+
+	// Create
+	$routes->get('tags/create', 'Dashboard\TagsController::create', [
+		'as'     => 'dashboard.tags.create',
+		'filter' => 'permission:tags.create',
+	]);
+
+	// Store
+	$routes->post('tags', 'Dashboard\TagsController::store', [
+		'as'     => 'dashboard.tags.store',
+		'filter' => 'permission:tags.create',
+	]);
+
+	// Edit
+	$routes->get('tags/(:num)/edit', 'Dashboard\TagsController::edit/$1', [
+		'as'     => 'dashboard.tags.edit',
+		'filter' => 'permission:tags.edit',
+	]);
+
+	// Update
+	$routes->post('tags/(:num)', 'Dashboard\TagsController::update/$1', [
+		'as'     => 'dashboard.tags.update',
+		'filter' => 'permission:tags.edit',
+	]);
+
+	// Delete
+	$routes->post('tags/(:num)/delete', 'Dashboard\TagsController::delete/$1', [
+		'as'     => 'dashboard.tags.delete',
+		'filter' => 'permission:tags.delete',
+	]);
+	
 	// ------------------------------------------------------------
 	// Items
 	// ------------------------------------------------------------

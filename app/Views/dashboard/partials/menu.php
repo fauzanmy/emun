@@ -60,6 +60,14 @@
 		</li>
 	<?php endif ?>
 
+	<?php if ($user?->can('tags.view')) : ?>
+		<li class="menu-item hidden">
+			<a href="<?= url_to('dashboard.tags.index') ?>">
+				Tags
+			</a>
+		</li>
+	<?php endif ?>
+
 	<?php if (
 		$user?->can('files.manage.all')
 		|| $user?->can('files.manage.own')

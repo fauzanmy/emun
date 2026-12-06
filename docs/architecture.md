@@ -163,6 +163,18 @@ For the JSON format, supported field types, validation limits, and operational d
 
 ---
 
+## Tags
+
+Tags provide reusable, global labels for classifying Items across Collections. A Tag is independent of a Collection and can be assigned to multiple Items; an Item can have multiple Tags.
+
+The relationship is many-to-many and is stored in the `item_tags` pivot table. Tag records are stored in `tags`, with unique `name` and `slug` values. Deleting a Tag removes its pivot associations through the database foreign-key cascade; it does not delete the associated Items.
+
+Dashboard users with tag-management permissions maintain the shared Tag catalogue. Authors with `tags.assign` can select existing Tags when creating or editing Items, but cannot create, rename, or delete Tags.
+
+Public Tag pages list only published Items that belong to public Collections. Tag names are also included as a search source. See [Tags](tags.md) for schema, permissions, workflows, public visibility, and test references.
+
+---
+
 ## Files
 
 Files represent the actual digital assets stored in the repository.
@@ -236,6 +248,12 @@ Repository homepage.
 ```
 
 Collection page.
+
+```text
+/tags/{slug}
+```
+
+Public Tag page listing published Items in public Collections that use the Tag.
 
 ```text
 /items/{slug}
@@ -391,9 +409,9 @@ The search engine operates on repository content.
 Search sources include:
 
 * Item titles
-* Item descriptions
 * Collection names
 * Metadata fields
+* Tag names
 * Public repository content
 
 Search supports:
@@ -534,11 +552,10 @@ Planned components include:
 REST API
 Full Text Search
 Auto Update
-Tag System
 Activity Dashboard
 ```
 
-The Metadata Schema System is part of the current architecture and is documented in [Metadata Schemas](metadata-schemas.md).
+The Metadata Schema System and Tag System are part of the current architecture and are documented in [Metadata Schemas](metadata-schemas.md) and [Tags](tags.md).
 
 Future components will extend Emun while preserving the core repository model:
 

@@ -88,6 +88,11 @@ class ItemController extends BaseController
 
 		$counter = $counterModel->find((int) $item['id']);
 
+		// Load tags only after public item and collection access checks.
+		$tags = service('tags')->getItemTags((int) $item['id']);
+
+		helper(['theme', 'site']);
+
 		helper(['theme', 'site']);
 
 		return view(theme_view('page'), [
@@ -98,6 +103,7 @@ class ItemController extends BaseController
 			'thumbnail'  => $thumbnail,
 			'files'      => $files,
 			'counter'    => $counter,
+			'tags'       => $tags,
 		]);
 	}
 }

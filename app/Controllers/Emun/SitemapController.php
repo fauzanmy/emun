@@ -13,6 +13,7 @@ class SitemapController extends BaseController
 {
 	private const CACHE_TTL = 900;
 	private const ITEMS_PER_SITEMAP = 2000;
+	private const MAX_TAG_URLS = 5000;
 
 	protected CollectionModel $collectionModel;
 	protected ItemModel $itemModel;
@@ -44,6 +45,7 @@ class SitemapController extends BaseController
 			$sitemaps = [
 				site_url('sitemap-pages.xml'),
 				site_url('sitemap-collections.xml'),
+				site_url('sitemap-tags.xml'),
 			];
 
 			for ($page = 1; $page <= $itemPages; $page++) {
@@ -98,6 +100,48 @@ class SitemapController extends BaseController
 				$urls[] = [
 					'loc' => site_url('collections/' . $collection['slug']),
 					'lastmod' => $collection['updated_at'] ?? null,
+				];
+			}
+
+			return $this->renderUrlSet($urls);
+		});
+
+		return $this->xmlResponse($xml);
+	}
+
+	/**
+	 * Public tags sitemap.
+	 *
+	 * Only tags that have at least one publicly accessible item are listed,
+	 * so empty tag pages are not submitted to search engines.
+	 *
+	 * /sitemap-tags.xml
+	 */
+	public function tags(): ResponseInterface
+	{
+		$xml = $this->cached('sitemap_tags', function (): string {
+			$tags = db_connect()
+				->table('tags')
+				->select('tags.slug, MAX(items.updated_at) AS updated_at')
+				->join('item_tags', 'item_tags.tag_id = tags.id')
+				->join('items', 'items.id = item_tags.item_id')
+				->join('collections', 'collections.id = items.collection_id')
+				->where('items.status', 'published')
+				->where('items.deleted_at', null)
+				->where('collections.deleted_at', null)
+				->where('collections.visibility', 'public')
+				->groupBy('tags.id, tags.slug')
+				->orderBy('tags.id', 'ASC')
+				->limit(self::MAX_TAG_URLS)
+				->get()
+				->getResultArray();
+
+			$urls = [];
+
+			foreach ($tags as $tag) {
+				$urls[] = [
+					'loc'     => site_url('tags/' . $tag['slug']),
+					'lastmod' => $tag['updated_at'] ?? null,
 				];
 			}
 
