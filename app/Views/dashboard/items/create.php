@@ -1,5 +1,4 @@
 <?php
-
 /**
  * app/Views/dashboard/items/create.php
  * 
@@ -7,9 +6,6 @@
  * @var array<string, string> $itemTypes
  * @var array<string, array<int, string>> $metadataFields
  * @var array<int,string, array<int, string>> $owners
- * 
- * app/Views/dashboard/items/create.php
- *
  * @var array<int, array<string, mixed>> $collections
  * @var array<string, string> $itemTypes
  * @var array<string, array<string, mixed>> $schemas

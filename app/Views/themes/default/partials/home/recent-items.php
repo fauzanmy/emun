@@ -8,9 +8,12 @@
 <section class="section-items space-y-4">
 
 	<h2 class="heading flex items-center space-x-2 text-xl">
-		<svg class="size-4" aria-hidden="true">
-			<use href="<?= theme_asset('icons/sprite.svg#card') ?>"></use>
-		</svg>
+
+		<div class="flex items-center justify-center p-2 rounded-xl bg-blawu/10 dark:bg-blaga-800/50">					
+			<svg class="size-5" aria-hidden="true">
+				<use href="<?= theme_asset('icons/sprite.svg#file') ?>"></use>
+			</svg>
+		</div>
 		<span>Recent Items</span>
 	</h2>
 
@@ -48,19 +51,17 @@
 
 					<?php else : ?>
 
-						<div class="card-item-skeleton h-60 flex items-center overflow-hidden justify-center bg-blaga-100/50 dark:bg-blaga-800/25 rounded-t-2xl">
-							<svg class="size-32 text-blaga-500/50" aria-hidden="true">
-								<use href="<?= esc(theme_asset('icons/sprite.svg#' . strtolower($item['collection_name']))) ?>"></use>
-							</svg>
+						<div class="card-item-skeleton h-56 flex items-center overflow-hidden justify-center bg-blaga-100/50 dark:bg-blaga-800/25 rounded-t-2xl">
+							<img src="<?= esc(site_logo_url()) ?>" alt="<?= esc(setting('Site.siteTitle') ?? 'Emun Repository') ?>" class="w-auto h-24 opacity-20">
 						</div>
 
 					<?php endif ?>
 
 					<div class="card-item-conten space-y-2 p-4">
 				
-						<h3 class="font-semibold line-clamp-2 leading-tight"><?= esc($item['title']) ?></h3>
+						<h3 class="line-clamp-3 leading-tight"><?= esc($item['title']) ?></h3>
 
-						<ul class="text-sm space-y-0.5">						
+						<ul class="text-xs space-y-0.5">						
 
 							<li class="text-">
 								Collection:

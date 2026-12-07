@@ -45,7 +45,7 @@
 
         <?php if ($items !== []) : ?>
 
-            <div class="tag-item-list grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-7 mt-8">
+            <div class="tag-item-list grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-7 my-8">
 
                 <?php foreach ($items as $item) : ?>
 
@@ -79,11 +79,7 @@
                         <?php else : ?>
 
                             <div class="card-item-skeleton h-60 flex items-center overflow-hidden justify-center bg-blaga-100/50 dark:bg-blaga-800/25 rounded-t-2xl">
-
-                                <svg class="size-32 text-blaga-500/50" aria-hidden="true">
-                                    <use href="<?= esc(theme_asset('icons/sprite.svg#collection')) ?>"></use>
-                                </svg>
-
+                                <img src="<?= esc(site_logo_url()) ?>" alt="<?= esc(setting('Site.siteTitle') ?? 'Emun Repository') ?>" class="w-auto h-24 opacity-20">
                             </div>
 
                         <?php endif ?>

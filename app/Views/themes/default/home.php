@@ -97,9 +97,11 @@
 			<section class="collections-section max-w-7xl mx-auto">
 				
 				<h2 class="heading flex items-center space-x-2 text-xl">
-					<svg class="size-4" aria-hidden="true">
-						<use href="<?= theme_asset('icons/sprite.svg#collection') ?>"></use>
-					</svg>
+					<div class="flex items-center justify-center p-2 rounded-xl bg-blawu/10 dark:bg-blaga-800/50">					
+						<svg class="size-5" aria-hidden="true">
+							<use href="<?= theme_asset('icons/sprite.svg#archive') ?>"></use>
+						</svg>
+					</div>
 					<span>Collections</span>
 				</h2>
 
@@ -108,12 +110,9 @@
 					<?php if ($collections === []) : ?>
 
 						<div class="flex flex-col min-h-[calc(100dvh-90px)]">
-						
 							<p>No public collections available.</p>
-
 						</div>
 
-						
 					<?php else : ?>
 
 						<ul class="flex gap-4">

@@ -1,3 +1,9 @@
+<?php
+/**
+ * app/Views/dashboard/tags/create.php
+ */
+?>
+
 <?= $this->extend('dashboard/baseof') ?>
 <?= $this->section('content') ?>
 

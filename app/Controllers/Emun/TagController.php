@@ -43,7 +43,7 @@ class TagController extends BaseController
         $items = $builder
             ->orderBy('items.created_at', 'DESC')
             ->orderBy('items.title', 'ASC')
-            ->paginate(12);
+            ->paginate(config('Emun')->publicItemsPerPage);
 
         // A tag without publicly accessible items (or an out-of-range page)
         // is not a public page.

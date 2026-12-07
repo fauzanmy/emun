@@ -25,7 +25,7 @@ $hasAbout = $siteTitle !== ''
 	];
 ?>
 <!-- Footer -->
-<footer class="site-footer pt-8">
+<footer class="site-footer mt-auto pt-8">
 
 	<div class="border-t border-gray-500/30 pt-4 mb-2">
 

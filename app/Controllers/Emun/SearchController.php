@@ -142,7 +142,7 @@ class SearchController extends BaseController
 				break;
 		}
 
-		$items = $builder->paginate(12);
+		$items = $builder->paginate(config('Emun')->publicItemsPerPage);
 
 		// Attach preferred thumbnails to search results.
 		if ($items !== []) {

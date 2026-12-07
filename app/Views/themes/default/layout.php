@@ -16,7 +16,7 @@
 
     <?= $this->include(theme_view('partials/header')) ?>
 
-    <div class="site-wrapper">
+    <div class="site-wrapper flex flex-col">
 
         <?= $this->renderSection('content') ?>
 

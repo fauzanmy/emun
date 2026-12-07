@@ -27,7 +27,10 @@
 @layer components {
 
 	.site-wrapper {
-		@apply rounded-t-3xl md:rounded-t-3xl md:rounded-b-3xl m-0 md:mx-4 md:mb-2 p-4 bg-white dark:bg-blaga-800/25 dark:text-blaga-200;
+		@apply rounded-t-3xl md:rounded-t-3xl md:rounded-b-3xl m-0 md:mx-4 md:mb-2 p-4
+		bg-white dark:bg-blaga-800/25 dark:text-blaga-200
+		min-h-[calc(100vh-3.75rem)] md:min-h-[calc(100vh-5.5rem)]
+		;
 	}
 
 	.site-footer {

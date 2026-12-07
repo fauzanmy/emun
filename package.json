@@ -17,8 +17,8 @@
     "devdash": "tailwindcss -i ./app/Views/dashboard/src/admin.css -o ./app/Views/dashboard/assets/css/admin.css --watch",
 
     "dev:critical": "tailwindcss -i ./app/Views/themes/default/src/css/critical.css -o ./public/themes/default/css/critical.css --watch --minify",
-    "dev:home": "tailwindcss -i ./app/Views/themes/default/src/css/home.css -o ./public/themes/default/css/home.css --watch",
-    "dev:page": "tailwindcss -i ./app/Views/themes/default/src/css/page.css -o ./public/themes/default/css/page.css --watch",
+    "dev:home": "tailwindcss -i ./app/Views/themes/default/src/css/home.css -o ./public/themes/default/css/home.css --watch --minify",
+    "dev:page": "tailwindcss -i ./app/Views/themes/default/src/css/page.css -o ./public/themes/default/css/page.css --watch --minify",
 
     "dev": "pnpm exec concurrently \"pnpm dev:critical\" \"pnpm dev:home\" \"pnpm dev:page\"",
 

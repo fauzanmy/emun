@@ -27,12 +27,22 @@ class CollectionController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$items = $itemModel
-			->where('collection_id', $collection['id'])
-			->where('status', 'published')
-			->orderBy('created_at', 'DESC')
-			->orderBy('title', 'ASC')
-			->findAll();
+		$builder = $itemModel
+			->select('items.*')
+			->join(
+				'collections',
+				'collections.id = items.collection_id',
+				'inner'
+			)
+			->where('items.collection_id', $collection['id']);
+
+		// Apply the same visibility rules as other public listings.
+		$itemModel->scopePublic($builder);
+
+		$items = $builder
+			->orderBy('items.created_at', 'DESC')
+			->orderBy('items.title', 'ASC')
+			->paginate(config('Emun')->publicItemsPerPage);
 
 		if ($items !== []) {
 			$itemIds = array_column($items, 'id');
@@ -53,6 +63,7 @@ class CollectionController extends BaseController
 			'pageTitle'  => $collection['name'],
 			'collection' => $collection,
 			'items'      => $items,
+			'pager'      => $itemModel->pager,
 		]);
 	}
 }

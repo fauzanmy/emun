@@ -29,7 +29,6 @@
 
 @source "../../";
 
-
 /* =========================
    CORE IMPORTS
    ========================= */
@@ -44,10 +43,7 @@
  * Components
  * ----------------------------------------------------------------------- */
 
-/* @import "./core/components/button.css";
-@import "./core/components/items-details.css";
-@import "./core/components/footer.css"; */
- 
+@import "./core/components/pagination.css";
 
 /* --------------------------------------------------------------------------
  * Utilities

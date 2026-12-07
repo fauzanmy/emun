@@ -1,0 +1,22 @@
+/**
+ * Collection Items Pagination
+ *
+ * Styles for pagination navigation on collection, tag,
+ * and search result pages.
+ *
+ * @package Emun Default
+ * @since 0.7.2
+ * @author Fauzan My
+ */
+
+@layer components {
+	.pagination {
+		@apply flex items-center gap-2 my-4;
+	}
+
+	.pagination li a {
+		@apply size-10 flex items-center justify-center rounded-full
+		 bg-blaga-100 dark:bg-blaga-800 text-sm font-medium text-blaga-700 dark:text-blaga-200
+		 hover:bg-blaga-200 dark:hover:bg-blaga-700;
+	}
+}
