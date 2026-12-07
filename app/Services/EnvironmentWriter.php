@@ -94,15 +94,28 @@ class EnvironmentWriter
 			);
 		}
 
+		$dummyPasswordHash = password_hash(
+			bin2hex(random_bytes(32)),
+			PASSWORD_BCRYPT,
+			['cost' => 12]
+		);
+
+		if ($dummyPasswordHash === false) {
+			throw new RuntimeException(
+				'Unable to generate dummy password hash.'
+			);
+		}
+
 		$values = [
-			'CI_ENVIRONMENT'              => 'production',
-			'app.baseURL'                 => $baseURL,
-			'database.default.hostname'   => (string) $config['hostname'],
-			'database.default.database'   => (string) $config['database'],
-			'database.default.username'   => (string) $config['username'],
-			'database.default.password'   => (string) $config['password'],
-			'database.default.DBDriver'   => $driver,
-			'database.default.port'       => (string) $port,
+			'CI_ENVIRONMENT'			=> 'production',
+			'app.baseURL'				=> $baseURL,
+			'auth.dummyPasswordHash'	=> $dummyPasswordHash,
+			'database.default.hostname'	=> (string) $config['hostname'],
+			'database.default.database'	=> (string) $config['database'],
+			'database.default.username'	=> (string) $config['username'],
+			'database.default.password'	=> (string) $config['password'],
+			'database.default.DBDriver'	=> $driver,
+			'database.default.port'		=> (string) $port,
 		];
 
 		if ($driver === 'MySQLi') {
