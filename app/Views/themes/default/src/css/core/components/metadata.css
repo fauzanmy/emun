@@ -1,0 +1,49 @@
+/**
+ * Item Metadata
+ *
+ * Styles for metadata display, including metadata fields,
+ * repeater values, and list values.
+ *
+ * @package Emun Default
+ * @since 0.7.2
+ * @author Fauzan My
+ */
+
+@layer components {
+
+	.description-list {
+		@apply flex flex-col space-y-2;
+	}
+
+	/* Default metadata row */
+	.description-list-item {
+		@apply flex;
+	}
+
+	.description-list-item > .description-term {
+		@apply w-40 shrink-0 font-bold;
+	}
+
+	/* Metadata with children */
+	.description-list-item.has-children {
+		@apply flex-col gap-2;
+	}
+
+	/* Repeater */
+	.description-list-item.has-repeater .description-repeater {
+		@apply flex flex-col gap-2;
+	}
+
+	.description-repeater-item {
+		@apply flex flex-col gap-2;
+	}
+
+	.description-repeater-field {
+		@apply flex gap-0;
+	}
+	
+	.description-repeater-field > .description-term {
+		@apply w-40 shrink-0;
+	}
+
+}

@@ -194,40 +194,47 @@
 
 				</div>
 
-				<!-- Metadata -->
-				<div class="item-metadata">
+			<!-- Metadata -->
+			<div class="item-metadata description">
 
-					<?php $metadataFields = item_metadata($item); ?>
+				<?php $metadataFields = item_metadata($item); ?>
 
-					<?php if ($metadataFields !== []) : ?>
+				<?php if ($metadataFields !== []) : ?>
 
-						<h2 class="item-subtitle text-lg font-bold mb-3">
-							Metadata
-						</h2>
+					<h2 class="description-title text-xl font-semibold mb-2">
+						Metadata
+					</h2>
 
-						<dl class="description-list flex flex-col space-y-2">
+					<dl class="description-list">
 
-							<?php foreach ($metadataFields as $field) : ?>
+						<?php foreach ($metadataFields as $field) : ?>
 
-								<div class="description-list-item flex">
+							<?php
+								$fieldClasses = implode(
+									' ',
+									metadata_value_classes($field['value'])
+								);
+							?>
 
-									<dt class="w-32 shrink-0 font-bold">
-										<?= esc($field['label']) ?>
-									</dt>
+							<div class="description-list-item<?= $fieldClasses !== '' ? ' ' . esc($fieldClasses) : '' ?>">
 
-									<dd>
-										<?= metadata_value_html($field['value']) ?>
-									</dd>
+								<dt class="description-term">
+									<?= esc($field['label']) ?>
+								</dt>
 
-								</div>
+								<dd class="description-value">
+									<?= metadata_value_html($field['value']) ?>
+								</dd>
 
-							<?php endforeach ?>
+							</div>
 
-						</dl>
+						<?php endforeach ?>
 
-					<?php endif ?>
+					</dl>
 
-				</div>
+				<?php endif ?>
+
+			</div>
 
 			</div>
 		</div>

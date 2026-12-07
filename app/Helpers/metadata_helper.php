@@ -156,9 +156,42 @@ if (! function_exists('item_metadata_other')) {
 	}
 }
 
+if (! function_exists('metadata_value_classes')) {
+	/**
+	 * Return structural classes for a metadata value.
+	 *
+	 * @return list<string>
+	 */
+	function metadata_value_classes(mixed $value): array
+	{
+		if (! is_array($value) || $value === []) {
+			return [];
+		}
+
+		if (! array_is_list($value)) {
+			return ['has-children', 'has-nested'];
+		}
+
+		$isScalarList = true;
+
+		foreach ($value as $item) {
+			if (! is_scalar($item) && $item !== null) {
+				$isScalarList = false;
+				break;
+			}
+		}
+
+		return $isScalarList
+			? ['has-children', 'has-list']
+			: ['has-children', 'has-repeater'];
+	}
+}
+
 if (! function_exists('metadata_value_html')) {
 	/**
-	 * Render metadata values safely, including arrays and repeater rows.
+	 * Render metadata values safely using generic description markup.
+	 *
+	 * Supports scalar values, lists, repeaters, and nested objects.
 	 */
 	function metadata_value_html(mixed $value): string
 	{
@@ -179,7 +212,7 @@ if (! function_exists('metadata_value_html')) {
 				return '<span>—</span>';
 			}
 
-			// List of simple values, such as multiple subjects.
+			// List of simple values.
 			if (array_is_list($current)) {
 				$isScalarList = true;
 
@@ -191,28 +224,30 @@ if (! function_exists('metadata_value_html')) {
 				}
 
 				if ($isScalarList) {
-					$html = '<ul class="metadata-value-list">';
+					$html = '<ul class="description-values">';
 
 					foreach ($current as $item) {
 						if ($item === null || $item === '') {
 							continue;
 						}
 
-						$html .= '<li>' . $render($item) . '</li>';
+						$html .= '<li class="description-value-item">'
+							. $render($item)
+							. '</li>';
 					}
 
 					return $html . '</ul>';
 				}
 
-				// Repeater rows, such as creators and contributors.
-				$html = '<div class="metadata-repeater-list">';
+				// Repeater values.
+				$html = '<dl class="description-repeater">';
 
 				foreach ($current as $row) {
 					if (! is_array($row) || $row === []) {
 						continue;
 					}
 
-					$html .= '<dl class="metadata-repeater-row">';
+					$html .= '<div class="description-repeater-item">';
 
 					foreach ($row as $key => $item) {
 						if ($item === null || $item === '') {
@@ -223,23 +258,34 @@ if (! function_exists('metadata_value_html')) {
 							str_replace(['_', '-'], ' ', (string) $key)
 						);
 
-						$html .= '<dt><strong>'
-							. esc($label)
-							. '</strong></dt>';
+						$classes = implode(
+							' ',
+							metadata_value_classes($item)
+						);
 
-						$html .= '<dd>'
+						$html .= '<div class="description-repeater-field'
+							. ($classes !== '' ? ' ' . esc($classes) : '')
+							. '">';
+
+						$html .= '<dt class="description-term">'
+							. esc($label)
+							. '</dt>';
+
+						$html .= '<dd class="description-value">'
 							. $render($item)
 							. '</dd>';
+
+						$html .= '</div>';
 					}
 
-					$html .= '</dl>';
+					$html .= '</div>';
 				}
 
-				return $html . '</div>';
+				return $html . '</dl>';
 			}
 
-			// Associative array.
-			$html = '<dl class="metadata-value-details">';
+			// Associative / nested values.
+			$html = '<dl class="description-nested">';
 
 			foreach ($current as $key => $item) {
 				if ($item === null || $item === '') {
@@ -250,13 +296,24 @@ if (! function_exists('metadata_value_html')) {
 					str_replace(['_', '-'], ' ', (string) $key)
 				);
 
-				$html .= '<dt><strong>'
-					. esc($label)
-					. '</strong></dt>';
+				$classes = implode(
+					' ',
+					metadata_value_classes($item)
+				);
 
-				$html .= '<dd>'
+				$html .= '<div class="description-nested-item'
+					. ($classes !== '' ? ' ' . esc($classes) : '')
+					. '">';
+
+				$html .= '<dt class="description-term">'
+					. esc($label)
+					. '</dt>';
+
+				$html .= '<dd class="description-value">'
 					. $render($item)
 					. '</dd>';
+
+				$html .= '</div>';
 			}
 
 			return $html . '</dl>';
