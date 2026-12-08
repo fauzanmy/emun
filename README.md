@@ -27,6 +27,7 @@ Emun can be used for:
 
 - Collection management with nested collections
 - Item management
+- Shared Tag catalogue and Item tagging
 - Digital file management with local and S3-compatible storage
 - Automatic image thumbnail generation
 - File metadata and SHA-256 checksum support
@@ -42,6 +43,7 @@ Emun can be used for:
 
 - Public repository homepage
 - Public collection pages
+- Public Tag pages
 - Public Item detail pages
 - Public file downloads
 - Search interface
@@ -54,6 +56,7 @@ Emun can be used for:
 - Collection filtering
 - Sorting support
 - Metadata search
+- Tag-name search
 - Case-insensitive JSON metadata search
 - Pagination
 
@@ -65,7 +68,7 @@ Emun can be used for:
 
 ### Authentication & Authorization
 
-Powered by **CodeIgniter Shield 1.4.1** with permission-based access control.
+Powered by **CodeIgniter Shield 1.5.0** with permission-based access control.
 
 Supported groups:
 
@@ -115,7 +118,7 @@ Includes granular permissions and Item ownership checks.
 
 - **PHP** 8.2+
 - **CodeIgniter** 4.7.6
-- **CodeIgniter Shield** 1.4.1
+- **CodeIgniter Shield** 1.5.0
 - **MySQL** 8+ / **MariaDB** 10.5+
 - **PostgreSQL** (supported through CodeIgniter's Postgre driver)
 - **PHPUnit** 10
@@ -230,64 +233,57 @@ Development dependencies include tools such as:
 
 ### Unit Testing
 
-Run unit tests using PHPUnit:
+Run the complete test suite using Composer:
+
+```bash
+composer test
+```
+
+You can also run PHPUnit directly:
 
 ```bash
 vendor/bin/phpunit
 ```
 
-Or use the CodeIgniter test command:
+For individual suites, use `composer test:unit`, `composer test:integration`, or `composer test:feature`.
 
-```bash
-php spark test
-```
+### Release Version and Production Build
 
-### Release Version
-
-Before creating a production build, make sure the application version is updated.
-
-Update the version property in:
+Before preparing a release, update the application version in:
 
 ```text
 app/Config/Emun.php
 ```
 
-For example:
+For this release, the version declaration is:
 
 ```php
-public string $version = '0.6.1';
+public string $version = '0.7.2';
 ```
 
-Make sure the version matches the release version used when generating the ZIP archive.
+The version in `Emun.php` must match the Git release tag and the version passed to the build script.
 
-### Production Build
-
-Before creating a production package, install only production dependencies:
+The production build is generated from a local Git tag, not from the current working directory. Commit all intended source, documentation, and build-script changes first, then create the matching tag and run:
 
 ```bash
-composer install --no-dev --optimize-autoloader
+git tag -a v0.7.2 -m "Release v0.7.2"
+./build-zip.sh 0.7.2
 ```
 
-This excludes packages declared under `require-dev` while optimizing Composer's autoloader.
+The build script exports the tagged commit, installs production dependencies in a temporary staging directory, prepares clean runtime directories, creates the ZIP archive, and verifies its integrity. Uncommitted, ignored, and untracked files are not included.
 
-Then generate the distribution ZIP using the same version:
+Do not run `composer install --no-dev` in the development working copy before building. The build script installs production dependencies inside its staging directory, leaving the development `vendor/` directory unchanged.
 
-```bash
-./build-zip.sh 0.6.1
-```
-
-Replace `0.6.1` with the desired release version.
-
-The build script packages the application into a ZIP archive and generates its SHA-256 checksum.
+For the complete release checklist and build details, see [Release Process](docs/release.md).
 
 ### Production Package
 
-The generated files are stored in the `dist/` directory:
+The generated files are stored in the `dist/` directory. For version 0.7.2:
 
 ```text
 dist/
-├── emun-0.3.0.zip
-└── emun-0.3.0.zip.sha256
+├── emun-0.7.2.zip
+└── emun-0.7.2.zip.sha256
 ```
 
 The ZIP archive contains a single top-level `emun/` directory:
@@ -317,7 +313,7 @@ The package excludes development-related files and directories, including:
 - `builds`
 - `app/Views/themes/default/src/`
 - `app/Views/dashboard/src/`
-- `.env`
+- `.env` and `.env.*`
 - `.gitignore`
 - `.gitattributes`
 - `package.json`
@@ -325,7 +321,7 @@ The package excludes development-related files and directories, including:
 - `phpunit.xml.dist`
 - `build-zip.sh`
 
-The `writable/` directory structure is included with the required runtime directories:
+The build prepares these runtime directories under `writable/`:
 
 ```text
 writable/
@@ -333,8 +329,11 @@ writable/
 ├── debugbar/
 ├── logs/
 ├── session/
-└── uploads/
+├── uploads/
+└── schemas/
 ```
+
+Only safe directory placeholders are copied into the package. Runtime data, uploaded files, sessions, logs, caches, and custom metadata schema definitions are not included.
 
 Custom metadata schemas are installation-specific data stored under:
 
@@ -441,6 +440,7 @@ See [Metadata Schema System](docs/metadata-schemas.md) for schema structure, fie
 |---|---|
 | `/` | Repository homepage |
 | `/collections/{slug}` | Collection page |
+| `/tags/{slug}` | Public Tag page |
 | `/items/{slug}` | Item detail page |
 | `/search` | Search page |
 | `/download/{id}` | File download |
@@ -456,6 +456,7 @@ The sitemap endpoints are:
 | `/sitemap.xml` | Sitemap index that lists the child sitemaps |
 | `/sitemap-pages.xml` | Static repository pages, including the homepage |
 | `/sitemap-collections.xml` | Public collections |
+| `/sitemap-tags.xml` | Tags with publicly accessible Items |
 | `/sitemap-items-1.xml`, `/sitemap-items-2.xml`, etc. | Public Items, split into files containing up to 2,000 URLs each |
 
 The Item sitemap is automatically divided into numbered files when the number of public Items requires more than one sitemap. The sitemap index lists the generated child sitemaps, so search engines only need to be given the URL of `/sitemap.xml`.
@@ -489,7 +490,7 @@ Sitemap: https://example.org/repository/sitemap.xml
 
 A `robots.txt` file is read from the root of its host. If Emun is installed in a subdirectory, add the sitemap directive to the `robots.txt` served from the host's root rather than relying on a file inside the application subdirectory.
 
-Only the sitemap index needs to be declared in `robots.txt`. The index points crawlers to the collection and Item sitemap files.
+Only the sitemap index needs to be declared in `robots.txt`. The index points crawlers to the pages, collection, Tag, and Item sitemap files.
 
 For the complete technical reference, including sitemap contents, public-record filters, caching, last-modification dates, and deployment notes, see [XML Sitemap documentation](docs/sitemap.md).
 
@@ -768,6 +769,8 @@ Additional technical documentation is available in the `docs/` directory.
 | [Metadata Schema System](docs/metadata-schemas.md) | JSON metadata schemas, validation, storage, and CLI commands |
 | [Site Settings](docs/site-settings.md) | Settings groups, permissions, validation, and asset handling |
 | [XML Sitemap](docs/sitemap.md) | Sitemap endpoints, content filters, caching, and SEO behavior |
+| [Tags](docs/tags.md) | Tag catalogue, permissions, Item assignment, public Tag pages, and search behavior |
+| [Release Process](docs/release.md) | Versioning, tagged production builds, package contents, and release checklist |
 | [Storage and File Management](docs/storage.md) | File storage configuration, disks, thumbnails, and backup considerations |
 | [Dashboard Overview](docs/development/dashboard-overview.md) | Dashboard architecture and development principles |
 | [Dashboard Controller Contracts](docs/development/dashboard-controller-contracts.md) | Controller-to-view data contracts |
