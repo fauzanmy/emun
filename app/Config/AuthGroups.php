@@ -127,6 +127,7 @@ class AuthGroups extends ShieldAuthGroups
 		'settings.registration' => 'Manage registration settings',
 		'settings.upload'       => 'Manage upload settings',
 		'settings.analytics'    => 'Manage analytics and tracking code',
+		'settings.images'       => 'Manage image processing settings',
 
 		// Themes
 		'themes.manage' => 'Install, activate, and delete themes',
@@ -200,6 +201,7 @@ class AuthGroups extends ShieldAuthGroups
 			'settings.general',
 			'settings.registration',
 			'settings.upload',
+			'settings.images',
 			'settings.analytics',
 
 			// Themes & System
@@ -259,6 +261,7 @@ class AuthGroups extends ShieldAuthGroups
 			'settings.general',
 			'settings.registration',
 			'settings.upload',
+			'settings.images',
 		],
 
 		'editor' => [

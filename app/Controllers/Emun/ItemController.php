@@ -57,7 +57,7 @@ class ItemController extends BaseController
 			);
 		}
 
-		// Manual thumbnail takes priority over generated thumbnail.
+		// A manual thumbnail remains the source/master for generated variants.
 		$thumbnail = $fileModel->findPreferredThumbnail(
 			(int) $item['id']
 		);

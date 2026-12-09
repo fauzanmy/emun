@@ -34,6 +34,7 @@ class ItemFileModel extends Model
 		'file_size',
 		'checksum',
 		'metadata',
+		'created_at',
 	];
 
 	protected $useTimestamps = false;
@@ -42,9 +43,8 @@ class ItemFileModel extends Model
 	 * Find the preferred thumbnail for one item.
 	 *
 	 * Priority:
-	 * 1. Manual thumbnail
-	 * 2. Generated thumbnail
-	 * 3. Latest legacy thumbnail without source metadata
+	 * 1. Generated Small variant
+	 * 2. Manual thumbnail source
 	 */
 	public function findPreferredThumbnail(int $itemId): ?array
 	{
@@ -53,7 +53,27 @@ class ItemFileModel extends Model
 			->orderBy('id', 'DESC')
 			->findAll();
 
-		return $this->choosePreferredThumbnail($files);
+		$preferred = $this->choosePreferredThumbnail($files);
+		if ($preferred !== null) {
+			$preferred['variants'] = $this->chooseThumbnailVariants($files);
+		}
+		return $preferred;
+	}
+
+	/**
+	 * Find the responsive thumbnail variants for one item.
+	 * The returned map is keyed by small, medium, and large.
+	 *
+	 * @return array<string, array<string, mixed>>
+	 */
+	public function findThumbnailVariants(int $itemId): array
+	{
+		$files = $this->where('item_id', $itemId)
+			->where('kind', 'thumbnail')
+			->orderBy('id', 'DESC')
+			->findAll();
+
+		return $this->chooseThumbnailVariants($files);
 	}
 
 	/**
@@ -91,6 +111,7 @@ class ItemFileModel extends Model
 			$thumbnail = $this->choosePreferredThumbnail($itemFiles);
 
 			if ($thumbnail !== null) {
+				$thumbnail['variants'] = $this->chooseThumbnailVariants($itemFiles);
 				$result[(int) $itemId] = $thumbnail;
 			}
 		}
@@ -107,29 +128,62 @@ class ItemFileModel extends Model
 			return null;
 		}
 
-		$legacyFallback = null;
+		$variants = $this->chooseThumbnailVariants($files);
+		foreach (['small', 'medium', 'large'] as $size) {
+			if (isset($variants[$size])) {
+				return $variants[$size];
+			}
+		}
 
+		// Manual source remains a valid fallback when generated variants are disabled/unavailable.
 		foreach ($files as $file) {
-			$metadata = $this->decodeMetadata($file['metadata'] ?? null);
-
+			$metadata = self::decodeMetadata($file['metadata'] ?? null);
 			if (($metadata['source'] ?? null) === 'manual') {
 				return $file;
 			}
+		}
 
-			if (
-				($metadata['source'] ?? null) === 'generated'
-				&& $legacyFallback === null
-			) {
-				$legacyFallback = $file;
+		return null;
+	}
+
+	/**
+	 * @param array<int, array<string, mixed>> $files
+	 * @return array<string, array<string, mixed>>
+	 */
+	private function chooseThumbnailVariants(array $files): array
+	{
+		$variants = [];
+		$manual = null;
+
+		foreach ($files as $file) {
+			$metadata = self::decodeMetadata($file['metadata'] ?? null);
+			$source = $metadata['source'] ?? null;
+			$variant = $metadata['variant'] ?? null;
+
+			if ($source === 'manual' && $manual === null) {
+				$manual = $file;
+			}
+
+			if ($source === 'generated' && in_array($variant, ['small', 'medium', 'large'], true) && ! isset($variants[$variant])) {
+				$variants[$variant] = $file;
 			}
 		}
 
-		if ($legacyFallback !== null) {
-			return $legacyFallback;
+		// Generated variants disabled in settings are not active/public variants.
+		$settings = (new \App\Libraries\ImageProcessingSettings())->all();
+		foreach ($variants as $name => $file) {
+			$metadata = self::decodeMetadata($file['metadata'] ?? null);
+			if (($metadata['source'] ?? null) === 'generated' && empty($settings['variants'][$name]['enabled'])) {
+				unset($variants[$name]);
+			}
 		}
 
-		// Compatibility fallback for records created before source metadata.
-		return $files[0];
+		// A manual source is the fallback for the primary thumbnail only.
+		if ($manual !== null && ! isset($variants['small'])) {
+			$variants['small'] = $manual;
+		}
+
+		return $variants;
 	}
 
 	/**

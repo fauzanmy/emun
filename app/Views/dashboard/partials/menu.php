@@ -91,6 +91,7 @@
 		$user?->can('settings.general')
 		|| $user?->can('settings.registration')
 		|| $user?->can('settings.analytics')
+		|| $user?->can('settings.images')
 	) : ?>
 		<li class="menu-item hidden">
 			<a href="<?= url_to('dashboard.settings.index') ?>">

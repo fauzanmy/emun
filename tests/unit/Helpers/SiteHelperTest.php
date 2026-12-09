@@ -26,11 +26,7 @@ final class SiteHelperTest extends CIUnitTestCase
 
 	protected function tearDown(): void
 	{
-		foreach (glob($this->publicRoot . '/uploads/thumbnails/*') ?: [] as $file) {
-			@unlink($file);
-		}
-
-		@rmdir($this->publicRoot . '/uploads/thumbnails');
+		$this->removeDirectory($this->publicRoot . '/uploads/thumbnails');
 		@rmdir($this->publicRoot . '/uploads');
 		@rmdir($this->publicRoot);
 
@@ -193,14 +189,29 @@ final class SiteHelperTest extends CIUnitTestCase
 
 	public function testItemOgUsesThePublicThumbnailWhenTheFileExists(): void
 	{
-		$name = 'test-' . bin2hex(random_bytes(4)) . '.webp';
-		$this->createThumbnailFile(999999, $name);
+		$name = bin2hex(random_bytes(16)) . '.webp';
+		$createdAt = '2026-12-09 10:00:00';
+		$this->createThumbnailFile(999999, $name, $createdAt);
 
-		$og = site_item_og(['id' => 999999], ['stored_name' => $name], $this->publicRoot);
+		$og = site_item_og(['id' => 999999], ['stored_name' => $name, 'created_at' => $createdAt], $this->publicRoot);
 
-		$this->assertSame(base_url('uploads/thumbnails/item-999999-' . $name), $og['image']);
+		$this->assertSame(base_url('uploads/thumbnails/2026/12/item-999999-' . pathinfo($name, PATHINFO_FILENAME) . '-s.' . pathinfo($name, PATHINFO_EXTENSION)), $og['image']);
 		$this->assertSame('summary', $og['card']);
 		$this->assertSame('article', $og['type']);
+	}
+
+	public function testThumbnailUrlUsesYearMonthAndVariantMetadata(): void
+	{
+		$url = site_thumbnail_url(73, [
+			'stored_name' => '0123456789abcdef0123456789abcdef.webp',
+			'created_at' => '2027-02-03 04:05:06',
+			'metadata' => ['variant' => 'medium'],
+		]);
+
+		$this->assertSame(
+			base_url('uploads/thumbnails/2027/02/item-73-0123456789abcdef0123456789abcdef-m.webp'),
+			$url
+		);
 	}
 
 	public function testItemOgFallsBackToSiteImageWithoutThumbnail(): void
@@ -227,11 +238,53 @@ final class SiteHelperTest extends CIUnitTestCase
 		$this->assertStringEndsWith('themes/default/images/og-default.png', $og['image']);
 	}
 
-	private function createThumbnailFile(int $itemId, string $name): void
+	private function createThumbnailFile(
+		int $itemId,
+		string $name,
+		string $createdAt
+	): void {
+		$relativePath = (new \App\Libraries\PublicThumbnailPath())
+			->relativePath($itemId, [
+				'stored_name' => $name,
+				'created_at'  => $createdAt,
+			], 'small');
+
+		$path = $this->publicRoot
+			. '/uploads/thumbnails/'
+			. $relativePath;
+
+		$directory = dirname($path);
+
+		if (! is_dir($directory)) {
+			mkdir($directory, 0775, true);
+		}
+
+		file_put_contents($path, 'x');
+	}
+
+
+	private function removeDirectory(string $directory): void
 	{
-		file_put_contents(
-			$this->publicRoot . '/uploads/thumbnails/item-' . $itemId . '-' . $name,
-			'x'
+		if (! is_dir($directory)) {
+			return;
+		}
+
+		$iterator = new \RecursiveIteratorIterator(
+			new \RecursiveDirectoryIterator(
+				$directory,
+				\FilesystemIterator::SKIP_DOTS
+			),
+			\RecursiveIteratorIterator::CHILD_FIRST
 		);
+
+		foreach ($iterator as $file) {
+			if ($file->isDir()) {
+				rmdir($file->getPathname());
+			} else {
+				unlink($file->getPathname());
+			}
+		}
+
+		rmdir($directory);
 	}
 }

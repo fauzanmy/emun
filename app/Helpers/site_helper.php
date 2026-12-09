@@ -143,6 +143,50 @@ if (! function_exists('site_tracking_code')) {
 	}
 }
 
+if (! function_exists('site_thumbnail_url')) {
+
+	/** Build the public URL for a synchronized image variant. */
+	function site_thumbnail_url(int $itemId, array $file, string $variant = 'small'): string
+	{
+		$relative = (new \App\Libraries\PublicThumbnailPath())
+			->relativePath($itemId, $file, $variant === 'small' ? null : $variant);
+		return base_url('uploads/thumbnails/' . $relative);
+	}
+}
+
+if (! function_exists('site_thumbnail_dimension')) {
+
+	/** Return a validated intrinsic dimension from image metadata. */
+	function site_thumbnail_dimension(array $file, string $dimension): string
+	{
+		if (! in_array($dimension, ['width', 'height'], true)) return '';
+		$metadata = \App\Models\ItemFileModel::decodeMetadata($file['metadata'] ?? null);
+		$value = (int) ($metadata[$dimension] ?? 0);
+		return $value > 0 ? (string) $value : '';
+	}
+}
+
+if (! function_exists('site_thumbnail_srcset')) {
+
+	/** Build a responsive srcset from variants already selected by ItemFileModel. */
+	function site_thumbnail_srcset(int $itemId, array $thumbnail): string
+	{
+		$variants = $thumbnail['variants'] ?? ['small' => $thumbnail];
+		$entries = [];
+		foreach (['small', 'medium', 'large'] as $variant) {
+			$file = $variants[$variant] ?? null;
+			if (! is_array($file) || empty($file['stored_name'])) continue;
+			$metadata = \App\Models\ItemFileModel::decodeMetadata($file['metadata'] ?? null);
+			$width = (int) ($metadata['width'] ?? 0);
+			if ($width < 1) continue;
+			// A small source may produce equal-width variants; keep one candidate per descriptor.
+			$entries[$width] = site_thumbnail_url($itemId, $file, $variant) . ' ' . $width . 'w';
+		}
+		ksort($entries, SORT_NUMERIC);
+		return implode(', ', array_values($entries));
+	}
+}
+
 if (! function_exists('site_item_og')) {
 
 	/**
@@ -160,12 +204,19 @@ if (! function_exists('site_item_og')) {
 	function site_item_og(array $item, ?array $thumbnail, ?string $publicPath = null): array
 	{
 		if ($thumbnail !== null && ! empty($thumbnail['stored_name'])) {
-			$relative = 'uploads/thumbnails/item-'
-				. (int) $item['id'] . '-'
-				. basename((string) $thumbnail['stored_name']);
+			try {
+				$thumbnailUrl = site_thumbnail_url((int) $item['id'], $thumbnail);
+			} catch (\InvalidArgumentException) {
+				$thumbnailUrl = '';
+			}
+			$relative = ltrim((string) parse_url($thumbnailUrl, PHP_URL_PATH), '/');
+			$basePath = trim((string) parse_url(base_url(), PHP_URL_PATH), '/');
+			if ($basePath !== '' && str_starts_with($relative, $basePath . '/')) {
+				$relative = substr($relative, strlen($basePath) + 1);
+			}
 
 			// Only a file that is really public is ever exposed.
-			if (is_file(rtrim($publicPath ?? FCPATH, '/\\') . DIRECTORY_SEPARATOR . $relative)) {
+			if ($relative !== '' && is_file(rtrim($publicPath ?? FCPATH, '/\\') . DIRECTORY_SEPARATOR . $relative)) {
 				return ['image' => base_url($relative), 'card' => 'summary', 'type' => 'article'];
 			}
 		}

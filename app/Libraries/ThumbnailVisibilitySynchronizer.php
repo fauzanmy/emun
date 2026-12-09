@@ -14,12 +14,10 @@ use Throwable;
 class ThumbnailVisibilitySynchronizer
 {
     private StorageManager $storageManager;
-
     private ItemModel $itemModel;
-
     private CollectionModel $collectionModel;
-
     private ItemFileModel $fileModel;
+    private PublicThumbnailPath $publicPath;
 
     private const ALLOWED_MIME_TYPES = [
         'image/jpeg',
@@ -27,56 +25,32 @@ class ThumbnailVisibilitySynchronizer
         'image/webp',
     ];
 
-    public function __construct(?StorageManager $storageManager = null)
-    {
+    public function __construct(
+        ?StorageManager $storageManager = null,
+        ?PublicThumbnailPath $publicPath = null
+    ) {
         $this->storageManager = $storageManager ?? service('storage');
         $this->itemModel = new ItemModel();
         $this->collectionModel = new CollectionModel();
         $this->fileModel = new ItemFileModel();
+        $this->publicPath = $publicPath ?? new PublicThumbnailPath();
     }
 
     /**
-     * Synchronize one item's thumbnail with the public directory.
-     *
-     * A public copy exists only when:
-     * - The item is not soft-deleted.
-     * - The item status is published.
-     * - Its own collection visibility is public.
+     * Synchronize all active image variants for one item with the public directory.
+     * Public files are grouped into YYYY/MM directories.
      */
     public function sync(int $itemId): bool
     {
         $directory = rtrim(FCPATH, DIRECTORY_SEPARATOR)
-            . DIRECTORY_SEPARATOR
-            . 'uploads'
-            . DIRECTORY_SEPARATOR
-            . 'thumbnails';
+            . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'thumbnails';
 
         try {
-            if (
-                ! is_dir($directory)
-                && ! mkdir($directory, 0755, true)
-                && ! is_dir($directory)
-            ) {
-                throw new RuntimeException(
-                    'Unable to create public thumbnail directory.'
-                );
-            }
-
-            if (is_link($directory)) {
-                throw new RuntimeException(
-                    'Public thumbnail directory must not be a symbolic link.'
-                );
-            }
+            $this->ensureSafeDirectory($directory);
 
             $item = $this->itemModel->find($itemId);
-
-            if (
-                $item === null
-                || $item['status'] !== 'published'
-                || empty($item['collection_id'])
-            ) {
+            if ($item === null || $item['status'] !== 'published' || empty($item['collection_id'])) {
                 $this->removePublicCopies($directory, $itemId);
-
                 return true;
             }
 
@@ -84,216 +58,154 @@ class ThumbnailVisibilitySynchronizer
                 ->where('id', (int) $item['collection_id'])
                 ->where('visibility', 'public')
                 ->first();
-
             if ($collection === null) {
                 $this->removePublicCopies($directory, $itemId);
-
                 return true;
             }
 
-            $thumbnail = $this->fileModel
-                ->findPreferredThumbnail($itemId);
-
-            if ($thumbnail === null) {
+            $variants = $this->fileModel->findThumbnailVariants($itemId);
+            if ($variants === []) {
                 $this->removePublicCopies($directory, $itemId);
-
                 return true;
             }
 
-            $mimeType = strtolower(
-                (string) ($thumbnail['mime_type'] ?? '')
-            );
+            $publishedPaths = [];
+            foreach ($variants as $variant => $file) {
+                $mimeType = strtolower((string) ($file['mime_type'] ?? ''));
+                if (! in_array($mimeType, self::ALLOWED_MIME_TYPES, true)) {
+                    continue;
+                }
 
-            if (! in_array($mimeType, self::ALLOWED_MIME_TYPES, true)) {
-                $this->removePublicCopies($directory, $itemId);
+                $relativePath = $this->publicPath->relativePath($itemId, $file, (string) $variant);
+                $destination = $directory . DIRECTORY_SEPARATOR
+                    . str_replace('/', DIRECTORY_SEPARATOR, $relativePath);
+                $monthDirectory = dirname($destination);
+                $this->ensureSafeDirectory(dirname($monthDirectory));
+                $this->ensureSafeDirectory($monthDirectory);
 
-                return true;
-            }
+                $diskName = (string) ($file['disk'] ?? $this->storageManager->defaultDiskName());
+                $sourcePath = (string) ($file['path'] ?? '');
+                if ($sourcePath === '') {
+                    throw new RuntimeException('Thumbnail storage path is empty.');
+                }
 
-            $storedName = (string) ($thumbnail['stored_name'] ?? '');
+                $disk = $this->storageManager->disk($diskName);
+                if (! $disk->exists($sourcePath)) {
+                    throw new RuntimeException('Thumbnail source file does not exist.');
+                }
 
-            // Names are generated by ItemFileUploader, never taken from
-            // the original client filename.
-            if (
-                preg_match(
-                    '/\A[a-f0-9]{32}\.(?:jpg|jpeg|png|webp)\z/i',
-                    $storedName
-                ) !== 1
-            ) {
-                throw new RuntimeException(
-                    'Invalid thumbnail stored name.'
-                );
-            }
+                // Avoid recopying a public file when its content already matches the stored record.
+                $expectedChecksum = (string) ($file['checksum'] ?? '');
+                if (
+                    is_file($destination)
+                    && $expectedChecksum !== ''
+                    && (int) filesize($destination) === (int) ($file['file_size'] ?? -1)
+                    && hash_file('sha256', $destination) === $expectedChecksum
+                ) {
+                    $publishedPaths[] = $relativePath;
+                    continue;
+                }
 
-            $diskName = (string) (
-                $thumbnail['disk']
-                ?? $this->storageManager->defaultDiskName()
-            );
-
-            $sourcePath = (string) ($thumbnail['path'] ?? '');
-
-            if ($sourcePath === '') {
-                throw new RuntimeException(
-                    'Thumbnail storage path is empty.'
-                );
-            }
-
-            $disk = $this->storageManager->disk($diskName);
-
-            if (! $disk->exists($sourcePath)) {
-                throw new RuntimeException(
-                    'Thumbnail source file does not exist.'
-                );
-            }
-
-            $publicName = 'item-' . $itemId . '-' . $storedName;
-
-            $destination = $directory
-                . DIRECTORY_SEPARATOR
-                . $publicName;
-
-            $temporary = $directory
-                . DIRECTORY_SEPARATOR
-                . '.tmp-'
-                . bin2hex(random_bytes(12));
-
-            $input = null;
-            $output = null;
-
-            try {
+                $temporary = $monthDirectory . DIRECTORY_SEPARATOR . '.tmp-' . bin2hex(random_bytes(12));
                 $input = $disk->readStream($sourcePath);
-
                 if (! is_resource($input)) {
-                    throw new RuntimeException(
-                        'Unable to read thumbnail source stream.'
-                    );
+                    throw new RuntimeException('Unable to read thumbnail source stream.');
                 }
-
                 $output = fopen($temporary, 'xb');
-
                 if ($output === false) {
-                    throw new RuntimeException(
-                        'Unable to create temporary public thumbnail.'
-                    );
-                }
-
-                $copied = stream_copy_to_stream($input, $output);
-
-                if ($copied === false || $copied < 1) {
-                    throw new RuntimeException(
-                        'Unable to copy thumbnail to public directory.'
-                    );
-                }
-
-                if (! fflush($output)) {
-                    throw new RuntimeException(
-                        'Unable to flush public thumbnail.'
-                    );
-                }
-            } finally {
-                if (is_resource($input)) {
                     fclose($input);
+                    throw new RuntimeException('Unable to create temporary public thumbnail.');
                 }
 
-                if (is_resource($output)) {
-                    fclose($output);
+                try {
+                    $copied = stream_copy_to_stream($input, $output);
+                    if ($copied === false || $copied < 1 || ! fflush($output)) {
+                        throw new RuntimeException('Unable to copy thumbnail to public directory.');
+                    }
+                } catch (Throwable $e) {
+                    @unlink($temporary);
+                    throw $e;
+                } finally {
+                    if (is_resource($input)) fclose($input);
+                    if (is_resource($output)) fclose($output);
                 }
+
+                $finfo = new \finfo(FILEINFO_MIME_TYPE);
+                $copiedMime = strtolower((string) $finfo->file($temporary));
+                if ($copiedMime !== $mimeType) {
+                    @unlink($temporary);
+                    throw new RuntimeException('Copied thumbnail MIME type does not match its record.');
+                }
+
+                @chmod($temporary, 0644);
+                if (! rename($temporary, $destination)) {
+                    @unlink($temporary);
+                    throw new RuntimeException('Unable to publish thumbnail file.');
+                }
+                $publishedPaths[] = $relativePath;
             }
 
-            // Validate the copied file's actual MIME type.
-            $finfo = new \finfo(FILEINFO_MIME_TYPE);
-            $copiedMime = strtolower(
-                (string) $finfo->file($temporary)
-            );
-
-            if ($copiedMime !== $mimeType) {
-                @unlink($temporary);
-
-                throw new RuntimeException(
-                    'Copied thumbnail MIME type does not match its record.'
-                );
-            }
-
-            @chmod($temporary, 0644);
-
-            if (! rename($temporary, $destination)) {
-                @unlink($temporary);
-
-                throw new RuntimeException(
-                    'Unable to publish thumbnail file.'
-                );
-            }
-
-            // Remove older public copies only after the new copy exists.
-            $this->removePublicCopies(
-                $directory,
-                $itemId,
-                $publicName
-            );
-
+            // Remove stale/disabled variants only after all active variants have been copied.
+            $this->removePublicCopies($directory, $itemId, $publishedPaths);
             return true;
         } catch (Throwable $e) {
-            log_message(
-                'error',
-                'Thumbnail synchronization failed for item {itemId}: {message}',
-                [
-                    'itemId'  => $itemId,
-                    'message' => $e->getMessage(),
-                ]
-            );
-
+            log_message('error', 'Thumbnail synchronization failed for item {itemId}: {message}', [
+                'itemId' => $itemId,
+                'message' => $e->getMessage(),
+            ]);
             return false;
         }
     }
 
-    /**
-     * Remove all public copies belonging to one item.
-     *
-     * @param string|null $exceptName Keep this newly synchronized file.
-     */
-    private function removePublicCopies(
-        string $directory,
-        int $itemId,
-        ?string $exceptName = null
-    ): void {
-        $files = glob(
-            $directory
-            . DIRECTORY_SEPARATOR
-            . 'item-' . $itemId . '-*'
-        );
+    private function ensureSafeDirectory(string $directory): void
+    {
+        if (! is_dir($directory) && ! mkdir($directory, 0755, true) && ! is_dir($directory)) {
+            throw new RuntimeException('Unable to create public thumbnail directory.');
+        }
+        if (is_link($directory)) {
+            throw new RuntimeException('Public thumbnail directory must not be a symbolic link.');
+        }
+    }
 
+    /**
+     * Remove all public copies belonging to one item across year/month folders.
+     * The scan is constrained to the two-level date layout and one item prefix.
+     *
+     * @param array<int, string> $exceptPaths Keep these newly synchronized paths.
+     */
+    private function removePublicCopies(string $directory, int $itemId, array $exceptPaths = []): void
+    {
+        $pattern = $directory . DIRECTORY_SEPARATOR
+            . '[0-9][0-9][0-9][0-9]' . DIRECTORY_SEPARATOR
+            . '[0-1][0-9]' . DIRECTORY_SEPARATOR
+            . 'item-' . $itemId . '-*';
+        $files = glob($pattern);
         if ($files === false) {
-            throw new RuntimeException(
-                'Unable to scan public thumbnail directory.'
-            );
+            throw new RuntimeException('Unable to scan public thumbnail directories.');
         }
 
         foreach ($files as $file) {
-            if (basename($file) === $exceptName) {
+            $relativePath = str_replace(
+                DIRECTORY_SEPARATOR,
+                '/',
+                substr($file, strlen(rtrim($directory, DIRECTORY_SEPARATOR)) + 1)
+            );
+            if (in_array($relativePath, $exceptPaths, true)) {
                 continue;
             }
 
-            // Remove regular files and symbolic links.
-            // unlink() on a symbolic link removes the link,
-            // not the file or directory it points to.
             if (is_link($file) || is_file($file)) {
                 if (! unlink($file)) {
-                    throw new RuntimeException(
-                        'Unable to remove public thumbnail: '
-                        . basename($file)
-                    );
+                    throw new RuntimeException('Unable to remove public thumbnail: ' . basename($file));
                 }
-
+                $monthDirectory = dirname($file);
+                @rmdir($monthDirectory);
+                @rmdir(dirname($monthDirectory));
                 continue;
             }
 
-            // Unexpected filesystem entries must not be
-            // silently treated as successful cleanup.
             if (file_exists($file)) {
-                throw new RuntimeException(
-                    'Unexpected entry in public thumbnail directory: '
-                    . basename($file)
-                );
+                throw new RuntimeException('Unexpected entry in public thumbnail directory: ' . basename($file));
             }
         }
     }

@@ -29,7 +29,7 @@ Emun can be used for:
 - Item management
 - Shared Tag catalogue and Item tagging
 - Digital file management with local and S3-compatible storage
-- Automatic image thumbnail generation
+- Automatic responsive image generation with configurable Small, Medium, and Large sizes
 - File metadata and SHA-256 checksum support
 - JSON-based metadata storage
 - Schema-driven metadata fields
@@ -512,6 +512,33 @@ activity_logs
 
 File storage uses the configured local or S3-compatible disk. File records keep the disk and relative path used for each stored object.
 
+#### Responsive Image Variants
+
+Emun generates three image variants for uploaded images:
+
+| Variant | Default dimensions | Filename suffix | Default behavior |
+|---|---:|---|---|
+| Small | 150 × 150 px | `-s` | Center crop |
+| Medium | 480 × 480 px | `-m` | Preserve aspect ratio |
+| Large | 1024 × 1024 px | `-l` | Preserve aspect ratio |
+
+The width and height of each variant can be changed in **Dashboard → Settings → Images**. The variant names and filename suffixes are fixed. Each variant can also be enabled or disabled independently.
+
+Generated public image files are stored by upload year and month under `public/uploads/thumbnails/`:
+
+```text
+public/uploads/thumbnails/
+└── 2026/
+    └── 12/
+        ├── item-2-{hash}-s.webp
+        ├── item-2-{hash}-m.webp
+        └── item-2-{hash}-l.webp
+```
+
+The item identifier and unique hash distinguish generated files. The suffix identifies the image size: `s` for Small, `m` for Medium, and `l` for Large. The file extension reflects the generated image format.
+
+Changes to image dimensions apply to newly uploaded images. Existing generated files are not automatically regenerated when settings change.
+
 See [Storage and File Management](docs/storage.md) for configuration, thumbnail behavior, and backup considerations.
 
 ---
@@ -578,6 +605,7 @@ Settings are organized into these groups:
 - **Footer:** footer information and copyright text.
 - **Social Media:** links to supported social platforms.
 - **Homepage:** control the search form, collections, and recent-items sections, including the recent-items limit.
+- **Images:** configure the width and height of generated Small, Medium, and Large image variants.
 - **SEO:** Open Graph image and search-engine indexing preference.
 - **Analytics & Tracking:** trusted HTML tracking snippets.
 

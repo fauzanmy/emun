@@ -272,7 +272,7 @@ class ItemController extends BaseController
 	/**
 	 * Find the preferred thumbnail for dashboard display.
 	 *
-	 * Manual thumbnail has priority over generated thumbnail.
+	 * Generated thumbnail variants are preferred; the manual source is the fallback.
 	 */
 	private function findCoverImage(int $itemId): ?array
 	{
