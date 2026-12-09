@@ -14,7 +14,7 @@ class ThumbnailGenerator
 
 	private const MAX_SOURCE_DIMENSION = 10000;
 
-	private const MAX_SOURCE_PIXELS = 8_000_000;
+	private const MAX_SOURCE_PIXELS = 24_000_000;
 
 	private const MEMORY_BYTES_PER_PIXEL = 8;
 
