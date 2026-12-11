@@ -1,0 +1,156 @@
+{
+  "label": "Thesis",
+  "description": "Bibliographic and academic metadata for skripsi, tesis, and dissertations.",
+  "version": 2,
+  "active": true,
+  "fields": [
+    {
+      "name": "authors",
+      "label": "Authors",
+      "type": "repeater",
+      "description": "Author or authors of the academic work.",
+      "required": false,
+      "max_items": 50,
+      "fields": [
+        {
+          "name": "name",
+          "label": "Name",
+          "type": "text",
+          "required": true,
+          "max_length": 255
+        }
+      ]
+    },
+    {
+      "name": "work_type",
+      "label": "Work Type",
+      "type": "select",
+      "required": false,
+      "options": [
+        {
+          "value": "skripsi",
+          "label": "Skripsi"
+        },
+        {
+          "value": "tesis",
+          "label": "Tesis"
+        },
+        {
+          "value": "disertasi",
+          "label": "Disertasi"
+        }
+      ]
+    },
+    {
+      "name": "institution",
+      "label": "Institution",
+      "type": "text",
+      "required": false,
+      "max_length": 255
+    },
+    {
+      "name": "faculty",
+      "label": "Faculty",
+      "type": "text",
+      "required": false,
+      "max_length": 255
+    },
+    {
+      "name": "department",
+      "label": "Department",
+      "type": "text",
+      "required": false,
+      "max_length": 255
+    },
+    {
+      "name": "study_program",
+      "label": "Study Program",
+      "type": "text",
+      "required": false,
+      "max_length": 255
+    },
+    {
+      "name": "advisors",
+      "label": "Advisors",
+      "type": "repeater",
+      "description": "Academic advisors or supervisors.",
+      "required": false,
+      "max_items": 50,
+      "fields": [
+        {
+          "name": "name",
+          "label": "Name",
+          "type": "text",
+          "required": true,
+          "max_length": 255
+        }
+      ]
+    },
+    {
+      "name": "publication_year",
+      "label": "Publication Year",
+      "type": "text",
+      "required": false,
+      "max_length": 50,
+      "description": "Preserves source year values, including uncertain or approximate dates."
+    },
+    {
+      "name": "abstract",
+      "label": "Abstract",
+      "type": "textarea",
+      "required": false,
+      "max_length": 10000
+    },
+    {
+      "name": "language",
+      "label": "Language",
+      "type": "text",
+      "required": false,
+      "max_length": 100
+    },
+    {
+      "name": "physical_description",
+      "label": "Physical Description",
+      "type": "text",
+      "required": false,
+      "max_length": 255
+    },
+    {
+      "name": "classification",
+      "label": "Classification",
+      "type": "text",
+      "required": false,
+      "max_length": 100
+    },
+    {
+      "name": "call_number",
+      "label": "Call Number",
+      "type": "text",
+      "required": false,
+      "max_length": 100
+    },
+    {
+      "name": "copies",
+      "label": "Copies",
+      "type": "number",
+      "required": false,
+      "min": 0,
+      "description": "Total number of copies recorded in the source library catalog."
+    },
+    {
+      "name": "location",
+      "label": "Location",
+      "type": "text",
+      "required": false,
+      "max_length": 255
+    },
+    {
+      "name": "subjects",
+      "label": "Subjects",
+      "type": "text",
+      "required": false,
+      "multiple": true,
+      "description": "Subject terms from the source catalog."
+    }
+  ]
+}

@@ -1,0 +1,153 @@
+{
+	"label": "Book",
+	"description": "Bibliographic metadata for books and book-like publications.",
+	"version": 2,
+	"active": true,
+	"fields": [
+		{
+			"name": "subtitle",
+			"label": "Subtitle",
+			"type": "text",
+			"required": false,
+			"max_length": 255
+		},
+		{
+			"name": "authors",
+			"label": "Authors",
+			"type": "repeater",
+			"description": "Authors responsible for the book.",
+			"required": false,
+			"max_items": 50,
+			"fields": [
+				{
+					"name": "name",
+					"label": "Name",
+					"type": "text",
+					"required": true,
+					"max_length": 255
+				}
+			]
+		},
+		{
+			"name": "editors",
+			"label": "Editors",
+			"type": "repeater",
+			"description": "Editors responsible for the book.",
+			"required": false,
+			"max_items": 50,
+			"fields": [
+				{
+					"name": "name",
+					"label": "Name",
+					"type": "text",
+					"required": true,
+					"max_length": 255
+				}
+			]
+		},
+		{
+			"name": "translators",
+			"label": "Translators",
+			"type": "repeater",
+			"description": "Translators responsible for the book.",
+			"required": false,
+			"max_items": 50,
+			"fields": [
+				{
+					"name": "name",
+					"label": "Name",
+					"type": "text",
+					"required": true,
+					"max_length": 255
+				}
+			]
+		},
+		{
+			"name": "publisher",
+			"label": "Publisher",
+			"type": "text",
+			"required": false,
+			"max_length": 255
+		},
+		{
+			"name": "publication_place",
+			"label": "Publication Place",
+			"type": "text",
+			"required": false,
+			"max_length": 255
+		},
+		{
+			"name": "publication_year",
+			"label": "Publication Year",
+			"type": "text",
+			"required": false,
+			"max_length": 50,
+			"description": "Preserves source year values, including uncertain or approximate dates."
+		},
+		{
+			"name": "edition",
+			"label": "Edition",
+			"type": "text",
+			"required": false,
+			"max_length": 100
+		},
+		{
+			"name": "isbn_issn",
+			"label": "ISBN/ISSN",
+			"type": "text",
+			"required": false,
+			"max_length": 50
+		},
+		{
+			"name": "language",
+			"label": "Language",
+			"type": "text",
+			"required": false,
+			"max_length": 100
+		},
+		{
+			"name": "physical_description",
+			"label": "Physical Description",
+			"type": "text",
+			"required": false,
+			"max_length": 255
+		},
+		{
+			"name": "classification",
+			"label": "Classification",
+			"type": "text",
+			"required": false,
+			"max_length": 100
+		},
+		{
+			"name": "call_number",
+			"label": "Call Number",
+			"type": "text",
+			"required": false,
+			"max_length": 100
+		},
+		{
+		"name": "copies",
+		"label": "Copies",
+		"type": "number",
+		"required": false,
+		"min": 0,
+		"description": "Total number of copies recorded in the source library catalog."
+		},
+		{
+			"name": "location",
+			"label": "Location",
+			"type": "text",
+			"required": false,
+			"max_length": 255
+		},
+		{
+			"name": "subjects",
+			"label": "Subjects",
+			"type": "text",
+			"required": false,
+			"multiple": true,
+			"description": "Subject terms from the source catalog."
+		}
+	]
+}
