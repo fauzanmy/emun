@@ -1,3 +1,4 @@
+
 #!/usr/bin/env bash
 
 set -euo pipefail
@@ -6,7 +7,6 @@ APP_NAME="emun"
 VERSION="${1:-latest}"
 
 SOURCE_DIR="$(cd -- "$(dirname -- "$0")" && pwd)"
-SOURCE_PARENT="$(dirname "$SOURCE_DIR")"
 SOURCE_NAME="$(basename "$SOURCE_DIR")"
 
 # --------------------------------------------------
@@ -53,35 +53,46 @@ echo "Source:  $SOURCE_DIR"
 echo
 
 # --------------------------------------------------
-# 1. Copy application source
+# 1. Copy production application source
 # --------------------------------------------------
 
 echo "[1/6] Preparing production source..."
 
 rsync -a \
-	--exclude='.git/' \
-	--exclude='.github/' \
-	--exclude='.vscode/' \
-	--exclude='.idea/' \
-	--exclude='node_modules/' \
-	--exclude='vendor/' \
-	--exclude='dist/' \
-	--exclude='build/' \
-	--exclude='builds/' \
-	--exclude='tests/' \
-	--exclude='docs/' \
-	--exclude='writable/' \
-	--exclude='.env' \
-	--exclude='.gitignore' \
-	--exclude='.gitattributes' \
-	--exclude='package.json' \
-	--exclude='pnpm-lock.yaml' \
-	--exclude='pnpm-workspace.yaml' \
-	--exclude='phpunit.xml.dist' \
-	--exclude='build-zip.sh' \
-	--exclude='app/Views/themes/default/src/' \
-	--exclude='app/Views/dashboard/src/' \
+	--exclude='/.git/' \
+	--exclude='/.github/' \
+	--exclude='/.vscode/' \
+	--exclude='/.idea/' \
+	--exclude='/.env' \
+	--exclude='/.gitignore' \
+	--exclude='/.gitattributes' \
+	--exclude='/.editorconfig' \
+	--exclude='/.phpunit.cache/' \
+	--exclude='/.phpunit.result.cache' \
+	--exclude='/node_modules/' \
+	--exclude='/vendor/' \
+	--exclude='/dist/' \
+	--exclude='/build/' \
+	--exclude='/builds' \
+	--exclude='/tests/' \
+	--exclude='/docs/' \
+	--exclude='/writable/' \
+	--exclude='/coverage/' \
+	--exclude='/package.json' \
+	--exclude='/pnpm-lock.yaml' \
+	--exclude='/pnpm-workspace.yaml' \
+	--exclude='/phpunit.xml*' \
+	--exclude='/*.sh' \
+	--exclude='/public/uploads/' \
+	--exclude='/app/Views/dashboard/src/' \
+	--exclude='/app/Views/themes/default/src/' \
 	"$SOURCE_DIR/" "$STAGING_DIR/"
+
+# Verify development shell scripts are not included.
+if find "$STAGING_DIR" -maxdepth 1 -type f -name '*.sh' | grep -q .; then
+	echo "Error: development shell scripts found in staging." >&2
+	exit 1
+fi
 
 # --------------------------------------------------
 # 2. Install production dependencies
@@ -125,6 +136,7 @@ else
 	echo "Warning: AWS SDK directory not found."
 fi
 
+
 # --------------------------------------------------
 # 4. Recreate writable directories
 # --------------------------------------------------
@@ -132,9 +144,7 @@ fi
 echo
 echo "[4/6] Preparing writable directories..."
 
-mkdir -p "$STAGING_DIR/writable"
-
-for dir in cache debugbar logs session uploads; do
+for dir in cache debugbar logs session; do
 
 	mkdir -p "$STAGING_DIR/writable/$dir"
 
@@ -149,6 +159,7 @@ if [[ -f "$SOURCE_DIR/writable/index.html" ]]; then
 else
 	touch "$STAGING_DIR/writable/index.html"
 fi
+
 
 # --------------------------------------------------
 # 5. Create production ZIP
