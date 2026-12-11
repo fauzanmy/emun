@@ -60,11 +60,11 @@ class LocalStorage implements StorageInterface
 		$this->filesystem = new Filesystem($adapter);
 	}
 
-	/**
-	 * {@inheritDoc}
-	 */
-	public function writeStream(string $path, mixed $stream): void
-	{
+	public function writeStream(
+		string $path,
+		mixed $stream,
+		array $config = []
+	): void {
 		$path = $this->normalizePath($path);
 
 		$this->assertNoSymlinkPath($path);
@@ -84,7 +84,11 @@ class LocalStorage implements StorageInterface
 			);
 		}
 
-		$this->filesystem->writeStream($path, $stream);
+		$this->filesystem->writeStream(
+			$path,
+			$stream,
+			$config
+		);
 	}
 
 	/**

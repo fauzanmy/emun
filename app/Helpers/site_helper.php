@@ -145,11 +145,82 @@ if (! function_exists('site_tracking_code')) {
 
 if (! function_exists('site_thumbnail_url')) {
 
-	/** Build the public URL for a synchronized image variant. */
-	function site_thumbnail_url(int $itemId, array $file, string $variant = 'small'): string
-	{
+	/**
+	 * Build the public URL for a thumbnail variant.
+	 *
+	 * S3 files use their actual object path and optional S3 prefix.
+	 * Local files use the synchronized public thumbnail directory.
+	 */
+	function site_thumbnail_url(
+		int $itemId,
+		array $file,
+		string $variant = 'small'
+	): string {
+		$storage = config('Storage');
+
+		$diskName = trim(
+			(string) ($file['disk'] ?? $storage->default)
+		);
+
+		$publicUrl = trim(
+			(string) ($storage->disks['s3']['public_url'] ?? '')
+		);
+
+		if ($diskName === 's3' && $publicUrl !== '') {
+			$objectPath = trim(
+				(string) ($file['path'] ?? ''),
+				'/'
+			);
+
+			if ($objectPath === '') {
+				throw new \InvalidArgumentException(
+					'Thumbnail S3 object path is empty.'
+				);
+			}
+
+			if (
+				filter_var($publicUrl, FILTER_VALIDATE_URL) === false
+				|| ! in_array(
+					strtolower((string) parse_url($publicUrl, PHP_URL_SCHEME)),
+					['http', 'https'],
+					true
+				)
+			) {
+				throw new \InvalidArgumentException(
+					'Invalid S3 public URL.'
+				);
+			}
+
+			$prefix = trim(
+				(string) ($storage->disks['s3']['prefix'] ?? ''),
+				'/'
+			);
+
+			// The S3 adapter applies the prefix to storage operations.
+			// Public URLs must add it exactly once.
+			$publicPath = implode(
+				'/',
+				array_filter(
+					[$prefix, $objectPath],
+					static fn (string $part): bool => $part !== ''
+				)
+			);
+
+			$encodedPath = implode(
+				'/',
+				array_map('rawurlencode', explode('/', $publicPath))
+			);
+
+			return rtrim($publicUrl, '/') . '/' . $encodedPath;
+		}
+
 		$relative = (new \App\Libraries\PublicThumbnailPath())
-			->relativePath($itemId, $file, $variant === 'small' ? null : $variant);
+			->relativePath(
+				$itemId,
+				$file,
+				$variant === 'small' ? null : $variant
+			);
+
 		return base_url('uploads/thumbnails/' . $relative);
 	}
 }
@@ -187,41 +258,101 @@ if (! function_exists('site_thumbnail_srcset')) {
 	}
 }
 
+
 if (! function_exists('site_item_og')) {
 
 	/**
 	 * SEO data for a public item page.
 	 *
 	 * Call this only after the item passed the public visibility checks.
-	 * Priority: item OG rendition (not implemented yet) -> item thumbnail
-	 * -> Site OG image -> theme default.
 	 *
 	 * @param array<string, mixed>      $item
 	 * @param array<string, mixed>|null $thumbnail
 	 *
 	 * @return array{image: string, card: string, type: string}
 	 */
-	function site_item_og(array $item, ?array $thumbnail, ?string $publicPath = null): array
-	{
+	function site_item_og(
+		array $item,
+		?array $thumbnail,
+		?string $publicPath = null
+	): array {
 		if ($thumbnail !== null && ! empty($thumbnail['stored_name'])) {
 			try {
-				$thumbnailUrl = site_thumbnail_url((int) $item['id'], $thumbnail);
-			} catch (\InvalidArgumentException) {
-				$thumbnailUrl = '';
-			}
-			$relative = ltrim((string) parse_url($thumbnailUrl, PHP_URL_PATH), '/');
-			$basePath = trim((string) parse_url(base_url(), PHP_URL_PATH), '/');
-			if ($basePath !== '' && str_starts_with($relative, $basePath . '/')) {
-				$relative = substr($relative, strlen($basePath) + 1);
-			}
+				$itemId = (int) ($item['id'] ?? 0);
 
-			// Only a file that is really public is ever exposed.
-			if ($relative !== '' && is_file(rtrim($publicPath ?? FCPATH, '/\\') . DIRECTORY_SEPARATOR . $relative)) {
-				return ['image' => base_url($relative), 'card' => 'summary', 'type' => 'article'];
+				$thumbnailUrl = site_thumbnail_url(
+					$itemId,
+					$thumbnail
+				);
+
+				$storage = config('Storage');
+
+				$diskName = trim(
+					(string) ($thumbnail['disk'] ?? $storage->default)
+				);
+
+				$publicUrl = trim(
+					(string) ($storage->disks['s3']['public_url'] ?? '')
+				);
+
+				if ($diskName === 's3' && $publicUrl !== '') {
+					// Verify that the S3 object really exists.
+					$objectPath = trim(
+						(string) ($thumbnail['path'] ?? ''),
+						'/'
+					);
+
+					$isPublic = $objectPath !== ''
+						&& service('storage')
+							->disk('s3')
+							->exists($objectPath);
+				} else {
+					// Local storage: verify the synchronized public copy.
+					$relative = (new \App\Libraries\PublicThumbnailPath())
+						->relativePath($itemId, $thumbnail);
+
+					$localPath = rtrim(
+						$publicPath ?? FCPATH,
+						'/\\'
+					)
+						. DIRECTORY_SEPARATOR
+						. 'uploads'
+						. DIRECTORY_SEPARATOR
+						. 'thumbnails'
+						. DIRECTORY_SEPARATOR
+						. str_replace(
+							'/',
+							DIRECTORY_SEPARATOR,
+							$relative
+						);
+
+					$isPublic = is_file($localPath);
+				}
+
+				if ($isPublic) {
+					return [
+						'image' => $thumbnailUrl,
+						'card'  => 'summary',
+						'type'  => 'article',
+					];
+				}
+			} catch (\Throwable $e) {
+				log_message(
+					'warning',
+					'Unable to verify public thumbnail for item {itemId}: {message}',
+					[
+						'itemId'  => $item['id'] ?? 0,
+						'message' => $e->getMessage(),
+					]
+				);
 			}
 		}
 
-		return ['image' => site_og_image_url(), 'card' => 'summary_large_image', 'type' => 'article'];
+		return [
+			'image' => site_og_image_url(),
+			'card'  => 'summary_large_image',
+			'type'  => 'article',
+		];
 	}
 }
 

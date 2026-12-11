@@ -45,6 +45,7 @@ class Storage extends BaseConfig
 				'region'                  => env('S3_REGION', 'us-east-1'),
 				'bucket'                  => env('S3_BUCKET', ''),
 				'endpoint'                => env('S3_ENDPOINT', ''),
+				'public_url'              => env('S3_PUBLIC_URL', ''),
 				'use_path_style_endpoint' => env(
 					'S3_USE_PATH_STYLE_ENDPOINT',
 					false

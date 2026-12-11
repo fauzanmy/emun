@@ -193,7 +193,15 @@ final class SiteHelperTest extends CIUnitTestCase
 		$createdAt = '2026-12-09 10:00:00';
 		$this->createThumbnailFile(999999, $name, $createdAt);
 
-		$og = site_item_og(['id' => 999999], ['stored_name' => $name, 'created_at' => $createdAt], $this->publicRoot);
+		$og = site_item_og(
+			['id' => 999999],
+			[
+				'disk'        => 'local',
+				'stored_name' => $name,
+				'created_at'  => $createdAt,
+			],
+			$this->publicRoot
+		);
 
 		$this->assertSame(base_url('uploads/thumbnails/2026/12/item-999999-' . pathinfo($name, PATHINFO_FILENAME) . '-s.' . pathinfo($name, PATHINFO_EXTENSION)), $og['image']);
 		$this->assertSame('summary', $og['card']);
@@ -203,9 +211,10 @@ final class SiteHelperTest extends CIUnitTestCase
 	public function testThumbnailUrlUsesYearMonthAndVariantMetadata(): void
 	{
 		$url = site_thumbnail_url(73, [
+			'disk'        => 'local',
 			'stored_name' => '0123456789abcdef0123456789abcdef.webp',
-			'created_at' => '2027-02-03 04:05:06',
-			'metadata' => ['variant' => 'medium'],
+			'created_at'  => '2027-02-03 04:05:06',
+			'metadata'    => ['variant' => 'medium'],
 		]);
 
 		$this->assertSame(

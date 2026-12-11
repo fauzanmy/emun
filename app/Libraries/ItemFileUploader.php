@@ -8,6 +8,7 @@ use App\Libraries\Storage\StorageInterface;
 use App\Libraries\Storage\StorageManager;
 use App\Models\ItemFileModel;
 use CodeIgniter\HTTP\Files\UploadedFile;
+use League\Flysystem\Visibility;
 use RuntimeException;
 use Throwable;
 
@@ -261,7 +262,16 @@ class ItemFileUploader
 			}
 
 			try {
-				$disk->writeStream($relativePath, $stream);
+				$writeConfig = $kind === 'thumbnail'
+					? ['visibility' => Visibility::PUBLIC]
+					: [];
+
+				$disk->writeStream(
+					$relativePath,
+					$stream,
+					$writeConfig
+				);
+
 				$stored = true;
 			} finally {
 				if (is_resource($stream)) {
@@ -449,16 +459,26 @@ class ItemFileUploader
 					throw new RuntimeException('Unable to calculate generated image checksum.');
 				}
 
-				$variantPath = $relativeDirectory . '/thumbnails/' . $variant . '/' . $generated['stored_name'];
+				$variantPath = $relativeDirectory . '/thumbnails/' . $generated['stored_name'];
 				$stream = fopen($generatedPath, 'rb');
 				if ($stream === false) {
 					throw new RuntimeException('Unable to open generated image variant.');
 				}
+
 				try {
-					$disk->writeStream($variantPath, $stream);
+					$disk->writeStream(
+						$variantPath,
+						$stream,
+						[
+							'visibility' => Visibility::PUBLIC,
+						]
+					);
+
 					$storedObjects[] = $variantPath;
 				} finally {
-					if (is_resource($stream)) fclose($stream);
+					if (is_resource($stream)) {
+						fclose($stream);
+					}
 				}
 
 				$metadata = [

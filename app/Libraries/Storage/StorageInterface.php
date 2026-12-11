@@ -15,8 +15,13 @@ interface StorageInterface
 	 * Write a stream to the given storage path.
 	 *
 	 * @param resource $stream Readable stream resource.
+	 * @param array<string, mixed> $config Flysystem write configuration.
 	 */
-	public function writeStream(string $path, mixed $stream): void;
+	public function writeStream(
+		string $path,
+		mixed $stream,
+		array $config = []
+	): void;
 
 	/**
 	 * Read a file as a stream.
