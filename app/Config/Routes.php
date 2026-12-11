@@ -71,7 +71,10 @@ $routes->group('', ['namespace' => 'App\Controllers\Auth'], static function ($ro
 	$routes->post(
 		'activate-account',
 		'AccountActivationController::activate',
-		['as' => 'auth.activate']
+		[
+			'as'     => 'auth.activate',
+			'filter' => 'auth-rates',
+		]
 	);
 });
 
