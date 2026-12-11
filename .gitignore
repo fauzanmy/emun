@@ -53,13 +53,14 @@ app/Views/themes/*
 # Published Theme Assets
 # ------------------------
 
-# Ignore all published themes
+# Ignore all published themes by default
 public/themes/*
 
-# Keep bundled default theme assets
-!public/themes/default/
+# Keep theme directory protection file
+!public/themes/index.php
 
-# Keep all files inside default theme
+# Keep bundled default theme
+!public/themes/default/
 !public/themes/default/**
 
 #-------------------------
