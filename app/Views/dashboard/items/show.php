@@ -49,47 +49,6 @@ $counter = array_merge(
 			<th>Collection</th>
 			<td><?= esc($item['collection_name']) ?></td>
 		</tr>
-		
-		<h2>Cover Image</h2>
-
-		<?php if (! empty($coverImage)) : ?>
-
-			<img
-				src="<?= esc(
-					url_to('dashboard.items.thumbnail', $item['id'])
-					. '?v=' . $coverImage['id']
-				) ?>"
-				alt="<?= esc($item['title']) ?>"
-				style="max-width: 320px; height: auto;"
-			>
-
-			<p>
-				<strong>File:</strong>
-				<?= esc($coverImage['original_name']) ?>
-			</p>
-
-			<p>
-				<strong>Type:</strong>
-				<?= ! empty($manualCover)
-					? 'Manual Cover'
-					: 'Generated Thumbnail' ?>
-			</p>
-
-			<p>
-				<a href="<?= url_to('dashboard.items.edit', $item['id']) ?>">
-					Change Cover
-				</a>
-			</p>
-
-		<?php else : ?>
-
-			<p>No cover image available.</p>
-
-			<a href="<?= url_to('dashboard.items.edit', $item['id']) ?>">
-				Upload Cover
-			</a>
-
-		<?php endif ?>
 
 		<tr>
 			<th>Metadata Schema</th>
@@ -119,6 +78,47 @@ $counter = array_merge(
 		</tr>
 
 	</table>
+
+	<h2>Cover Image</h2>
+
+	<?php if (! empty($coverImage)) : ?>
+
+		<img
+			src="<?= esc(
+				url_to('dashboard.items.thumbnail', $item['id'])
+				. '?v=' . $coverImage['id']
+			) ?>"
+			alt="<?= esc($item['title']) ?>"
+			style="max-width: 320px; height: auto;"
+		>
+
+		<p>
+			<strong>File:</strong>
+			<?= esc($coverImage['original_name']) ?>
+		</p>
+
+		<p>
+			<strong>Type:</strong>
+			<?= ! empty($manualCover)
+				? 'Manual Cover'
+				: 'Generated Thumbnail' ?>
+		</p>
+
+		<p>
+			<a href="<?= url_to('dashboard.items.edit', $item['id']) ?>">
+				Change Cover
+			</a>
+		</p>
+
+	<?php else : ?>
+
+		<p>No cover image available.</p>
+
+		<a href="<?= url_to('dashboard.items.edit', $item['id']) ?>">
+			Upload Cover
+		</a>
+
+	<?php endif ?>
 
 	<?php
 		$metadataFields = item_metadata($item);

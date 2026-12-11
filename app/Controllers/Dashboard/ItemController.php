@@ -1491,9 +1491,17 @@ class ItemController extends BaseController
 			}
 		}
 
-		$db->transCommit();
-
 		if ($db->transStatus() === false) {
+			$db->transRollback();
+
+			return redirect()
+				->back()
+				->with('error', 'Bulk action transaction failed.');
+		}
+
+		if ($db->transCommit() === false) {
+			$db->transRollback();
+
 			return redirect()
 				->back()
 				->with('error', 'Bulk action transaction failed.');
