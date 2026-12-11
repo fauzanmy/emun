@@ -15,8 +15,13 @@ interface StorageInterface
 	 * Write a stream to the given storage path.
 	 *
 	 * @param resource $stream Readable stream resource.
+	 * @param array<string, mixed> $config Flysystem write configuration.
 	 */
-	public function writeStream(string $path, mixed $stream): void;
+	public function writeStream(
+		string $path,
+		mixed $stream,
+		array $config = []
+	): void;
 
 	/**
 	 * Read a file as a stream.
@@ -66,4 +71,17 @@ interface StorageInterface
 	 * Returns null when the storage driver does not expose a local path.
 	 */
 	public function localPath(string $path): ?string;
+
+	/**
+	 * Set the visibility of a stored object.
+	 *
+	 * @param string $visibility Flysystem visibility: public or private.
+	 */
+	public function setVisibility(string $path, string $visibility): void;
+
+	/**
+	 * Return a stable public URL when this disk exposes one.
+	 * Returns null for disks served through an application endpoint.
+	 */
+	public function publicUrl(string $path): ?string;
 }

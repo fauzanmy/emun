@@ -36,7 +36,7 @@ class StorageManager
 	 */
 	public function disk(?string $name = null): StorageInterface
 	{
-		$name = $name ?? $this->config->default;
+		$name = $name ?? $this->defaultDiskName();
 
 		if (isset($this->instances[$name])) {
 			return $this->instances[$name];
@@ -71,7 +71,27 @@ class StorageManager
 	 */
 	public function defaultDiskName(): string
 	{
+		if ($this->config->default === 's3' && ! $this->isS3Configured()) {
+			return 'local';
+		}
+
 		return $this->config->default;
+	}
+
+	/**
+	 * A bucket and region are required to consider S3 configured.
+	 * Credentials may be supplied by the AWS SDK provider chain.
+	 */
+	private function isS3Configured(): bool
+	{
+		$disk = $this->config->disks['s3'] ?? null;
+
+		return is_array($disk)
+			&& ($disk['driver'] ?? null) === 's3'
+			&& is_string($disk['bucket'] ?? null)
+			&& trim($disk['bucket']) !== ''
+			&& is_string($disk['region'] ?? null)
+			&& trim($disk['region']) !== '';
 	}
 
 	/**
@@ -152,6 +172,6 @@ class StorageManager
 			);
 		}
 
-		$this->getDiskConfig($this->config->default);
+		$this->getDiskConfig($this->defaultDiskName());
 	}
 }

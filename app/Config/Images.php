@@ -1,33 +1,42 @@
 <?php
 
+declare(strict_types=1);
+
 namespace Config;
 
 use CodeIgniter\Config\BaseConfig;
-use CodeIgniter\Images\Handlers\GDHandler;
-use CodeIgniter\Images\Handlers\ImageMagickHandler;
 
 class Images extends BaseConfig
 {
-    /**
-     * Default handler used if no other handler is specified.
-     */
-    public string $defaultHandler = 'gd';
-
-    /**
-     * The path to the image library.
-     * Required for ImageMagick, GraphicsMagick, or NetPBM.
-     *
-     * @deprecated 4.7.0 No longer used.
-     */
-    public string $libraryPath = '/usr/local/bin/convert';
-
-    /**
-     * The available handler classes.
-     *
-     * @var array<string, string>
-     */
-    public array $handlers = [
-        'gd'      => GDHandler::class,
-        'imagick' => ImageMagickHandler::class,
+    /** @var array<string, mixed> */
+    public array $defaults = [
+        'engine'   => 'auto',
+        'fallback' => true,
+        'format'   => 'webp',
+        'quality'  => [
+            'webp' => 85,
+            'jpeg' => 85,
+        ],
+        'sharpen' => true,
+        'variants' => [
+            'small' => [
+                'enabled' => true,
+                'width'   => 150,
+                'height'  => 150,
+                'crop'    => true,
+            ],
+            'medium' => [
+                'enabled' => true,
+                'width'   => 480,
+                'height'  => 480,
+                'crop'    => false,
+            ],
+            'large' => [
+                'enabled' => true,
+                'width'   => 1024,
+                'height'  => 1024,
+                'crop'    => false,
+            ],
+        ],
     ];
 }

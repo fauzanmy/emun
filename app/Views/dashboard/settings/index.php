@@ -16,6 +16,7 @@ $labels = [
 	'homepage'     => 'Homepage',
 	'seo'          => 'SEO',
 	'analytics'    => 'Analytics & Tracking',
+	'images'       => 'Images',
 ];
 
 /**
@@ -359,6 +360,72 @@ $social = [
 			<button type="submit">Save Analytics</button>
 		</form>
 
+	</div>
+	<?php endif ?>
+
+	<?php if (in_array('images', $groups, true)) : ?>
+	<div class="settings-panel" id="images">
+		<form method="post" action="<?= url_to('dashboard.settings.save', 'images') ?>">
+			<?= csrf_field() ?>
+			<input type="hidden" name="_group" value="images">
+
+			<h2>Image Sizes</h2>
+			<p class="settings-hint">Configure dimensions for the Small, Medium, and Large variants generated for newly uploaded images.</p>
+
+			<?php foreach ([
+				'small' => ['Small', 's', 'Center crop'],
+				'medium' => ['Medium', 'm', 'Preserve aspect ratio'],
+				'large' => ['Large', 'l', 'Preserve aspect ratio'],
+			] as $variant => [$label, $suffix, $behavior]) : ?>
+				<div class="settings-check">
+					<label>
+						<input type="checkbox" name="<?= esc($variant) ?>Enabled" value="1"
+							<?= old('_group', null, false) === 'images'
+								? (old($variant . 'Enabled', null, false) === '1' ? 'checked' : '')
+								: (! empty($imageSettings['variants'][$variant]['enabled']) ? 'checked' : '') ?>>
+						<?= esc($label) ?>
+					</label>
+					<p class="settings-hint"><?= esc($behavior) ?> · Filename suffix: -<?= esc($suffix) ?></p>
+					<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+						<div>
+							<label for="<?= esc($variant) ?>Width">Width (px)</label>
+							<input type="number" id="<?= esc($variant) ?>Width" name="<?= esc($variant) ?>Width" min="1" max="4096" required
+								value="<?= esc((string) (old($variant . 'Width', null, false) ?? $imageSettings['variants'][$variant]['width'])) ?>">
+						</div>
+						<div>
+							<label for="<?= esc($variant) ?>Height">Height (px)</label>
+							<input type="number" id="<?= esc($variant) ?>Height" name="<?= esc($variant) ?>Height" min="1" max="4096" required
+								value="<?= esc((string) (old($variant . 'Height', null, false) ?? $imageSettings['variants'][$variant]['height'])) ?>">
+						</div>
+					</div>
+				</div>
+			<?php endforeach ?>
+
+			<h2>Image Quality</h2>
+			<div>
+				<label for="webpQuality">WebP Quality (1–100)</label>
+				<input type="number" id="webpQuality" name="webpQuality" min="1" max="100" required
+					value="<?= esc((string) (old('webpQuality', null, false) ?? $imageSettings['quality']['webp'])) ?>">
+			</div>
+			<div>
+				<label for="jpegQuality">JPEG Fallback Quality (1–100)</label>
+				<input type="number" id="jpegQuality" name="jpegQuality" min="1" max="100" required
+					value="<?= esc((string) (old('jpegQuality', null, false) ?? $imageSettings['quality']['jpeg'])) ?>">
+			</div>
+
+			<div class="settings-check">
+				<label>
+					<input type="checkbox" name="imageSharpen" value="1"
+						<?= old('_group', null, false) === 'images'
+							? (old('imageSharpen', null, false) === '1' ? 'checked' : '')
+							: (! empty($imageSettings['sharpen']) ? 'checked' : '') ?>>
+					Mild sharpening
+				</label>
+				<p class="settings-hint">Applied after resizing to improve perceived sharpness.</p>
+			</div>
+
+			<button type="submit">Save Image Settings</button>
+		</form>
 	</div>
 	<?php endif ?>
 

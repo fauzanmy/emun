@@ -5,6 +5,7 @@ namespace App\Controllers\Dashboard;
 use App\Controllers\BaseController;
 use App\Libraries\SiteAssetException;
 use App\Libraries\SiteAssetManager;
+use App\Libraries\ImageProcessingSettings;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use CodeIgniter\HTTP\RedirectResponse;
@@ -20,9 +21,10 @@ class SettingsController extends BaseController
 		'homepage'     => 'settings.general',
 		'seo'          => 'settings.general',
 		'analytics'    => 'settings.analytics',
+		'images'       => 'settings.images',
 	];
 
-	/** Group => setting keys (namespace Site.*). */
+	/** Group => setting keys (mostly namespace Site.*; Images uses ImageProcessingSettings). */
 	private const KEYS = [
 		'general'      => ['siteTitle', 'siteTagline', 'siteDesc', 'siteLogo', 'siteFavicon', 'contactEmail'],
 		'registration' => ['enableRegistration'],
@@ -34,6 +36,7 @@ class SettingsController extends BaseController
 		'homepage'     => ['showRecentItems', 'recentItems', 'showCollections', 'showSearchForm'],
 		'seo'          => ['ogImage', 'allowIndexing'],
 		'analytics'    => ['trackingCode'],
+		'images'       => [],
 	];
 
 	/** Group => asset keys that can be reset to the theme default. */
@@ -61,6 +64,7 @@ class SettingsController extends BaseController
 			'subtitle' => 'Site configuration',
 			'groups'   => $groups,
 			'values'   => $values,
+			'imageSettings' => in_array('images', $groups, true) ? (new ImageProcessingSettings())->all() : [],
 			'assets'   => [
 				'siteLogo'    => ['url' => $manager->url('siteLogo'), 'custom' => $manager->hasCustom('siteLogo')],
 				'siteFavicon' => [
@@ -96,6 +100,7 @@ class SettingsController extends BaseController
 			'homepage'     => $this->saveHomepage(),
 			'seo'          => $this->saveSeo(),
 			'analytics'    => $this->saveAnalytics(),
+			'images'       => $this->saveImages(),
 		};
 	}
 
@@ -277,6 +282,49 @@ class SettingsController extends BaseController
 		}
 
 		return $this->done('seo', 'success', 'SEO settings updated successfully.');
+	}
+
+	private function saveImages(): RedirectResponse
+	{
+		$rules = [
+			'webpQuality' => 'required|integer|greater_than_equal_to[1]|less_than_equal_to[100]',
+			'jpegQuality' => 'required|integer|greater_than_equal_to[1]|less_than_equal_to[100]',
+			'smallWidth' => 'required|integer|greater_than_equal_to[1]|less_than_equal_to[4096]',
+			'smallHeight' => 'required|integer|greater_than_equal_to[1]|less_than_equal_to[4096]',
+			'mediumWidth' => 'required|integer|greater_than_equal_to[1]|less_than_equal_to[4096]',
+			'mediumHeight' => 'required|integer|greater_than_equal_to[1]|less_than_equal_to[4096]',
+			'largeWidth' => 'required|integer|greater_than_equal_to[1]|less_than_equal_to[4096]',
+			'largeHeight' => 'required|integer|greater_than_equal_to[1]|less_than_equal_to[4096]',
+		];
+
+		if (! $this->validate($rules)) {
+			return $this->fail('images', $this->validator->getErrors());
+		}
+
+		$data = $this->validator->getValidated();
+		$settings = new ImageProcessingSettings();
+		$current = $settings->all();
+
+		$current['quality'] = [
+			'webp' => (int) $data['webpQuality'],
+			'jpeg' => (int) $data['jpegQuality'],
+		];
+		$current['variants']['small']['enabled'] = $this->flag('smallEnabled');
+		$current['variants']['medium']['enabled'] = $this->flag('mediumEnabled');
+		$current['variants']['large']['enabled'] = $this->flag('largeEnabled');
+		foreach (['small', 'medium', 'large'] as $variant) {
+			$current['variants'][$variant]['width'] = (int) $data[$variant . 'Width'];
+			$current['variants'][$variant]['height'] = (int) $data[$variant . 'Height'];
+		}
+		$current['sharpen'] = $this->flag('imageSharpen');
+
+		$settings->save([
+			'quality' => $current['quality'],
+			'variants' => $current['variants'],
+			'sharpen' => $current['sharpen'],
+		]);
+
+		return $this->done('images', 'success', 'Image settings updated successfully.');
 	}
 
 	private function saveAnalytics(): RedirectResponse

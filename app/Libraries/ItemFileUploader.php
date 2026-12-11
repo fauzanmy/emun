@@ -6,8 +6,11 @@ namespace App\Libraries;
 
 use App\Libraries\Storage\StorageInterface;
 use App\Libraries\Storage\StorageManager;
+use App\Models\CollectionModel;
 use App\Models\ItemFileModel;
+use App\Models\ItemModel;
 use CodeIgniter\HTTP\Files\UploadedFile;
+use League\Flysystem\Visibility;
 use RuntimeException;
 use Throwable;
 
@@ -133,7 +136,7 @@ class ItemFileUploader
 
 	private ItemFileModel $fileModel;
 
-	private ThumbnailGenerator $thumbnailGenerator;
+	private ImageVariantGenerator $thumbnailGenerator;
 
 	private ImageMetadataExtractor $metadataExtractor;
 
@@ -147,7 +150,7 @@ class ItemFileUploader
 	) {
 		$this->fileModel = new ItemFileModel();
 		$this->storageManager = $storageManager ?? service('storage');
-		$this->thumbnailGenerator = new ThumbnailGenerator();
+		$this->thumbnailGenerator = new ImageVariantGenerator();
 		$this->metadataExtractor = new ImageMetadataExtractor();
 
 		$this->thumbnailSynchronizer = $thumbnailSynchronizer
@@ -261,7 +264,16 @@ class ItemFileUploader
 			}
 
 			try {
-				$disk->writeStream($relativePath, $stream);
+				$writeConfig = $kind === 'thumbnail'
+					? ['visibility' => Visibility::PRIVATE]
+					: [];
+
+				$disk->writeStream(
+					$relativePath,
+					$stream,
+					$writeConfig
+				);
+
 				$stored = true;
 			} finally {
 				if (is_resource($stream)) {
@@ -284,6 +296,7 @@ class ItemFileUploader
 				'extension'     => $extension,
 				'file_size'     => $storedSize,
 				'checksum'      => $checksum,
+				'created_at'    => date('Y-m-d H:i:s'),
 				'metadata'      => $metadata !== null
 					? json_encode($metadata, JSON_THROW_ON_ERROR)
 					: null,
@@ -324,12 +337,23 @@ class ItemFileUploader
 					$fileId
 				);
 
+				if ($this->isPublicItem($itemId)) {
+					$this->generateVariantsFromFile($itemId, $fileId);
+				} else {
+					// Draft/private items only get a lazy one-size preview when requested.
+					$this->removeGeneratedThumbnails($itemId);
+				}
+
 				$thumbnailSyncFailed = ! $this->thumbnailSynchronizer->sync($itemId);
 			} elseif (
 				$kind === 'original'
 				&& $this->isImageMimeType($mimeType)
 			) {
-				$this->generatePrimaryOriginalThumbnail($itemId);
+				if ($this->isPublicItem($itemId)) {
+					$this->generatePrimaryOriginalThumbnail($itemId);
+				} else {
+					$this->removeGeneratedThumbnails($itemId);
+				}
 
 				$thumbnailSyncFailed = ! $this->thumbnailSynchronizer->sync($itemId);
 			}
@@ -367,216 +391,156 @@ class ItemFileUploader
 	}
 
 	/**
-	 * Generate a thumbnail from the primary original image.
-	 *
-	 * A manual thumbnail always takes priority.
+	 * Generate responsive variants from the preferred source image.
+	 * A manual thumbnail remains the master source when present.
 	 */
 	private function generatePrimaryOriginalThumbnail(int $itemId): void
 	{
-		if ($this->findManualThumbnail($itemId) !== null) {
-			return;
-		}
+		$sourceFile = $this->findManualThumbnail($itemId);
 
-		$sourceFile = $this->fileModel
-			->where('item_id', $itemId)
-			->where('kind', 'original')
-			->orderBy('is_primary', 'DESC')
-			->orderBy('id', 'ASC')
-			->first();
+		if ($sourceFile === null) {
+			$sourceFile = $this->fileModel
+				->where('item_id', $itemId)
+				->where('kind', 'original')
+				->orderBy('is_primary', 'DESC')
+				->orderBy('id', 'ASC')
+				->first();
+		}
 
 		if (
 			$sourceFile === null
-			|| ! $this->isImageMimeType(
-				(string) ($sourceFile['mime_type'] ?? '')
-			)
+			|| ! $this->isImageMimeType((string) ($sourceFile['mime_type'] ?? ''))
 		) {
 			$this->removeGeneratedThumbnails($itemId);
-
 			return;
 		}
 
-		$this->generateThumbnail(
-			$itemId,
-			(string) $sourceFile['original_name'],
-			(string) ($sourceFile['disk'] ?: $this->storageManager->defaultDiskName()),
-			(string) $sourceFile['path']
-		);
+		$this->generateVariantsFromFile($itemId, (int) $sourceFile['id']);
 	}
 
 	/**
-	 * Generate and register a thumbnail.
-	 *
-	 * A failed generation does not invalidate the original file.
+	 * Generate enabled variants from an existing item_files source record.
+	 * Failures never invalidate the source file or its database record.
 	 */
-	private function generateThumbnail(
-		int $itemId,
-		string $originalName,
-		string $diskName,
-		string $sourcePath
-	): void {
-		$disk = null;
-		$sourceTemporaryPath = null;
-		$thumbnailDirectory = null;
-		$generatedPath = null;
-		$thumbnailPath = null;
-		$thumbnailStored = false;
-		$thumbnailId = null;
+	private function generateVariantsFromFile(int $itemId, int $sourceFileId): void
+	{
+		$sourceFile = $this->fileModel->find($sourceFileId);
+		if ($sourceFile === null) {
+			return;
+		}
 
-		try {
-			$disk = $this->storageManager->disk($diskName);
-
-			$source = $this->createLocalSource($disk, $sourcePath);
-
-			$sourcePathForGd = $source['path'];
-
-			$sourceTemporaryPath = $source['temporary']
-				? $sourcePathForGd
-				: null;
-
-			$relativeDirectory = trim(dirname($sourcePath), '/.');
-
-			$thumbnailDirectory = sys_get_temp_dir()
-				. DIRECTORY_SEPARATOR
-				. 'emun-thumbnails-'
-				. bin2hex(random_bytes(8));
-
-			if (
-				! mkdir($thumbnailDirectory, 0700)
-				&& ! is_dir($thumbnailDirectory)
-			) {
-				throw new RuntimeException(
-					'Unable to create temporary thumbnail directory.'
-				);
-			}
-
-			$generated = $this->thumbnailGenerator->generate(
-				$sourcePathForGd,
-				$thumbnailDirectory
-			);
-
-			if ($generated === null) {
+		$existingGenerated = $this->fileModel
+			->where('item_id', $itemId)
+			->where('kind', 'thumbnail')
+			->findAll();
+		foreach ($existingGenerated as $existing) {
+			$metadata = ItemFileModel::decodeMetadata($existing['metadata'] ?? null);
+			if (($metadata['source'] ?? null) === 'generated' && (int) ($metadata['source_file_id'] ?? 0) === $sourceFileId) {
 				return;
 			}
+		}
 
-			$generatedPath = $generated['full_path'];
+		$disk = null;
+		$sourceTemporaryPath = null;
+		$temporaryDirectory = null;
+		$storedObjects = [];
+		$insertedIds = [];
 
-			$checksum = hash_file('sha256', $generatedPath);
+		try {
+			$diskName = (string) ($sourceFile['disk'] ?: $this->storageManager->defaultDiskName());
+			$disk = $this->storageManager->disk($diskName);
+			$source = $this->createLocalSource($disk, (string) $sourceFile['path']);
+			$sourcePath = $source['path'];
+			$sourceTemporaryPath = $source['temporary'] ? $sourcePath : null;
 
-			if (! is_string($checksum)) {
-				throw new RuntimeException(
-					'Unable to calculate thumbnail checksum.'
-				);
+			$temporaryDirectory = sys_get_temp_dir()
+				. DIRECTORY_SEPARATOR . 'emun-image-variants-'
+				. bin2hex(random_bytes(8));
+			if (! mkdir($temporaryDirectory, 0700) && ! is_dir($temporaryDirectory)) {
+				throw new RuntimeException('Unable to create temporary image directory.');
 			}
 
-			$thumbnailPath = $relativeDirectory
-				. '/thumbnails/'
-				. $generated['stored_name'];
+			$variants = $this->thumbnailGenerator->generate($sourcePath, $temporaryDirectory);
+			$createdAt = date('Y-m-d H:i:s');
+			$relativeDirectory = trim(dirname((string) $sourceFile['path']), '/.');
 
-			$stream = fopen($generatedPath, 'rb');
-
-			if ($stream === false) {
-				throw new RuntimeException(
-					'Unable to open generated thumbnail.'
-				);
-			}
-
-			try {
-				$disk->writeStream($thumbnailPath, $stream);
-				$thumbnailStored = true;
-			} finally {
-				if (is_resource($stream)) {
-					fclose($stream);
+			foreach ($variants as $variant => $generated) {
+				$generatedPath = (string) $generated['full_path'];
+				$checksum = hash_file('sha256', $generatedPath);
+				if (! is_string($checksum)) {
+					throw new RuntimeException('Unable to calculate generated image checksum.');
 				}
-			}
 
-			$metadata = [
-				'width'  => (int) $generated['width'],
-				'height' => (int) $generated['height'],
-				'format' => $generated['extension'] === 'jpg'
-					? 'jpeg'
-					: $generated['extension'],
-				'source' => 'generated',
-			];
+				$variantPath = $relativeDirectory . '/thumbnails/' . $generated['stored_name'];
+				$stream = fopen($generatedPath, 'rb');
+				if ($stream === false) {
+					throw new RuntimeException('Unable to open generated image variant.');
+				}
 
-			$insertedId = $this->fileModel->insert([
-				'item_id'       => $itemId,
-				'kind'          => 'thumbnail',
-				'original_name' => $originalName,
-				'stored_name'   => $generated['stored_name'],
-				'is_primary'    => false,
-				'disk'          => $diskName,
-				'path'          => $thumbnailPath,
-				'mime_type'     => $generated['mime_type'],
-				'extension'     => $generated['extension'],
-				'file_size'     => $disk->fileSize($thumbnailPath),
-				'checksum'      => $checksum,
-				'metadata'      => json_encode(
-					$metadata,
-					JSON_THROW_ON_ERROR
-				),
-			]);
-
-			if ($insertedId === false) {
-				throw new RuntimeException(
-					'Failed to save thumbnail record: '
-					. json_encode($this->fileModel->errors())
-				);
-			}
-
-			$thumbnailId = (int) $insertedId;
-
-			// Keep the newly generated record and remove older generated
-			// thumbnails. Manual records are never deleted here.
-			$this->removeGeneratedThumbnails(
-				$itemId,
-				$thumbnailId
-			);
-		} catch (Throwable $e) {
-			if ($thumbnailId !== null) {
-				$this->fileModel->delete($thumbnailId);
-			}
-
-			if (
-				$thumbnailStored
-				&& $disk !== null
-				&& $thumbnailPath !== null
-			) {
 				try {
-					$disk->delete($thumbnailPath);
-				} catch (Throwable $cleanupException) {
-					log_message(
-						'error',
-						'Failed to clean up thumbnail {path}: {message}',
+					$disk->writeStream(
+						$variantPath,
+						$stream,
 						[
-							'path'    => $thumbnailPath,
-							'message' => $cleanupException->getMessage(),
+							'visibility' => Visibility::PRIVATE,
 						]
 					);
+
+					$storedObjects[] = $variantPath;
+				} finally {
+					if (is_resource($stream)) {
+						fclose($stream);
+					}
 				}
+
+				$metadata = [
+					'source'         => 'generated',
+					'variant'        => (string) $variant,
+					'source_file_id' => $sourceFileId,
+					'width'          => (int) $generated['width'],
+					'height'         => (int) $generated['height'],
+					'format'         => $generated['extension'] === 'jpg' ? 'jpeg' : $generated['extension'],
+					'engine'         => (string) $generated['engine'],
+				];
+
+				$id = $this->fileModel->insert([
+					'item_id'       => $itemId,
+					'kind'          => 'thumbnail',
+					'original_name' => (string) $sourceFile['original_name'],
+					'stored_name'   => (string) $generated['stored_name'],
+					'is_primary'    => false,
+					'access'        => 'public',
+					'disk'          => $diskName,
+					'path'          => $variantPath,
+					'mime_type'     => (string) $generated['mime_type'],
+					'extension'     => (string) $generated['extension'],
+					'file_size'     => $disk->fileSize($variantPath),
+					'checksum'      => $checksum,
+					'created_at'    => $createdAt,
+					'metadata'      => json_encode($metadata, JSON_THROW_ON_ERROR),
+				]);
+				if ($id === false) {
+					throw new RuntimeException('Failed to save generated image variant.');
+				}
+				$insertedIds[] = (int) $id;
 			}
 
-			log_message(
-				'warning',
-				'Thumbnail generation failed for item {itemId}: {message}',
-				[
-					'itemId'  => $itemId,
-					'message' => $e->getMessage(),
-				]
-			);
+			// An empty result is intentional when every variant is disabled.
+			$this->removeGeneratedThumbnails($itemId, $insertedIds);
+		} catch (Throwable $e) {
+			foreach ($insertedIds as $id) {
+				$this->fileModel->delete($id);
+			}
+			foreach ($storedObjects as $path) {
+				try { if ($disk !== null) $disk->delete($path); } catch (Throwable) {}
+			}
+			log_message('warning', 'Image variant generation failed for item {itemId}: {message}', [
+				'itemId' => $itemId,
+				'message' => $e->getMessage(),
+			]);
 		} finally {
-			if (
-				$sourceTemporaryPath !== null
-				&& is_file($sourceTemporaryPath)
-			) {
-				@unlink($sourceTemporaryPath);
-			}
-
-			if (
-				$thumbnailDirectory !== null
-				&& is_dir($thumbnailDirectory)
-			) {
-				$this->removeTemporaryDirectory($thumbnailDirectory);
-			}
+			if ($sourceTemporaryPath !== null && is_file($sourceTemporaryPath)) @unlink($sourceTemporaryPath);
+			if ($temporaryDirectory !== null && is_dir($temporaryDirectory)) $this->removeTemporaryDirectory($temporaryDirectory);
 		}
 	}
 
@@ -607,12 +571,13 @@ class ItemFileUploader
 	/**
 	 * Delete generated thumbnails only.
 	 *
-	 * @param int|null $exceptId Keep this record.
+	 * @param int|array<int, int>|null $exceptIds Keep these records.
 	 */
 	private function removeGeneratedThumbnails(
 		int $itemId,
-		?int $exceptId = null
+		int|array|null $exceptIds = null
 	): void {
+		$exceptIds = is_array($exceptIds) ? array_map('intval', $exceptIds) : ($exceptIds === null ? [] : [(int) $exceptIds]);
 		$files = $this->fileModel
 			->where('item_id', $itemId)
 			->where('kind', 'thumbnail')
@@ -621,10 +586,7 @@ class ItemFileUploader
 		$generated = [];
 
 		foreach ($files as $file) {
-			if (
-				$exceptId !== null
-				&& (int) $file['id'] === $exceptId
-			) {
+			if (in_array((int) $file['id'], $exceptIds, true)) {
 				continue;
 			}
 
@@ -745,6 +707,7 @@ class ItemFileUploader
 					'extension'     => $source['extension'],
 					'file_size'     => $source['file_size'],
 					'checksum'      => $source['checksum'],
+					'created_at'    => date('Y-m-d H:i:s'),
 					'metadata'      => $source['metadata'],
 				]);
 
@@ -782,7 +745,7 @@ class ItemFileUploader
 
 		return [
 			'file_id'               => $fileId,
-			'thumbnail_sync_failed' => ! $this->thumbnailSynchronizer->sync($itemId),
+			'thumbnail_sync_failed' => ! $this->refreshThumbnail($itemId),
 		];
 	}
 
@@ -825,6 +788,7 @@ class ItemFileUploader
 
 			$records[] = [
 				'id'   => $id,
+				'kind' => (string) ($file['kind'] ?? ''),
 				'disk' => $diskName,
 				'path' => $path,
 			];
@@ -868,6 +832,19 @@ class ItemFileUploader
 			throw $e;
 		}
 
+		// Preview caches are keyed by source file record ID and are not shared.
+		$previewService = new ItemImagePreviewService($this->storageManager);
+		foreach ($records as $record) {
+			try {
+				$previewService->deleteForSource($record['id'], $record['disk']);
+			} catch (Throwable $e) {
+				log_message('warning', 'Failed to delete image preview cache for file {fileId}: {message}', [
+					'fileId' => $record['id'],
+					'message' => $e->getMessage(),
+				]);
+			}
+		}
+
 		// A physical object may be shared by other item_files records.
 		// Delete only objects that no record references any longer.
 		try {
@@ -882,6 +859,37 @@ class ItemFileUploader
 			);
 
 			return;
+		}
+
+		// If a removed thumbnail object is still referenced elsewhere,
+		// recalculate its S3 visibility using the remaining public references.
+		foreach ($records as $record) {
+			if (($record['kind'] ?? '') !== 'thumbnail') {
+				continue;
+			}
+
+			$key = ItemFileModel::objectKey($record['disk'], $record['path']);
+			if (! isset($stillReferenced[$key]) || $record['disk'] !== 's3') {
+				continue;
+			}
+
+			try {
+				$disk = $this->storageManager->disk('s3');
+				if ($disk->publicUrl($record['path']) === null) {
+					throw new RuntimeException('S3_PUBLIC_URL is required for public S3 thumbnails.');
+				}
+				$disk->setVisibility(
+					$record['path'],
+					$this->fileModel->hasPublicThumbnailReference('s3', $record['path'])
+						? Visibility::PUBLIC
+						: Visibility::PRIVATE
+				);
+			} catch (Throwable $e) {
+				log_message('error', 'Failed to reconcile shared thumbnail visibility for {path}: {message}', [
+					'path' => $record['path'],
+					'message' => $e->getMessage(),
+				]);
+			}
 		}
 
 		$handled = [];
@@ -1074,11 +1082,36 @@ class ItemFileUploader
 	 */
 	public function refreshThumbnail(int $itemId): bool
 	{
-		if ($this->findManualThumbnail($itemId) === null) {
+		if (! $this->isPublicItem($itemId)) {
+			// Responsive public variants are unnecessary for draft/private items.
+			$this->removeGeneratedThumbnails($itemId);
+			return $this->thumbnailSynchronizer->sync($itemId);
+		}
+
+		$manual = $this->findManualThumbnail($itemId);
+		if ($manual !== null) {
+			$this->generateVariantsFromFile($itemId, (int) $manual['id']);
+		} else {
 			$this->generatePrimaryOriginalThumbnail($itemId);
 		}
 
 		return $this->thumbnailSynchronizer->sync($itemId);
+	}
+
+	/**
+	 * Whether an item is eligible for public responsive thumbnails.
+	 */
+	private function isPublicItem(int $itemId): bool
+	{
+		$item = (new ItemModel())->find($itemId);
+		if ($item === null || ($item['status'] ?? '') !== 'published' || empty($item['collection_id'])) {
+			return false;
+		}
+
+		return (new CollectionModel())
+			->where('id', (int) $item['collection_id'])
+			->where('visibility', 'public')
+			->first() !== null;
 	}
 
 	/**
@@ -1284,8 +1317,7 @@ class ItemFileUploader
 				'thumbnail',
 				$fileId
 			);
-
-			$thumbnailSyncFailed = ! $this->thumbnailSynchronizer->sync($itemId);
+			$thumbnailSyncFailed = ! $this->refreshThumbnail($itemId);
 		} elseif (
 			$oldKind === 'thumbnail'
 			|| $oldKind === 'original'

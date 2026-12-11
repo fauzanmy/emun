@@ -12,23 +12,23 @@ use CodeIgniter\Router\RouteCollection;
 
 // XML Sitemaps (Public)
 $routes->get('sitemap.xml', 'Emun\SitemapController::index', [
-    'as' => 'emun.sitemap.index',
+	'as' => 'emun.sitemap.index',
 ]);
 
 $routes->get('sitemap-pages.xml', 'Emun\SitemapController::pages', [
-    'as' => 'emun.sitemap.pages',
+	'as' => 'emun.sitemap.pages',
 ]);
 
 $routes->get('sitemap-collections.xml', 'Emun\SitemapController::collections', [
-    'as' => 'emun.sitemap.collections',
+	'as' => 'emun.sitemap.collections',
 ]);
 
 $routes->get('sitemap-tags.xml', 'Emun\SitemapController::tags', [
-    'as' => 'emun.sitemap.tags',
+	'as' => 'emun.sitemap.tags',
 ]);
 
 $routes->get('sitemap-items-(:num).xml', 'Emun\SitemapController::items/$1', [
-    'as' => 'emun.sitemap.items',
+	'as' => 'emun.sitemap.items',
 ]);
 
 // Render home page (Public)
@@ -43,7 +43,7 @@ $routes->get('collections/(:segment)', 'Emun\CollectionController::show/$1', [
 
 // Render single tag page (Public)
 $routes->get('tags/(:segment)', 'Emun\TagController::show/$1', [
-    'as' => 'emun.tags.show',
+	'as' => 'emun.tags.show',
 ]);
 
 // Render single item page (Public)
@@ -62,17 +62,17 @@ $routes->get('search', 'Emun\SearchController::index', [
 ]);
 
 $routes->group('', ['namespace' => 'App\Controllers\Auth'], static function ($routes) {
-    $routes->get(
-        'activate-account/(:segment)',
-        'AccountActivationController::show/$1',
-        ['as' => 'auth.activate.show']
-    );
+	$routes->get(
+		'activate-account/(:segment)',
+		'AccountActivationController::show/$1',
+		['as' => 'auth.activate.show']
+	);
 
-    $routes->post(
-        'activate-account',
-        'AccountActivationController::activate',
-        ['as' => 'auth.activate']
-    );
+	$routes->post(
+		'activate-account',
+		'AccountActivationController::activate',
+		['as' => 'auth.activate']
+	);
 });
 
 
@@ -131,14 +131,14 @@ $routes->group('dash', ['filter' => 'auth'], static function ($routes) {
 	// Index (any settings permission; groups are filtered in the controller)
 	$routes->get('settings', 'Dashboard\SettingsController::index', [
 		'as'     => 'dashboard.settings.index',
-		'filter' => 'permission:settings.general,settings.registration,settings.analytics',
+		'filter' => 'permission:settings.general,settings.registration,settings.analytics,settings.images',
 	]);
 
-	// Save one group: general|registration|footer|social|homepage|seo|analytics
+	// Save one group: general|registration|footer|social|homepage|seo|analytics|images
 	// The permission of each group is enforced again in the controller.
 	$routes->post('settings/(:segment)', 'Dashboard\SettingsController::save/$1', [
 		'as'     => 'dashboard.settings.save',
-		'filter' => 'permission:settings.general,settings.registration,settings.analytics',
+		'filter' => 'permission:settings.general,settings.registration,settings.analytics,settings.images',
 	]);
 
 

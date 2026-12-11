@@ -65,22 +65,17 @@
 					<?php if ($thumbnail !== null) : ?>
 
 						<figure>
-							<img
-								class="block w-auto h-auto max-w-full max-h-[70vh] object-contain"
-								src="<?= esc(
-									base_url(
-										'uploads/thumbnails/item-'
-										. (int) $item['id']
-										. '-'
-										. $thumbnail['stored_name']
-									)
-								) ?>"
-								alt="<?= esc($item['title']) ?>"
-								width="<?= $thumbnailWidth > 0 ? $thumbnailWidth : '' ?>"
-								height="<?= $thumbnailHeight > 0 ? $thumbnailHeight : '' ?>"
-								fetchpriority="high"
-								decoding="async"
-							>
+									<img
+										class="block w-auto h-auto max-w-full max-h-[70vh] object-contain"
+										src="<?= esc(site_thumbnail_url((int) $item['id'], $thumbnail)) ?>"
+										srcset="<?= esc(site_thumbnail_srcset((int) $item['id'], $thumbnail)) ?>"
+										sizes="(max-width: 768px) 100vw, 720px"
+										alt="<?= esc($item['title']) ?>"
+										width="<?= $thumbnailWidth > 0 ? $thumbnailWidth : '' ?>"
+										height="<?= $thumbnailHeight > 0 ? $thumbnailHeight : '' ?>"
+										fetchpriority="high"
+										decoding="async"
+									>
 						</figure>
 
 					<?php else : ?>

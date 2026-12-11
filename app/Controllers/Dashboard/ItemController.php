@@ -14,7 +14,9 @@ use App\Models\ItemCounterModel;
 use App\Models\CollectionModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
+use App\Libraries\FileAccessService;
 use App\Libraries\ItemCoverManager;
+use App\Libraries\ItemImagePreviewService;
 use App\Libraries\ItemFileUploader;
 use App\Libraries\ItemPolicy;
 use App\Libraries\ItemPurger;
@@ -272,11 +274,11 @@ class ItemController extends BaseController
 	/**
 	 * Find the preferred thumbnail for dashboard display.
 	 *
-	 * Manual thumbnail has priority over generated thumbnail.
+	 * Generated thumbnail variants are preferred; the manual source is the fallback.
 	 */
 	private function findCoverImage(int $itemId): ?array
 	{
-		return (new ItemFileModel())->findPreferredThumbnail($itemId);
+		return (new ItemFileModel())->findPreviewSource($itemId);
 	}
 
 	// Index
@@ -705,7 +707,7 @@ class ItemController extends BaseController
 		}
 
 		// Re-evaluate publication status and collection visibility.
-		$thumbnailSynced = $this->thumbnailSynchronizer->sync($itemId);
+		$thumbnailSynced = $this->fileUploader->refreshThumbnail($itemId);
 
 		if (! $thumbnailSynced) {
 			return redirect()
@@ -1137,6 +1139,12 @@ class ItemController extends BaseController
 			$this->request->getPost('remove_cover') === '1'
 		);
 
+		// The item status/collection may have changed even when no cover action was submitted.
+		if (! $this->fileUploader->refreshThumbnail($id)) {
+			$outcome['level'] = 'warning';
+			$outcome['message'] .= ' Thumbnail generation/synchronization failed. Please check the application log.';
+		}
+
 		$redirect = $outcome['redirect'] === 'back'
 			? redirect()->back()
 			: redirect()->route('dashboard.items.index');
@@ -1150,48 +1158,35 @@ class ItemController extends BaseController
 	public function thumbnail(int $id)
 	{
 		$item = $this->itemModel->find($id);
-
-		if ($item === null) {
+		if ($item === null || ! (new ItemPolicy())->canView($item)) {
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		if (! (new ItemPolicy())->canView($item)) {
+		$fileModel = new ItemFileModel();
+		$source = $fileModel->findPreviewSource($id);
+		if ($source === null) {
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$coverImage = $this->findCoverImage($id);
-
-		if ($coverImage === null) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-
-		$allowedMimeTypes = [
-			'image/jpeg',
-			'image/png',
-			'image/webp',
-		];
-
-		$mimeType = strtolower($coverImage['mime_type'] ?? '');
-
-		if (! in_array($mimeType, $allowedMimeTypes, true)) {
-			throw PageNotFoundException::forPageNotFound();
+		// Original images follow Per-File Access Control. Decorative thumbnails do not.
+		if (
+			($source['kind'] ?? '') === 'original'
+			&& (new FileAccessService())->decideDashboard($source) !== FileAccessService::ALLOW
+		) {
+			return $this->response->setStatusCode(403);
 		}
 
 		try {
-			$diskName = ! empty($coverImage['disk'])
-				? $coverImage['disk']
-				: 'local';
-
-			$disk = $this->storageManager->disk($diskName);
-			$path = $coverImage['path'];
-
-			if (! $disk->exists($path)) {
-				throw PageNotFoundException::forPageNotFound();
+			$preview = (new ItemImagePreviewService($this->storageManager))
+				->getPreview($source);
+			$diskName = trim((string) ($source['disk'] ?? ''));
+			if ($diskName === '') {
+				$diskName = $this->storageManager->defaultDiskName();
 			}
+			$disk = $this->storageManager->disk($diskName);
+			$localPath = $disk->localPath($preview['path']);
+			$filename = basename($preview['path']);
 
-			$localPath = $disk->localPath($path);
-
-			// Local storage: serve the file directly through DownloadResponse.
 			if ($localPath !== null) {
 				if (! is_file($localPath) || ! is_readable($localPath)) {
 					throw PageNotFoundException::forPageNotFound();
@@ -1199,56 +1194,45 @@ class ItemController extends BaseController
 
 				return $this->response
 					->download($localPath, null)
-					->setFileName(
-						$coverImage['stored_name'] ?? basename($path)
-					)
-					->setContentType($mimeType, '')
+					->setFileName($filename)
+					->setContentType($preview['mime_type'], '')
 					->inline()
 					->setHeader('X-Content-Type-Options', 'nosniff')
-					->setHeader(
-						'Cache-Control',
-						'private, max-age=31536000, immutable'
-					);
+					->setHeader('Cache-Control', 'private, no-store, max-age=0');
 			}
 
-			// Remote storage: redirect to a short-lived signed URL.
-			$url = $disk->temporaryUrl(
-				$path,
-				new \DateTimeImmutable('+5 minutes'),
-				[
-					'ResponseContentDisposition' => 'inline',
-					'ResponseContentType' => $mimeType,
-					'ResponseCacheControl' => 'private, max-age=240',
-				]
-			);
-
-			if ($url === null) {
-				log_message(
-					'error',
-					'Unable to generate thumbnail URL for item {itemId}.',
-					['itemId' => $id]
-				);
-
+			// Remote private preview: stream through Emun, never expose a public object URL.
+			$stream = $disk->readStream($preview['path']);
+			if (! is_resource($stream)) {
 				return $this->response->setStatusCode(503);
 			}
 
-			return redirect()
-				->to($url)
-				->setHeader(
-					'Cache-Control',
-					'private, max-age=240'
-				);
+			try {
+				$body = stream_get_contents($stream);
+			} finally {
+				if (is_resource($stream)) {
+					fclose($stream);
+				}
+			}
 
-		} catch (\League\Flysystem\FilesystemException $e) {
-			log_message(
-				'error',
-				'Unable to read dashboard thumbnail for item {itemId}: {message}',
-				[
-					'itemId'  => $id,
-					'message' => $e->getMessage(),
-				]
-			);
+			if (! is_string($body) || $body === '') {
+				return $this->response->setStatusCode(503);
+			}
 
+			return $this->response
+				->setStatusCode(200)
+				->setContentType($preview['mime_type'], '')
+				->setBody($body)
+				->setHeader('Content-Disposition', 'inline; filename="' . $filename . '"')
+				->setHeader('X-Content-Type-Options', 'nosniff')
+				->setHeader('Cache-Control', 'private, no-store, max-age=0');
+		} catch (PageNotFoundException $e) {
+			throw $e;
+		} catch (\Throwable $e) {
+			log_message('error', 'Unable to create dashboard preview for item {itemId}: {message}', [
+				'itemId' => $id,
+				'message' => $e->getMessage(),
+			]);
 			return $this->response->setStatusCode(503);
 		}
 	}
@@ -1275,7 +1259,7 @@ class ItemController extends BaseController
 		}
 
 		// Re-evaluate publication status and collection visibility.
-		$thumbnailSynced = $this->thumbnailSynchronizer->sync($id);
+		$thumbnailSynced = $this->fileUploader->refreshThumbnail($id);
 
 		if (! $thumbnailSynced) {
 			return redirect()
@@ -1322,7 +1306,7 @@ class ItemController extends BaseController
 		}
 
 		// Re-evaluate publication status and collection visibility.
-		$thumbnailSynced = $this->thumbnailSynchronizer->sync($id);
+		$thumbnailSynced = $this->fileUploader->refreshThumbnail($id);
 
 		if (! $thumbnailSynced) {
 			return redirect()
@@ -1518,7 +1502,7 @@ class ItemController extends BaseController
 		$syncFailed = 0;
 
 		foreach ($itemIds as $itemId) {
-			if (! $this->thumbnailSynchronizer->sync((int) $itemId)) {
+			if (! $this->fileUploader->refreshThumbnail((int) $itemId)) {
 				$syncFailed++;
 			}
 		}

@@ -60,11 +60,11 @@ class LocalStorage implements StorageInterface
 		$this->filesystem = new Filesystem($adapter);
 	}
 
-	/**
-	 * {@inheritDoc}
-	 */
-	public function writeStream(string $path, mixed $stream): void
-	{
+	public function writeStream(
+		string $path,
+		mixed $stream,
+		array $config = []
+	): void {
 		$path = $this->normalizePath($path);
 
 		$this->assertNoSymlinkPath($path);
@@ -84,7 +84,11 @@ class LocalStorage implements StorageInterface
 			);
 		}
 
-		$this->filesystem->writeStream($path, $stream);
+		$this->filesystem->writeStream(
+			$path,
+			$stream,
+			$config
+		);
 	}
 
 	/**
@@ -201,6 +205,19 @@ class LocalStorage implements StorageInterface
 	 *
 	 * Only forward-slash separated relative paths are accepted.
 	 */
+	public function setVisibility(string $path, string $visibility): void
+	{
+		$path = $this->normalizePath($path);
+		$this->assertNoSymlinkPath($path);
+		$this->filesystem->setVisibility($path, $visibility);
+	}
+
+	public function publicUrl(string $path): ?string
+	{
+		$this->normalizePath($path);
+		return null;
+	}
+
 	private function normalizePath(string $path): string
 	{
 		if (

@@ -25,7 +25,7 @@
 
 		<div class="recent-items grid gap-4 grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-7">
 
-			<?php foreach ($recentItems as $item) : ?>
+			<?php foreach ($recentItems as $index => $item) : ?>
 
 				<div class="card-item flex flex-col rounded-2xl group relative bg-blaga-50 dark:bg-blaga-800/25 transition-transform duration-200 hover:-translate-y-1">
 
@@ -34,19 +34,18 @@
 					<?php if (! empty($item['thumbnail'])) : ?>
 
 						<div class="card-item-thumbnail p-4 flex items-center overflow-hidden justify-center bg-blaga-100/50 dark:bg-blaga-800/25 rounded-t-2xl">
-							<img
-								class="w-auto h-48 object-cover rounded-md"
-								src="<?= esc(
-									base_url(
-										'uploads/thumbnails/item-'
-										. (int) $item['id']
-										. '-'
-										. $item['thumbnail']['stored_name']
-									)
-								) ?>"
-								alt="<?= esc($item['title']) ?>"
-								loading="lazy"
-							>
+									<img
+										class="w-auto h-48 object-cover rounded-md"
+										src="<?= esc(site_thumbnail_url((int) $item['id'], $item['thumbnail'])) ?>"
+										srcset="<?= esc(site_thumbnail_srcset((int) $item['id'], $item['thumbnail'])) ?>"
+										sizes="(max-width: 640px) 50vw, 300px"
+										alt="<?= esc($item['title']) ?>"
+										width="<?= site_thumbnail_dimension($item['thumbnail'], 'width') ?>"
+										height="<?= site_thumbnail_dimension($item['thumbnail'], 'height') ?>"
+										loading="<?= $index === 0 ? 'eager' : 'lazy' ?>"
+										fetchpriority="<?= $index === 0 ? 'high' : 'auto' ?>"
+										decoding="async"
+									>
 						</div>
 
 					<?php else : ?>

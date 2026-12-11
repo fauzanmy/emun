@@ -92,6 +92,10 @@ final class ItemFileUploaderAttachmentTest extends CIUnitTestCase
                 'type' => 'TEXT',
                 'null' => true,
             ],
+            'created_at' => [
+                'type' => 'DATETIME',
+                'null' => true,
+            ],
         ]);
         $forge->addPrimaryKey('id');
         $forge->createTable('item_files');
