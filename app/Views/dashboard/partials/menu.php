@@ -49,6 +49,7 @@
 
 	<?php if (
 		$user?->can('items.view.all')
+		|| $user?->can('items.view.own')
 		|| $user?->can('items.create')
 	) : ?>
 		<li class="menu-item hidden">
