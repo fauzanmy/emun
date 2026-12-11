@@ -8,6 +8,7 @@ use App\Libraries\Storage\StorageManager;
 use App\Models\ItemCounterModel;
 use App\Models\ItemFileModel;
 use App\Models\ItemModel;
+use League\Flysystem\Visibility;
 use RuntimeException;
 use Throwable;
 
@@ -58,7 +59,7 @@ class ItemPurger
 	}
 
 	/**
-	 * @return list<array{disk: string, path: string}>
+	 * @return list<array{id: int, kind: string, disk: string, path: string}>
 	 */
 	private function collectStoredFiles(int $id, ItemFileModel $fileModel): array
 	{
@@ -90,6 +91,8 @@ class ItemPurger
 			}
 
 			$storedFiles[] = [
+				'id'   => (int) $file['id'],
+				'kind' => (string) ($file['kind'] ?? ''),
 				'disk' => $diskName,
 				'path' => $path,
 			];
@@ -150,13 +153,25 @@ class ItemPurger
 	/**
 	 * Remove physical objects that no other item_files record references.
 	 *
-	 * @param list<array{disk: string, path: string}> $storedFiles
+	 * @param list<array{id: int, kind: string, disk: string, path: string}> $storedFiles
 	 */
 	private function deletePhysicalFiles(
 		int $id,
 		array $storedFiles,
 		ItemFileModel $fileModel
 	): void {
+		$previewService = new ItemImagePreviewService($this->storage);
+		foreach ($storedFiles as $file) {
+			try {
+				$previewService->deleteForSource($file['id'], $file['disk']);
+			} catch (Throwable $e) {
+				log_message('warning', 'Failed to delete preview cache while purging item {itemId}: {message}', [
+					'itemId' => $id,
+					'message' => $e->getMessage(),
+				]);
+			}
+		}
+
 		try {
 			$stillReferenced = $fileModel
 				->findReferencedObjects($storedFiles);
@@ -172,6 +187,36 @@ class ItemPurger
 			);
 
 			return;
+		}
+
+		// Reconcile S3 ACLs for thumbnail objects still shared by other items.
+		foreach ($storedFiles as $file) {
+			if (($file['kind'] ?? '') !== 'thumbnail' || $file['disk'] !== 's3') {
+				continue;
+			}
+
+			$key = ItemFileModel::objectKey($file['disk'], $file['path']);
+			if (! isset($stillReferenced[$key])) {
+				continue;
+			}
+
+			try {
+				$disk = $this->storage->disk('s3');
+				if ($disk->publicUrl($file['path']) === null) {
+					throw new RuntimeException('S3_PUBLIC_URL is required for public S3 thumbnails.');
+				}
+				$disk->setVisibility(
+					$file['path'],
+					$fileModel->hasPublicThumbnailReference('s3', $file['path'])
+						? Visibility::PUBLIC
+						: Visibility::PRIVATE
+				);
+			} catch (Throwable $e) {
+				log_message('error', 'Failed to reconcile shared thumbnail visibility while purging item {itemId}: {message}', [
+					'itemId' => $id,
+					'message' => $e->getMessage(),
+				]);
+			}
 		}
 
 		$handled = [];

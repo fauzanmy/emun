@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace App\Commands;
 
-use App\Libraries\ThumbnailVisibilitySynchronizer;
+use App\Libraries\ItemFileUploader;
 use App\Models\ItemModel;
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
@@ -23,7 +23,7 @@ class SyncPublicThumbnails extends BaseCommand
 			->select('id')
 			->findAll();
 
-		$synchronizer = new ThumbnailVisibilitySynchronizer();
+		$uploader = new ItemFileUploader();
 
 		$total = count($items);
 		$success = 0;
@@ -32,7 +32,7 @@ class SyncPublicThumbnails extends BaseCommand
 		CLI::write('Synchronizing public thumbnails...', 'yellow');
 
 		foreach ($items as $item) {
-			$result = $synchronizer->sync((int) $item['id']);
+			$result = $uploader->refreshThumbnail((int) $item['id']);
 
 			if ($result) {
 				$success++;

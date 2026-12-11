@@ -8,6 +8,7 @@ use App\Libraries\Storage\StorageManager;
 use App\Models\CollectionModel;
 use App\Models\ItemFileModel;
 use App\Models\ItemModel;
+use League\Flysystem\Visibility;
 use RuntimeException;
 use Throwable;
 
@@ -46,42 +47,59 @@ class ThumbnailVisibilitySynchronizer
             . DIRECTORY_SEPARATOR . 'uploads' . DIRECTORY_SEPARATOR . 'thumbnails';
 
         try {
-            $this->ensureSafeDirectory($directory);
-
             $item = $this->itemModel->find($itemId);
-            if ($item === null || $item['status'] !== 'published' || empty($item['collection_id'])) {
-                $this->removePublicCopies($directory, $itemId);
-                return true;
+            $itemIsPublic = false;
+
+            if ($item !== null && $item['status'] === 'published' && ! empty($item['collection_id'])) {
+                $collection = $this->collectionModel
+                    ->where('id', (int) $item['collection_id'])
+                    ->where('visibility', 'public')
+                    ->first();
+                $itemIsPublic = $collection !== null;
             }
 
-            $collection = $this->collectionModel
-                ->where('id', (int) $item['collection_id'])
-                ->where('visibility', 'public')
-                ->first();
-            if ($collection === null) {
-                $this->removePublicCopies($directory, $itemId);
-                return true;
+            // Synchronize every S3 thumbnail object, including manual source
+            // images that may not be selected as an active responsive variant.
+            $allThumbnailFiles = $this->fileModel
+                ->where('item_id', $itemId)
+                ->where('kind', 'thumbnail')
+                ->findAll();
+
+            foreach ($allThumbnailFiles as $thumbnailFile) {
+                $thumbnailDiskName = (string) ($thumbnailFile['disk'] ?? $this->storageManager->defaultDiskName());
+                if ($thumbnailDiskName !== 's3') {
+                    continue;
+                }
+
+                $thumbnailPath = (string) ($thumbnailFile['path'] ?? '');
+                if ($thumbnailPath === '') {
+                    throw new RuntimeException('Thumbnail storage path is empty.');
+                }
+
+                $thumbnailDisk = $this->storageManager->disk($thumbnailDiskName);
+                if (! $thumbnailDisk->exists($thumbnailPath)) {
+                    throw new RuntimeException('Thumbnail source file does not exist.');
+                }
+                if ($thumbnailDisk->publicUrl($thumbnailPath) === null) {
+                    throw new RuntimeException('S3_PUBLIC_URL is required for public S3 thumbnails.');
+                }
+
+                $isReferencedByPublicItem = $this->fileModel
+                    ->hasPublicThumbnailReference($thumbnailDiskName, $thumbnailPath);
+                $thumbnailDisk->setVisibility(
+                    $thumbnailPath,
+                    $isReferencedByPublicItem ? Visibility::PUBLIC : Visibility::PRIVATE
+                );
             }
 
             $variants = $this->fileModel->findThumbnailVariants($itemId);
-            if ($variants === []) {
-                $this->removePublicCopies($directory, $itemId);
-                return true;
-            }
-
             $publishedPaths = [];
+
             foreach ($variants as $variant => $file) {
                 $mimeType = strtolower((string) ($file['mime_type'] ?? ''));
                 if (! in_array($mimeType, self::ALLOWED_MIME_TYPES, true)) {
                     continue;
                 }
-
-                $relativePath = $this->publicPath->relativePath($itemId, $file, (string) $variant);
-                $destination = $directory . DIRECTORY_SEPARATOR
-                    . str_replace('/', DIRECTORY_SEPARATOR, $relativePath);
-                $monthDirectory = dirname($destination);
-                $this->ensureSafeDirectory(dirname($monthDirectory));
-                $this->ensureSafeDirectory($monthDirectory);
 
                 $diskName = (string) ($file['disk'] ?? $this->storageManager->defaultDiskName());
                 $sourcePath = (string) ($file['path'] ?? '');
@@ -94,7 +112,35 @@ class ThumbnailVisibilitySynchronizer
                     throw new RuntimeException('Thumbnail source file does not exist.');
                 }
 
-                // Avoid recopying a public file when its content already matches the stored record.
+                // S3 objects were synchronized above. Never create a local duplicate.
+                if ($diskName === 's3') {
+                    continue;
+                }
+
+                // Other disks exposing a public URL follow the same visibility policy.
+                if ($disk->publicUrl($sourcePath) !== null) {
+                    $isReferencedByPublicItem = $this->fileModel
+                        ->hasPublicThumbnailReference($diskName, $sourcePath);
+                    $disk->setVisibility(
+                        $sourcePath,
+                        $isReferencedByPublicItem ? Visibility::PUBLIC : Visibility::PRIVATE
+                    );
+                    continue;
+                }
+
+                // Local disk: only create a public copy for published/public items.
+                if (! $itemIsPublic) {
+                    continue;
+                }
+
+                $this->ensureSafeDirectory($directory);
+                $relativePath = $this->publicPath->relativePath($itemId, $file, (string) $variant);
+                $destination = $directory . DIRECTORY_SEPARATOR
+                    . str_replace('/', DIRECTORY_SEPARATOR, $relativePath);
+                $monthDirectory = dirname($destination);
+                $this->ensureSafeDirectory(dirname($monthDirectory));
+                $this->ensureSafeDirectory($monthDirectory);
+
                 $expectedChecksum = (string) ($file['checksum'] ?? '');
                 if (
                     is_file($destination)
@@ -145,7 +191,7 @@ class ThumbnailVisibilitySynchronizer
                 $publishedPaths[] = $relativePath;
             }
 
-            // Remove stale/disabled variants only after all active variants have been copied.
+            // Also removes legacy local copies after switching the default disk to S3.
             $this->removePublicCopies($directory, $itemId, $publishedPaths);
             return true;
         } catch (Throwable $e) {

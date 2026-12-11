@@ -6,7 +6,7 @@ namespace App\Controllers\Dashboard;
 
 use App\Controllers\BaseController;
 use App\Models\CollectionModel;
-use App\Libraries\ThumbnailVisibilitySynchronizer;
+use App\Libraries\ItemFileUploader;
 use App\Models\ItemModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\RedirectResponse;
@@ -264,11 +264,11 @@ class CollectionsController extends BaseController
 			->where('collection_id', $id)
 			->findAll();
 
-		$synchronizer = new ThumbnailVisibilitySynchronizer();
+		$uploader = new ItemFileUploader();
 		$syncFailed = 0;
 
 		foreach ($itemRows as $itemRow) {
-			if (! $synchronizer->sync((int) $itemRow['id'])) {
+			if (! $uploader->refreshThumbnail((int) $itemRow['id'])) {
 				$syncFailed++;
 			}
 		}

@@ -16,6 +16,8 @@ use RuntimeException;
 class S3Storage implements StorageInterface
 {
 	private Filesystem $filesystem;
+	private string $prefix = '';
+	private ?string $publicUrl = null;
 
 	public function __construct(array $config,?S3ClientInterface $client = null)
 	{
@@ -94,6 +96,22 @@ class S3Storage implements StorageInterface
 		$prefix = $this->normalizePrefix(
 			$config['prefix'] ?? ''
 		);
+		$this->prefix = $prefix;
+
+		$publicUrl = $config['public_url'] ?? '';
+		if (! is_string($publicUrl)) {
+			throw new InvalidArgumentException('Invalid S3 public URL.');
+		}
+		if ($publicUrl !== '') {
+			if (filter_var($publicUrl, FILTER_VALIDATE_URL) === false) {
+				throw new InvalidArgumentException('Invalid S3 public URL.');
+			}
+			$scheme = strtolower((string) parse_url($publicUrl, PHP_URL_SCHEME));
+			if (! in_array($scheme, ['http', 'https'], true)) {
+				throw new InvalidArgumentException('S3 public URL must use HTTP or HTTPS.');
+			}
+			$this->publicUrl = rtrim($publicUrl, '/');
+		}
 
 		$client ??= new S3Client($clientConfig);
 
@@ -187,6 +205,30 @@ class S3Storage implements StorageInterface
 		$this->normalizePath($path);
 
 		return null;
+	}
+
+	public function setVisibility(string $path, string $visibility): void
+	{
+		$this->filesystem->setVisibility(
+			$this->normalizePath($path),
+			$visibility
+		);
+	}
+
+	public function publicUrl(string $path): ?string
+	{
+		$path = $this->normalizePath($path);
+		if ($this->publicUrl === null) {
+			return null;
+		}
+
+		$publicPath = implode('/', array_filter(
+			[$this->prefix, $path],
+			static fn (string $part): bool => $part !== ''
+		));
+		$encodedPath = implode('/', array_map('rawurlencode', explode('/', $publicPath)));
+
+		return $this->publicUrl . '/' . $encodedPath;
 	}
 
 	private function normalizePath(string $path): string

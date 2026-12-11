@@ -156,62 +156,24 @@ if (! function_exists('site_thumbnail_url')) {
 		array $file,
 		string $variant = 'small'
 	): string {
-		$storage = config('Storage');
+		$storageManager = service('storage');
+		$diskName = trim((string) ($file['disk'] ?? ''));
+		if ($diskName === '') {
+			$diskName = $storageManager->defaultDiskName();
+		}
 
-		$diskName = trim(
-			(string) ($file['disk'] ?? $storage->default)
-		);
-
-		$publicUrl = trim(
-			(string) ($storage->disks['s3']['public_url'] ?? '')
-		);
-
-		if ($diskName === 's3' && $publicUrl !== '') {
-			$objectPath = trim(
-				(string) ($file['path'] ?? ''),
-				'/'
-			);
-
+		if ($diskName === 's3') {
+			$objectPath = trim((string) ($file['path'] ?? ''));
 			if ($objectPath === '') {
-				throw new \InvalidArgumentException(
-					'Thumbnail S3 object path is empty.'
-				);
+				throw new \InvalidArgumentException('Thumbnail S3 object path is empty.');
 			}
 
-			if (
-				filter_var($publicUrl, FILTER_VALIDATE_URL) === false
-				|| ! in_array(
-					strtolower((string) parse_url($publicUrl, PHP_URL_SCHEME)),
-					['http', 'https'],
-					true
-				)
-			) {
-				throw new \InvalidArgumentException(
-					'Invalid S3 public URL.'
-				);
+			$publicUrl = $storageManager->disk('s3')->publicUrl($objectPath);
+			if ($publicUrl === null) {
+				throw new \RuntimeException('S3_PUBLIC_URL is required for public S3 thumbnails.');
 			}
 
-			$prefix = trim(
-				(string) ($storage->disks['s3']['prefix'] ?? ''),
-				'/'
-			);
-
-			// The S3 adapter applies the prefix to storage operations.
-			// Public URLs must add it exactly once.
-			$publicPath = implode(
-				'/',
-				array_filter(
-					[$prefix, $objectPath],
-					static fn (string $part): bool => $part !== ''
-				)
-			);
-
-			$encodedPath = implode(
-				'/',
-				array_map('rawurlencode', explode('/', $publicPath))
-			);
-
-			return rtrim($publicUrl, '/') . '/' . $encodedPath;
+			return $publicUrl;
 		}
 
 		$relative = (new \App\Libraries\PublicThumbnailPath())
@@ -222,8 +184,7 @@ if (! function_exists('site_thumbnail_url')) {
 			);
 
 		return base_url('uploads/thumbnails/' . $relative);
-	}
-}
+	}}
 
 if (! function_exists('site_thumbnail_dimension')) {
 
@@ -285,27 +246,19 @@ if (! function_exists('site_item_og')) {
 					$thumbnail
 				);
 
-				$storage = config('Storage');
+				$storageManager = service('storage');
+				$diskName = trim((string) ($thumbnail['disk'] ?? ''));
+				if ($diskName === '') {
+					$diskName = $storageManager->defaultDiskName();
+				}
 
-				$diskName = trim(
-					(string) ($thumbnail['disk'] ?? $storage->default)
-				);
-
-				$publicUrl = trim(
-					(string) ($storage->disks['s3']['public_url'] ?? '')
-				);
-
-				if ($diskName === 's3' && $publicUrl !== '') {
-					// Verify that the S3 object really exists.
-					$objectPath = trim(
-						(string) ($thumbnail['path'] ?? ''),
-						'/'
-					);
-
-					$isPublic = $objectPath !== ''
-						&& service('storage')
-							->disk('s3')
-							->exists($objectPath);
+				if ($diskName === 's3') {
+					$objectPath = trim((string) ($thumbnail['path'] ?? ''));
+					$disk = $storageManager->disk('s3');
+					if ($objectPath === '' || $disk->publicUrl($objectPath) === null) {
+						throw new \RuntimeException('S3_PUBLIC_URL is required for public S3 thumbnails.');
+					}
+					$isPublic = $disk->exists($objectPath);
 				} else {
 					// Local storage: verify the synchronized public copy.
 					$relative = (new \App\Libraries\PublicThumbnailPath())

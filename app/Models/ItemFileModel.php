@@ -77,6 +77,67 @@ class ItemFileModel extends Model
 	}
 
 	/**
+	 * Resolve the best private preview source for a dashboard item.
+	 * Manual thumbnails take priority, followed by original image files,
+	 * then the largest generated thumbnail for legacy records.
+	 *
+	 * @return array<string, mixed>|null
+	 */
+	public function findPreviewSource(int $itemId): ?array
+	{
+		$thumbnails = $this->where('item_id', $itemId)
+			->where('kind', 'thumbnail')
+			->orderBy('id', 'DESC')
+			->findAll();
+
+		foreach ($thumbnails as $file) {
+			$metadata = self::decodeMetadata($file['metadata'] ?? null);
+			if (($metadata['source'] ?? null) === 'manual') {
+				return $file;
+			}
+		}
+
+		$original = $this->where('item_id', $itemId)
+			->where('kind', 'original')
+			->whereIn('mime_type', ['image/jpeg', 'image/png', 'image/webp'])
+			->orderBy('is_primary', 'DESC')
+			->orderBy('id', 'DESC')
+			->first();
+
+		if ($original !== null) {
+			return $original;
+		}
+
+		$variants = $this->chooseThumbnailVariants($thumbnails);
+		foreach (['large', 'medium', 'small'] as $variant) {
+			if (isset($variants[$variant])) {
+				return $variants[$variant];
+			}
+		}
+
+		return null;
+	}
+
+	/**
+	 * Whether this physical thumbnail object is referenced by at least one
+	 * non-deleted published item in a public collection.
+	 */
+	public function hasPublicThumbnailReference(string $disk, string $path): bool
+	{
+		return $this->db->table('item_files')
+			->join('items', 'items.id = item_files.item_id')
+			->join('collections', 'collections.id = items.collection_id')
+			->where('item_files.kind', 'thumbnail')
+			->where('item_files.disk', $disk)
+			->where('item_files.path', $path)
+			->where('items.status', 'published')
+			->where('items.deleted_at', null)
+			->where('collections.visibility', 'public')
+			->where('collections.deleted_at', null)
+			->countAllResults() > 0;
+	}
+
+	/**
 	 * Find preferred thumbnails for multiple items.
 	 *
 	 * @param array<int, int|string> $itemIds

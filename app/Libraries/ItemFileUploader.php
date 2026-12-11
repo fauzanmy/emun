@@ -6,7 +6,9 @@ namespace App\Libraries;
 
 use App\Libraries\Storage\StorageInterface;
 use App\Libraries\Storage\StorageManager;
+use App\Models\CollectionModel;
 use App\Models\ItemFileModel;
+use App\Models\ItemModel;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use League\Flysystem\Visibility;
 use RuntimeException;
@@ -263,7 +265,7 @@ class ItemFileUploader
 
 			try {
 				$writeConfig = $kind === 'thumbnail'
-					? ['visibility' => Visibility::PUBLIC]
+					? ['visibility' => Visibility::PRIVATE]
 					: [];
 
 				$disk->writeStream(
@@ -334,14 +336,24 @@ class ItemFileUploader
 					'thumbnail',
 					$fileId
 				);
-				$this->generateVariantsFromFile($itemId, $fileId);
+
+				if ($this->isPublicItem($itemId)) {
+					$this->generateVariantsFromFile($itemId, $fileId);
+				} else {
+					// Draft/private items only get a lazy one-size preview when requested.
+					$this->removeGeneratedThumbnails($itemId);
+				}
 
 				$thumbnailSyncFailed = ! $this->thumbnailSynchronizer->sync($itemId);
 			} elseif (
 				$kind === 'original'
 				&& $this->isImageMimeType($mimeType)
 			) {
-				$this->generatePrimaryOriginalThumbnail($itemId);
+				if ($this->isPublicItem($itemId)) {
+					$this->generatePrimaryOriginalThumbnail($itemId);
+				} else {
+					$this->removeGeneratedThumbnails($itemId);
+				}
 
 				$thumbnailSyncFailed = ! $this->thumbnailSynchronizer->sync($itemId);
 			}
@@ -470,7 +482,7 @@ class ItemFileUploader
 						$variantPath,
 						$stream,
 						[
-							'visibility' => Visibility::PUBLIC,
+							'visibility' => Visibility::PRIVATE,
 						]
 					);
 
@@ -730,11 +742,10 @@ class ItemFileUploader
 		// Run this for both new and already-existing relations so repeated
 		// selections converge to the same single-cover state.
 		$this->removePreviousFiles($itemId, 'thumbnail', $fileId);
-		$this->generateVariantsFromFile($itemId, $fileId);
 
 		return [
 			'file_id'               => $fileId,
-			'thumbnail_sync_failed' => ! $this->thumbnailSynchronizer->sync($itemId),
+			'thumbnail_sync_failed' => ! $this->refreshThumbnail($itemId),
 		];
 	}
 
@@ -777,6 +788,7 @@ class ItemFileUploader
 
 			$records[] = [
 				'id'   => $id,
+				'kind' => (string) ($file['kind'] ?? ''),
 				'disk' => $diskName,
 				'path' => $path,
 			];
@@ -820,6 +832,19 @@ class ItemFileUploader
 			throw $e;
 		}
 
+		// Preview caches are keyed by source file record ID and are not shared.
+		$previewService = new ItemImagePreviewService($this->storageManager);
+		foreach ($records as $record) {
+			try {
+				$previewService->deleteForSource($record['id'], $record['disk']);
+			} catch (Throwable $e) {
+				log_message('warning', 'Failed to delete image preview cache for file {fileId}: {message}', [
+					'fileId' => $record['id'],
+					'message' => $e->getMessage(),
+				]);
+			}
+		}
+
 		// A physical object may be shared by other item_files records.
 		// Delete only objects that no record references any longer.
 		try {
@@ -834,6 +859,37 @@ class ItemFileUploader
 			);
 
 			return;
+		}
+
+		// If a removed thumbnail object is still referenced elsewhere,
+		// recalculate its S3 visibility using the remaining public references.
+		foreach ($records as $record) {
+			if (($record['kind'] ?? '') !== 'thumbnail') {
+				continue;
+			}
+
+			$key = ItemFileModel::objectKey($record['disk'], $record['path']);
+			if (! isset($stillReferenced[$key]) || $record['disk'] !== 's3') {
+				continue;
+			}
+
+			try {
+				$disk = $this->storageManager->disk('s3');
+				if ($disk->publicUrl($record['path']) === null) {
+					throw new RuntimeException('S3_PUBLIC_URL is required for public S3 thumbnails.');
+				}
+				$disk->setVisibility(
+					$record['path'],
+					$this->fileModel->hasPublicThumbnailReference('s3', $record['path'])
+						? Visibility::PUBLIC
+						: Visibility::PRIVATE
+				);
+			} catch (Throwable $e) {
+				log_message('error', 'Failed to reconcile shared thumbnail visibility for {path}: {message}', [
+					'path' => $record['path'],
+					'message' => $e->getMessage(),
+				]);
+			}
 		}
 
 		$handled = [];
@@ -1026,11 +1082,36 @@ class ItemFileUploader
 	 */
 	public function refreshThumbnail(int $itemId): bool
 	{
-		if ($this->findManualThumbnail($itemId) === null) {
+		if (! $this->isPublicItem($itemId)) {
+			// Responsive public variants are unnecessary for draft/private items.
+			$this->removeGeneratedThumbnails($itemId);
+			return $this->thumbnailSynchronizer->sync($itemId);
+		}
+
+		$manual = $this->findManualThumbnail($itemId);
+		if ($manual !== null) {
+			$this->generateVariantsFromFile($itemId, (int) $manual['id']);
+		} else {
 			$this->generatePrimaryOriginalThumbnail($itemId);
 		}
 
 		return $this->thumbnailSynchronizer->sync($itemId);
+	}
+
+	/**
+	 * Whether an item is eligible for public responsive thumbnails.
+	 */
+	private function isPublicItem(int $itemId): bool
+	{
+		$item = (new ItemModel())->find($itemId);
+		if ($item === null || ($item['status'] ?? '') !== 'published' || empty($item['collection_id'])) {
+			return false;
+		}
+
+		return (new CollectionModel())
+			->where('id', (int) $item['collection_id'])
+			->where('visibility', 'public')
+			->first() !== null;
 	}
 
 	/**
@@ -1236,9 +1317,7 @@ class ItemFileUploader
 				'thumbnail',
 				$fileId
 			);
-			$this->generateVariantsFromFile($itemId, $fileId);
-
-			$thumbnailSyncFailed = ! $this->thumbnailSynchronizer->sync($itemId);
+			$thumbnailSyncFailed = ! $this->refreshThumbnail($itemId);
 		} elseif (
 			$oldKind === 'thumbnail'
 			|| $oldKind === 'original'
