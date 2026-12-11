@@ -38,13 +38,15 @@ vendor/bin/phpunit tests/integration/ItemFiles/ItemFileUploaderAttachmentTest.ph
 vendor/bin/phpunit --filter ItemFileUploader
 ```
 
-Feature is an intentionally empty suite until HTTP regression tests are added.
+Feature tests exercise HTTP behavior, including dashboard workflows and authorization.
 
 ## Database-backed integration tests
 
 When PHPUnit runs in the `testing` environment, the database configuration switches its default group to `tests`. The repository configuration currently defaults this group to in-memory SQLite. Override it in the local `.env` when running integration tests against another database. Supported environment overrides include `database.tests.hostname`, `database.tests.database`, `database.tests.username`, `database.tests.password`, `database.tests.DBDriver`, `database.tests.DBPrefix`, and `database.tests.port`.
 
 Use a dedicated disposable database only. Integration tests run migrations and may create, truncate, or drop tables. Never point the test group at production, the demo database, or a database containing data that must be preserved.
+
+The dashboard user-creation feature test exercises account activation, which uses row-level locking (`SELECT ... FOR UPDATE`). Run the Feature suite with a dedicated MySQL/MariaDB test database; SQLite is not supported for this test.
 
 ### MySQL / MariaDB
 

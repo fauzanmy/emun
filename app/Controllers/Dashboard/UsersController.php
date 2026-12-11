@@ -174,7 +174,9 @@ class UsersController extends BaseController
 				throw new \RuntimeException('Database transaction failed.');
 			}
 
-			$db->transCommit();
+			if ($db->transCommit() === false) {
+				throw new \RuntimeException('Unable to commit user creation transaction.');
+			}
 		} catch (\Throwable $e) {
 			$db->transRollback();
 
