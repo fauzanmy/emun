@@ -143,6 +143,7 @@ if (! function_exists('site_tracking_code')) {
 	}
 }
 
+
 if (! function_exists('site_thumbnail_url')) {
 
 	/**
@@ -150,6 +151,9 @@ if (! function_exists('site_thumbnail_url')) {
 	 *
 	 * S3 files use their actual object path and optional S3 prefix.
 	 * Local files use the synchronized public thumbnail directory.
+	 *
+	 * Invalid legacy local thumbnail paths gracefully fall back
+	 * to the site logo instead of breaking public pages.
 	 */
 	function site_thumbnail_url(
 		int $itemId,
@@ -158,33 +162,54 @@ if (! function_exists('site_thumbnail_url')) {
 	): string {
 		$storageManager = service('storage');
 		$diskName = trim((string) ($file['disk'] ?? ''));
+
 		if ($diskName === '') {
 			$diskName = $storageManager->defaultDiskName();
 		}
 
 		if ($diskName === 's3') {
 			$objectPath = trim((string) ($file['path'] ?? ''));
+
 			if ($objectPath === '') {
-				throw new \InvalidArgumentException('Thumbnail S3 object path is empty.');
+				throw new \InvalidArgumentException(
+					'Thumbnail S3 object path is empty.'
+				);
 			}
 
 			$publicUrl = $storageManager->disk('s3')->publicUrl($objectPath);
+
 			if ($publicUrl === null) {
-				throw new \RuntimeException('S3_PUBLIC_URL is required for public S3 thumbnails.');
+				throw new \RuntimeException(
+					'S3_PUBLIC_URL is required for public S3 thumbnails.'
+				);
 			}
 
 			return $publicUrl;
 		}
 
-		$relative = (new \App\Libraries\PublicThumbnailPath())
-			->relativePath(
-				$itemId,
-				$file,
-				$variant === 'small' ? null : $variant
+		try {
+			$relative = (new \App\Libraries\PublicThumbnailPath())
+				->relativePath(
+					$itemId,
+					$file,
+					$variant === 'small' ? null : $variant
+				);
+		} catch (\InvalidArgumentException $e) {
+			log_message(
+				'warning',
+				'Invalid local thumbnail path for item {itemId}: {msg}',
+				[
+					'itemId' => $itemId,
+					'msg'    => $e->getMessage(),
+				]
 			);
 
+			return site_logo_url();
+		}
+
 		return base_url('uploads/thumbnails/' . $relative);
-	}}
+	}
+}
 
 if (! function_exists('site_thumbnail_dimension')) {
 
