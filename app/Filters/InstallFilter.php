@@ -70,15 +70,6 @@ class InstallFilter implements FilterInterface
 		return trim(str_replace('\\', '/', $directory), '/');
 	}
 
-	/**
-	 * Build a local application path.
-	 */
-	private function buildPath(string $basePath, string $path): string
-	{
-		return '/' . ($basePath !== '' ? $basePath : '')
-			. '/' . ltrim($path, '/');
-	}
-
 	public function after(
 		RequestInterface $request,
 		ResponseInterface $response,
