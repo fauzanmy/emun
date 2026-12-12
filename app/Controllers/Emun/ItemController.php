@@ -54,7 +54,7 @@ class ItemController extends BaseController
 			return redirect()->route(
 				'emun.items.show',
 				[$item['slug']]
-			);
+			)->setStatusCode(301);
 		}
 
 		// A manual thumbnail remains the source/master for generated variants.
