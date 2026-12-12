@@ -93,8 +93,6 @@ class ItemController extends BaseController
 
 		helper(['theme', 'site']);
 
-		helper(['theme', 'site']);
-
 		return view(theme_view('page'), [
 			'pageTitle'  => $item['title'],
 			'seo'        => site_item_og($item, $thumbnail),
