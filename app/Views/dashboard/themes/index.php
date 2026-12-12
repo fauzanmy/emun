@@ -2,12 +2,11 @@
 
 /**
  * @file app/Views/dashboard/themes/index.php
- * 
+ *
  * @var array<int, array<string, mixed>> $themes
- * @var array<int, array<string, mixed>> $activeTheme
+ * @var string $activeTheme
  */
 ?>
-
 
 <?= $this->extend('dashboard/baseof') ?>
 

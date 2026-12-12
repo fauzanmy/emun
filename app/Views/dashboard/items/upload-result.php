@@ -1,10 +1,10 @@
 <?php
+
 /**
- * app/Views/dashboard/items/create.php
- * 
+ * app/Views/dashboard/items/upload-result.php
+ *
  * @var array<int, array<string, mixed>> $results
  */
-
 ?>
 
 <?= $this->extend('dashboard/baseof') ?>

@@ -1,12 +1,10 @@
 <?php
 
 /**
- * app/Views/dashboard/items/create.php
- * 
- * @var array<int, array<string, mixed>> $requirements
- * 
+ * app/Views/setup/requirements.php
+ *
+ * @var array<string, mixed> $requirements
  */
-
 ?>
 
 <?= $this->extend('setup/layout') ?>
