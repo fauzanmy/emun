@@ -623,10 +623,6 @@ class FileController extends BaseController
 					return $this->response->setStatusCode(503);
 				}
 
-				$this->counterModel->incrementView(
-					(int) $file['item_id']
-				);
-
 				return redirect()->to($url);
 			}
 
@@ -637,10 +633,6 @@ class FileController extends BaseController
 
 			$mimeType = $this->detectMimeType($localPath)
 				?? 'application/octet-stream';
-
-			$this->counterModel->incrementView(
-				(int) $file['item_id']
-			);
 
 			if (! in_array($mimeType, $inlineTypes, true)) {
 				return $this->response
@@ -711,10 +703,6 @@ class FileController extends BaseController
 					throw PageNotFoundException::forPageNotFound();
 				}
 
-				$this->counterModel->incrementDownload(
-					(int) $file['item_id']
-				);
-
 				return $this->response
 					->download($localPath, null)
 					->setFileName($filename)
@@ -759,10 +747,6 @@ class FileController extends BaseController
 
 				return $this->response->setStatusCode(503);
 			}
-
-			$this->counterModel->incrementDownload(
-				(int) $file['item_id']
-			);
 
 			return redirect()->to($url);
 

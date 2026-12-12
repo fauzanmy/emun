@@ -84,7 +84,13 @@ class ItemController extends BaseController
 
 		$counterModel = new ItemCounterModel();
 
-		$counterModel->incrementView((int) $item['id']);
+		$sessionKey = 'viewed_item_' . $item['id'];
+
+		if (! session($sessionKey)) {
+			$counterModel->incrementView((int) $item['id']);
+
+			session()->setTempdata($sessionKey, 1, DAY);
+		}
 
 		$counter = $counterModel->find((int) $item['id']);
 
