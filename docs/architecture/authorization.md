@@ -187,11 +187,8 @@ File access must also respect the authorization rules of the associated item.
 |---|---|
 | `users.view` | View user list. |
 | `users.create` | Create users. |
-| `users.edit` | Edit user information. |
-| `users.manageRoles` | Assign or change user roles. |
-| `users.deactivate` | Deactivate users. |
-| `users.activate` | Activate users. |
-| `users.delete` | Delete users. |
+| `users.manage_roles` | Assign roles when creating users. |
+| `users.activate` | Resend account activation emails. |
 
 User management operations must additionally enforce role hierarchy and protected-account rules.
 

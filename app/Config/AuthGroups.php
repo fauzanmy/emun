@@ -114,13 +114,10 @@ class AuthGroups extends ShieldAuthGroups
 		'collections.delete' => 'Delete collections',
 
 		// Users
-		'users.view'        => 'View user list',
-		'users.create'      => 'Create users',
-		'users.edit'        => 'Edit user information',
-		'users.manage_roles' => 'Assign or change user roles',
-		'users.deactivate'  => 'Deactivate users',
-		'users.activate'    => 'Activate users',
-		'users.delete'      => 'Delete users',
+		'users.view'         => 'View user list',
+		'users.create'       => 'Create users',
+		'users.manage_roles' => 'Assign roles when creating users',
+		'users.activate'     => 'Resend account activation emails',
 
 		// Settings
 		'settings.general'      => 'Manage general settings',
@@ -191,11 +188,8 @@ class AuthGroups extends ShieldAuthGroups
 			// Users
 			'users.view',
 			'users.create',
-			'users.edit',
 			'users.manage_roles',
-			'users.deactivate',
 			'users.activate',
-			'users.delete',
 
 			// Settings
 			'settings.general',
@@ -206,8 +200,6 @@ class AuthGroups extends ShieldAuthGroups
 
 			// Themes & System
 			'themes.manage',
-			'system.backup',
-			'system.restore',
 		],
 
 		'admin' => [
@@ -252,9 +244,7 @@ class AuthGroups extends ShieldAuthGroups
 			// Users
 			'users.view',
 			'users.create',
-			'users.edit',
 			'users.manage_roles',
-			'users.deactivate',
 			'users.activate',
 
 			// Settings

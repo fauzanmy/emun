@@ -250,6 +250,12 @@ class CollectionsController extends BaseController
 			'sort_order'  => $this->request->getPost('sort_order') ?? 0,
 		];
 
+		$thumbnailVisibilityChanged = (
+			$collection['visibility'] === 'public'
+		) !== (
+			$data['visibility'] === 'public'
+		);
+
 		if (! $this->model->update($id, $data)) {
 			return redirect()
 				->back()
@@ -257,19 +263,23 @@ class CollectionsController extends BaseController
 				->with('errors', $this->model->errors());
 		}
 
-		// Synchronize only items directly belonging to this collection.
-		// Parent collection visibility is not inherited.
-		$itemRows = (new ItemModel())
-			->select('id')
-			->where('collection_id', $id)
-			->findAll();
-
-		$uploader = new ItemFileUploader();
 		$syncFailed = 0;
 
-		foreach ($itemRows as $itemRow) {
-			if (! $uploader->refreshThumbnail((int) $itemRow['id'])) {
-				$syncFailed++;
+		if ($thumbnailVisibilityChanged) {
+			// Only published items can be affected by collection visibility.
+			// Parent collection visibility is not inherited.
+			$itemRows = (new ItemModel())
+				->select('id')
+				->where('collection_id', $id)
+				->where('status', 'published')
+				->findAll();
+
+			$uploader = new ItemFileUploader();
+
+			foreach ($itemRows as $itemRow) {
+				if (! $uploader->refreshThumbnail((int) $itemRow['id'])) {
+					$syncFailed++;
+				}
 			}
 		}
 
@@ -287,7 +297,7 @@ class CollectionsController extends BaseController
 		return redirect()
 			->route('dashboard.collections.index')
 			->with('success', 'Collection updated.');
-			}
+		}
 
 	// Delete
 	public function delete(int $id): RedirectResponse
