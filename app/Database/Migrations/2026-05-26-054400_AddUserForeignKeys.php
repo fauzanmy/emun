@@ -52,15 +52,6 @@ class AddUserForeignKeys extends Migration
 			ON DELETE RESTRICT
 		");
 
-		// activity_logs.user_id -> users.id
-		$this->db->query("
-			ALTER TABLE activity_logs
-			ADD CONSTRAINT fk_activity_logs_user
-			FOREIGN KEY (user_id)
-			REFERENCES {$this->userTable}(id)
-			ON DELETE SET NULL
-		");
-
 		// item_events.user_id -> users.id
 		$this->db->query("
 			ALTER TABLE item_events
@@ -85,7 +76,6 @@ class AddUserForeignKeys extends Migration
 		$constraints = [
 			['item_likes', 'fk_item_likes_user'],
 			['item_events', 'fk_item_events_user'],
-			['activity_logs', 'fk_activity_logs_user'],
 			['items', 'fk_items_owner'],
 			['items', 'fk_items_created_by'],
 			['collections', 'fk_collections_created_by'],
