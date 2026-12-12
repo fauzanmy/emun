@@ -20,18 +20,6 @@
 		</a>
 	</p>
 
-	<?php if (session('message')): ?>
-
-		<div>
-
-			<p>
-				<?= esc(session('message')) ?>
-			</p>
-
-		</div>
-
-	<?php endif ?>
-
 	<?php if ($collections === []): ?>
 
 		<p>
