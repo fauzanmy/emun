@@ -13,7 +13,7 @@ class RequirementsChecker
 			$this->checkPhpVersion(),
 			$this->checkExtension('intl', 'PHP Intl'),
 			$this->checkExtension('mbstring', 'PHP Mbstring'),
-			$this->checkExtension('mysqli', 'PHP MySQLi'),
+			$this->checkDatabaseDriver(),
 			$this->checkExtension('fileinfo', 'PHP Fileinfo'),
 			$this->checkExtension('json', 'PHP JSON'),
 			$this->checkWritableDirectory(),
@@ -26,9 +26,9 @@ class RequirementsChecker
 		];
 
 		return [
-			'required'      => $required,
+			'required'     => $required,
 			'recommended'  => $recommended,
-			'canContinue'   => ! in_array(false, array_column($required, 'passed'), true),
+			'canContinue'  => ! in_array(false, array_column($required, 'passed'), true),
 		];
 	}
 
@@ -61,6 +61,25 @@ class RequirementsChecker
 			'message' => $passed
 				? 'Extension is available.'
 				: 'Extension ' . $extension . ' is not loaded.',
+		];
+	}
+
+	/**
+	 * Check whether at least one supported database driver is available.
+	 */
+	protected function checkDatabaseDriver(): array
+	{
+		$hasMysqli = extension_loaded('mysqli');
+		$hasPgsql  = extension_loaded('pdo_pgsql');
+
+		$passed = $hasMysqli || $hasPgsql;
+
+		return [
+			'name'    => 'Database Driver',
+			'passed'  => $passed,
+			'message' => $passed
+				? 'At least one supported database driver is available.'
+				: 'At least one database driver (MySQLi or PDO PostgreSQL) must be installed.',
 		];
 	}
 
