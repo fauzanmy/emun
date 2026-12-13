@@ -56,6 +56,21 @@ class Cookie extends BaseConfig
      */
     public bool $secure = false;
 
+    public function __construct()
+    {
+        // Detect HTTPS from the current request, similar to WordPress is_ssl().
+        $https      = strtolower((string) ($_SERVER['HTTPS'] ?? ''));
+        $serverPort = (string) ($_SERVER['SERVER_PORT'] ?? '');
+
+        $this->secure = (
+            ($https !== '' && $https !== 'off' && $https !== '0')
+            || $serverPort === '443'
+        );
+
+        // Allow explicit .env configuration to override automatic detection.
+        parent::__construct();
+    }
+
     /**
      * --------------------------------------------------------------------------
      * Cookie HTTPOnly
