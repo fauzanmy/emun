@@ -264,8 +264,12 @@ class ItemFileUploader
 			}
 
 			try {
+				// Thumbnail names are random per generation and never overwritten.
 				$writeConfig = $kind === 'thumbnail'
-					? ['visibility' => Visibility::PRIVATE]
+					? [
+						'visibility'  => Visibility::PRIVATE,
+						'CacheControl' => 'public, max-age=31536000, immutable',
+					]
 					: [];
 
 				$disk->writeStream(
@@ -482,7 +486,8 @@ class ItemFileUploader
 						$variantPath,
 						$stream,
 						[
-							'visibility' => Visibility::PRIVATE,
+							'visibility'  => Visibility::PRIVATE,
+							'CacheControl' => 'public, max-age=31536000, immutable',
 						]
 					);
 
