@@ -1416,6 +1416,53 @@ class ItemController extends BaseController
 				);
 		}
 
+		// Validate publication requirements before starting the transaction.
+		if ($action === 'publish') {
+			foreach ($items as $row) {
+				$itemId = (int) $row['id'];
+
+				// A published item must belong to an existing collection.
+				$collectionId = (int) ($row['collection_id'] ?? 0);
+
+				if (
+					$collectionId < 1
+					|| $this->collectionModel->find($collectionId) === null
+				) {
+					return redirect()
+						->back()
+						->with(
+							'error',
+							'Item #' . $itemId . ' has no valid collection and cannot be published.'
+						);
+				}
+
+				// Validate existing metadata against its current schema.
+				$schemaKey = (string) ($row['metadata_schema'] ?? 'general');
+
+				$existingMetadata = $this->metadataService->decode(
+					$row['metadata'] ?? null
+				);
+
+				$preparedMetadata = $this->metadataService->prepare(
+					$schemaKey,
+					[],
+					$existingMetadata,
+					true,
+					true
+				);
+
+				if ($preparedMetadata['errors'] !== []) {
+					return redirect()
+						->back()
+						->with(
+							'error',
+							'Item #' . $itemId . ' cannot be published: '
+							. implode(' ', $preparedMetadata['errors'])
+						);
+				}
+			}
+		}
+
 		// Permanently delete selected trashed items.
 		if ($action === 'force_delete') {
 			$deleted     = 0;
