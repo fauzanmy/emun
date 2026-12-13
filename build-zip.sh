@@ -136,7 +136,6 @@ else
 	echo "Warning: AWS SDK directory not found."
 fi
 
-
 # --------------------------------------------------
 # 4. Recreate writable directories
 # --------------------------------------------------
@@ -144,7 +143,7 @@ fi
 echo
 echo "[4/6] Preparing writable directories..."
 
-for dir in cache debugbar logs session; do
+for dir in cache debugbar logs schemas session; do
 
 	mkdir -p "$STAGING_DIR/writable/$dir"
 
@@ -159,7 +158,6 @@ if [[ -f "$SOURCE_DIR/writable/index.html" ]]; then
 else
 	touch "$STAGING_DIR/writable/index.html"
 fi
-
 
 # --------------------------------------------------
 # 5. Create production ZIP
