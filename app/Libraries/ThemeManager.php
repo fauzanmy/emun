@@ -436,6 +436,10 @@ class ThemeManager
 	 */
 	public function getScreenshot(string $slug): ?string
 	{
+		if (! $this->isValidSlug($slug)) {
+			return null;
+		}
+
 		$files = [
 			'screenshot.png',
 			'screenshot.jpg',
@@ -478,6 +482,10 @@ class ThemeManager
 	 */
 	public function getScreenshotPath(string $slug): ?string
 	{
+		if (! $this->isValidSlug($slug)) {
+			return null;
+		}
+				
 		$files = [
 			'screenshot.png',
 			'screenshot.jpg',
