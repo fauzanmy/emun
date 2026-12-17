@@ -6,9 +6,9 @@ use App\Controllers\BaseController;
 use App\Models\ItemFileModel;
 use App\Models\ItemModel;
 use App\Libraries\Files\FileAccessService;
-use App\Libraries\Files\FileNames;
 use App\Libraries\Files\ItemFileUploader;
 use App\Libraries\Files\StoredFileResponder;
+use App\Libraries\Items\ItemDraftFromUpload;
 use App\Libraries\Items\ItemPolicy;
 use App\Libraries\Thumbnails\ThumbnailService;
 use CodeIgniter\HTTP\RedirectResponse;
@@ -315,48 +315,8 @@ class FileController extends BaseController
 				]);
 		}
 
-		$results = [];
-
-		foreach ($files as $file) {
-			if (! $file instanceof UploadedFile) {
-				$results[] = [
-					'success' => false,
-					'name'    => 'Unknown file',
-					'message' => 'Invalid upload data.',
-				];
-
-				continue;
-			}
-
-			$originalName = FileNames::sanitize($file->getClientName());
-
-			try {
-				$itemId = $this->createDraftFromUpload($file);
-
-				$item = $this->itemModel->find($itemId);
-
-				$results[] = [
-					'success' => true,
-					'name'    => $originalName,
-					'item'    => $item,
-				];
-			} catch (\Throwable $e) {
-				log_message(
-					'error',
-					'Draft upload failed for {filename}: {message}',
-					[
-						'filename' => $originalName,
-						'message'  => $e->getMessage(),
-					]
-				);
-
-				$results[] = [
-					'success' => false,
-					'name'    => $originalName,
-					'message' => 'File could not be processed.',
-				];
-			}
-		}
+		$results = (new ItemDraftFromUpload($this->itemModel, $this->fileUploader))
+			->createAll($files, (int) auth()->id());
 
 		return view('dashboard/items/upload-result', [
 			'title'   => 'Upload Results',
@@ -364,98 +324,7 @@ class FileController extends BaseController
 		]);
 	}
 
-	/**
-	 * Create a Draft Item from an uploaded file.
-	 *
-	 * @throws \RuntimeException
-	 */
-	private function createDraftFromUpload(UploadedFile $file): int
-	{
-		$mimeType = $this->fileUploader->getMimeType($file);
 
-		$originalName = FileNames::sanitize($file->getClientName());
-
-		$title = pathinfo($originalName, PATHINFO_FILENAME);
-		$title = preg_replace('/[\s_]+/u', ' ', $title) ?? '';
-		$title = trim($title);
-
-		if ($title === '') {
-			$title = 'Untitled Item';
-		}
-
-		$title = mb_substr($title, 0, 500);
-
-		$itemType = $this->resolveUploadedItemType($mimeType);
-
-		$itemId = $this->itemModel->insert([
-			'ulid'            => generate_ulid(),
-			'collection_id'   => null,
-			'created_by'      => (int) auth()->id(),
-			'owner_id'        => (int) auth()->id(),
-			'title'           => $title,
-			'slug'            => $this->itemModel->generateUniqueSlug($title),
-			'item_type'       => $itemType,
-			'metadata_schema' => null,
-			'metadata'        => null,
-			'status'          => 'draft',
-		]);
-
-		if ($itemId === false) {
-			throw new \RuntimeException(
-				'Item creation failed: '
-				. json_encode($this->itemModel->errors())
-			);
-		}
-
-		$itemId = (int) $itemId;
-
-		try {
-			$this->fileUploader->upload(
-				$itemId,
-				$file,
-				'original',
-				true
-			);
-		} catch (\Throwable $e) {
-			// Do not leave an empty Draft Item when its original upload fails.
-			$this->itemModel->delete($itemId, true);
-
-			throw $e;
-		}
-
-		return $itemId;
-	}
-
-	/**
-	 * Determine a conservative Item Type from the detected MIME type.
-	 */
-	private function resolveUploadedItemType(string $mimeType): string
-	{
-		if (str_starts_with($mimeType, 'image/')) {
-			return 'image';
-		}
-
-		if (str_starts_with($mimeType, 'audio/')) {
-			return 'audio';
-		}
-
-		if (str_starts_with($mimeType, 'video/')) {
-			return 'video';
-		}
-
-		if (
-			$mimeType === 'text/csv'
-			|| in_array($mimeType, [
-				'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-				'application/vnd.ms-excel',
-				'application/vnd.oasis.opendocument.spreadsheet',
-			], true)
-		) {
-			return 'dataset';
-		}
-
-		return 'document';
-	}
 
 	/**
 	 * Show edit form.
