@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries;
 
+use App\Libraries\Images\ImageMetadataExtractor;
 use App\Libraries\Storage\StorageInterface;
 use App\Libraries\Storage\StorageManager;
 use App\Models\ItemFileModel;

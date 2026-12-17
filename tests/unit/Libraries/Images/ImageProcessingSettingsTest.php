@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Libraries;
+namespace Tests\Unit\Libraries\Images;
 
-use App\Libraries\ImageProcessingSettings;
+use App\Libraries\Images\ImageProcessingSettings;
 use CodeIgniter\Test\CIUnitTestCase;
 
 /** @internal */

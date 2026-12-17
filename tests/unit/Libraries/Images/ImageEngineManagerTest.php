@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Libraries;
+namespace Tests\Unit\Libraries\Images;
 
-use App\Libraries\ImageEngineManager;
-use App\Libraries\ImageEngines\ImageEngineInterface;
+use App\Libraries\Images\ImageEngineManager;
+use App\Libraries\Images\Engines\ImageEngineInterface;
 use CodeIgniter\Test\CIUnitTestCase;
 use RuntimeException;
 

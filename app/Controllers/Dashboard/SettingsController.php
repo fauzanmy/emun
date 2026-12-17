@@ -5,7 +5,7 @@ namespace App\Controllers\Dashboard;
 use App\Controllers\BaseController;
 use App\Libraries\SiteAssets\SiteAssetException;
 use App\Libraries\SiteAssets\SiteAssetManager;
-use App\Libraries\ImageProcessingSettings;
+use App\Libraries\Images\ImageProcessingSettings;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use CodeIgniter\HTTP\RedirectResponse;

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Libraries;
 
+use App\Libraries\Images\ImageEngineManager;
+use App\Libraries\Images\ImageProcessingSettings;
 use App\Libraries\Storage\StorageInterface;
 use App\Libraries\Storage\StorageManager;
 use RuntimeException;

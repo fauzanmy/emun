@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Libraries\ImageEngines;
+namespace App\Libraries\Images\Engines;
 
 use RuntimeException;
 use Throwable;

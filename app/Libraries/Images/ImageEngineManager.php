@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace App\Libraries;
+namespace App\Libraries\Images;
 
-use App\Libraries\ImageEngines\GdImageEngine;
-use App\Libraries\ImageEngines\ImagickImageEngine;
-use App\Libraries\ImageEngines\ImageEngineInterface;
+use App\Libraries\Images\Engines\GdImageEngine;
+use App\Libraries\Images\Engines\ImagickImageEngine;
+use App\Libraries\Images\Engines\ImageEngineInterface;
 use RuntimeException;
 use Throwable;
 

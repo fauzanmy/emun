@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Libraries;
+namespace Tests\Unit\Libraries\Images;
 
-use App\Libraries\ImageMetadataExtractor;
+use App\Libraries\Images\ImageMetadataExtractor;
 use CodeIgniter\Test\CIUnitTestCase;
 
 /**

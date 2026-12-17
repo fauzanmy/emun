@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit\Libraries;
 
-use App\Libraries\ImageProcessingSettings;
+use App\Libraries\Images\ImageProcessingSettings;
 use App\Libraries\Storage\LocalStorage;
 use App\Libraries\Storage\StorageInterface;
 use App\Libraries\Storage\StorageManager;
