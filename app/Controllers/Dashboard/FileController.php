@@ -7,12 +7,13 @@ use App\Models\ItemFileModel;
 use App\Models\ItemModel;
 use App\Libraries\Files\ContentDisposition;
 use App\Libraries\Files\FileAccessService;
+use App\Libraries\Files\FileNames;
 use App\Libraries\Files\ItemFileUploader;
+use App\Libraries\Files\MimeDetector;
 use App\Libraries\Items\ItemPolicy;
 use App\Libraries\Thumbnails\ThumbnailService;
 use CodeIgniter\HTTP\RedirectResponse;
 use CodeIgniter\HTTP\ResponseInterface;
-use App\Models\ItemCounterModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use DateTimeImmutable;
@@ -27,15 +28,12 @@ class FileController extends BaseController
 
 	protected ItemModel $itemModel;
 
-	protected ItemCounterModel $counterModel;
-
 	protected ItemFileUploader $fileUploader;
 
 	public function __construct()
 	{
 		$this->fileModel = new ItemFileModel();
 		$this->itemModel = new ItemModel();
-		$this->counterModel = new ItemCounterModel();
 		$this->fileUploader = new ItemFileUploader();
 	}
 
@@ -141,10 +139,6 @@ class FileController extends BaseController
 	{
 		$item = $this->findAccessibleItem($itemId);
 
-		if ($item === null) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-
 		$files = $this->fileModel
 			->where('item_id', $itemId)
 			->orderBy('id', 'DESC')
@@ -164,10 +158,6 @@ class FileController extends BaseController
 	{
 		$item = $this->findAccessibleItem($itemId);
 
-		if ($item === null) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-
 		$locked = $this->denyIfLocked($itemId);
 
 		if ($locked !== null) {
@@ -186,10 +176,6 @@ class FileController extends BaseController
 	public function store(int $itemId)
 	{
 		$item = $this->findAccessibleItem($itemId);
-
-		if ($item === null) {
-			throw PageNotFoundException::forPageNotFound();
-		}
 
 		$locked = $this->denyIfLocked($itemId);
 
@@ -345,9 +331,7 @@ class FileController extends BaseController
 				continue;
 			}
 
-			$originalName = $this->sanitizeFilename(
-				$file->getClientName()
-			);
+			$originalName = FileNames::sanitize($file->getClientName());
 
 			try {
 				$itemId = $this->createDraftFromUpload($file);
@@ -392,9 +376,7 @@ class FileController extends BaseController
 	{
 		$mimeType = $this->fileUploader->getMimeType($file);
 
-		$originalName = $this->sanitizeFilename(
-			$file->getClientName()
-		);
+		$originalName = FileNames::sanitize($file->getClientName());
 
 		$title = pathinfo($originalName, PATHINFO_FILENAME);
 		$title = preg_replace('/[\s_]+/u', ' ', $title) ?? '';
@@ -475,16 +457,8 @@ class FileController extends BaseController
 			return 'dataset';
 		}
 
-		if (
-			str_starts_with($mimeType, 'application/')
-			|| str_starts_with($mimeType, 'text/')
-		) {
-			return 'document';
-		}
-
 		return 'document';
 	}
-
 
 	/**
 	 * Show edit form.
@@ -492,10 +466,6 @@ class FileController extends BaseController
 	public function edit(int $id)
 	{
 		$file = $this->findAccessibleFile($id);
-
-		if ($file === null) {
-			throw PageNotFoundException::forPageNotFound();
-		}
 
 		$denied = $this->denyUnlessAllowed($file);
 
@@ -610,10 +580,6 @@ class FileController extends BaseController
 	{
 		$file = $this->findAccessibleFile($id);
 
-		if ($file === null) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-
 		$denied = $this->denyUnlessAllowed($file);
 
 		if ($denied !== null) {
@@ -632,9 +598,7 @@ class FileController extends BaseController
 				throw PageNotFoundException::forPageNotFound();
 			}
 
-			$filename = $this->sanitizeFilename(
-				$file['original_name']
-			);
+			$filename = FileNames::sanitize($file['original_name']);
 
 			$inlineTypes = [
 				'image/jpeg',
@@ -685,7 +649,7 @@ class FileController extends BaseController
 				throw PageNotFoundException::forPageNotFound();
 			}
 
-			$mimeType = $this->detectMimeType($localPath)
+			$mimeType = MimeDetector::detect($localPath)
 				?? 'application/octet-stream';
 
 			if (! in_array($mimeType, $inlineTypes, true)) {
@@ -723,10 +687,6 @@ class FileController extends BaseController
 	{
 		$file = $this->findAccessibleFile($id);
 
-		if ($file === null) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-
 		$denied = $this->denyUnlessAllowed($file);
 
 		if ($denied !== null) {
@@ -745,9 +705,7 @@ class FileController extends BaseController
 				throw PageNotFoundException::forPageNotFound();
 			}
 
-			$filename = $this->sanitizeFilename(
-				$file['original_name']
-			);
+			$filename = FileNames::sanitize($file['original_name']);
 
 			$localPath = $disk->localPath($path);
 
@@ -802,17 +760,12 @@ class FileController extends BaseController
 		}
 	}
 
-
 	/**
 	 * Delete file.
 	 */
 	public function delete(int $id)
 	{
 		$file = $this->findAccessibleFile($id);
-
-		if ($file === null) {
-			throw PageNotFoundException::forPageNotFound();
-		}
 
 		$locked = $this->denyIfLocked((int) $file['item_id']);
 
@@ -846,52 +799,5 @@ class FileController extends BaseController
 		return redirect()
 			->route('dashboard.files.index', [$file['item_id']])
 			->with('success', 'File deleted successfully.');
-	}
-
-	/**
-	 * Detect MIME type from actual file content.
-	 */
-	private function detectMimeType(string $path): ?string
-	{
-		if (! function_exists('finfo_open')) {
-			return null;
-		}
-
-		$finfo = finfo_open(FILEINFO_MIME_TYPE);
-
-		if ($finfo === false) {
-			return null;
-		}
-
-		try {
-			$mimeType = finfo_file($finfo, $path);
-
-			if (! is_string($mimeType) || $mimeType === '') {
-				return null;
-			}
-
-			return strtolower(trim($mimeType));
-		} finally {
-			finfo_close($finfo);
-		}
-	}
-
-	/**
-	 * Sanitize a filename for storage and HTTP headers.
-	 */
-	private function sanitizeFilename(string $filename): string
-	{
-		$filename = str_replace('\\', '/', $filename);
-		$filename = basename($filename);
-
-		$filename = preg_replace(
-			'/[\x00-\x1F\x7F]/',
-			'',
-			$filename
-		) ?? '';
-
-		$filename = trim($filename);
-
-		return $filename !== '' ? $filename : 'file';
 	}
 }

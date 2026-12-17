@@ -196,9 +196,7 @@ class ItemFileUploader
 		$extension = $fileInfo['extension'];
 		$category  = $fileInfo['category'];
 
-		$originalName = $this->sanitizeFilename(
-			$file->getClientName()
-		);
+		$originalName = FileNames::sanitize($file->getClientName());
 
 		$diskName = $this->storageManager->defaultDiskName();
 		$disk = $this->storageManager->disk($diskName);
@@ -513,52 +511,7 @@ class ItemFileUploader
 		}
 	}
 
-	/**
-	 * Detect MIME type from actual uploaded file content.
-	 */
-	private function detectMimeType(string $path): ?string
-	{
-		if (! function_exists('finfo_open')) {
-			return null;
-		}
 
-		$finfo = finfo_open(FILEINFO_MIME_TYPE);
-
-		if ($finfo === false) {
-			return null;
-		}
-
-		try {
-			$mimeType = finfo_file($finfo, $path);
-
-			if (! is_string($mimeType) || $mimeType === '') {
-				return null;
-			}
-
-			return strtolower(trim($mimeType));
-		} finally {
-			finfo_close($finfo);
-		}
-	}
-
-	/**
-	 * Get a sanitized filename.
-	 */
-	private function sanitizeFilename(string $filename): string
-	{
-		$filename = str_replace('\\', '/', $filename);
-		$filename = basename($filename);
-
-		$filename = preg_replace(
-			'/[\x00-\x1F\x7F]/',
-			'',
-			$filename
-		) ?? '';
-
-		$filename = trim($filename);
-
-		return $filename !== '' ? $filename : 'file';
-	}
 
 	/**
 	 * Check whether a MIME type can be used as a thumbnail.
@@ -723,7 +676,7 @@ class ItemFileUploader
 			throw new RuntimeException('Uploaded file is unavailable.');
 		}
 
-		$mimeType = $this->detectMimeType($temporaryPath);
+		$mimeType = MimeDetector::detect($temporaryPath);
 
 		if (
 			$mimeType === null
