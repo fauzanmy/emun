@@ -21,6 +21,7 @@ use App\Libraries\ItemPurger;
 use App\Libraries\Items\ItemBulkActionService;
 use App\Libraries\Items\ItemListFilters;
 use App\Libraries\Items\ItemListQuery;
+use App\Libraries\Items\ItemMetadataFormBuilder;
 
 use App\Libraries\Metadata\MetadataSchemaManager;
 use App\Libraries\Metadata\MetadataService;
@@ -47,6 +48,8 @@ class ItemController extends BaseController
 
 	protected ItemBulkActionService $bulkActions;
 
+	protected ItemMetadataFormBuilder $metadataForms;
+
 	protected ItemThumbnailManager $thumbnailManager;
 
 	// Constructor
@@ -59,6 +62,11 @@ class ItemController extends BaseController
 
 		$this->schemaManager  = service('metadataSchemas');
 		$this->metadataService = service('metadata');
+
+		$this->metadataForms = new ItemMetadataFormBuilder(
+			$this->schemaManager,
+			$this->metadataService
+		);
 
 		$this->bulkActions = new ItemBulkActionService(
 			new ItemPurger($this->storageManager),
@@ -272,44 +280,16 @@ class ItemController extends BaseController
 	{
 		$config = config(ItemTypes::class);
 
-		// Only active schemas can be selected for new items.
-		$schemas = $this->schemaManager->all(true);
-
-		$requestedSchema = $this->request->getPost('metadata_schema');
-
-		if (
-			is_string($requestedSchema)
-			&& isset($schemas[$requestedSchema])
-		) {
-			$selectedSchema = $requestedSchema;
-		} else {
-			$selectedSchema = isset($schemas['general'])
-				? 'general'
-				: (string) (array_key_first($schemas) ?? '');
-		}
-
-		$oldMetadata = old('metadata', []);
-		$oldMetadata = is_array($oldMetadata) ? $oldMetadata : [];
-
-		$metadataForms = [];
-
-		foreach ($schemas as $schemaKey => $schema) {
-			$values = $schemaKey === $selectedSchema
-				? $oldMetadata
-				: [];
-
-			$metadataForms[$schemaKey] = $this->metadataService->renderForm(
-				$schema['fields'] ?? [],
-				$values
-			);
-		}
+		$forms = $this->metadataForms->forCreate(
+			$this->request->getPost('metadata_schema')
+		);
 
 		return view('dashboard/items/create', [
 			'collections'    => $this->collectionModel->findAll(),
 			'itemTypes'      => $config->types,
-			'schemas'        => $schemas,
-			'metadataForms'  => $metadataForms,
-			'selectedSchema' => $selectedSchema,
+			'schemas'        => $forms['schemas'],
+			'metadataForms'  => $forms['metadataForms'],
+			'selectedSchema' => $forms['selectedSchema'],
 			'owners'         => $this->canAssignOwner()
 				? $this->getOwnerAccounts()
 				: [],
@@ -566,55 +546,10 @@ class ItemController extends BaseController
 
 		$config = config(ItemTypes::class);
 
-		// Load all schemas to preserve an existing inactive schema.
-		$allSchemas = $this->schemaManager->all(false);
-
-		// Only active schemas are available for switching.
-		$activeSchemas = $this->schemaManager->all(true);
-
-		$currentSchema = (string) ($item['metadata_schema'] ?? 'general');
-		$requestedSchema = $this->request->getGet('schema');
-
-		// An explicitly requested schema must be active.
-		// Otherwise, keep the item's current schema, including if inactive.
-		if (
-			is_string($requestedSchema)
-			&& isset($activeSchemas[$requestedSchema])
-		) {
-			$selectedSchema = $requestedSchema;
-		} else {
-			$selectedSchema = $currentSchema;
-		}
-
-		// Include the current schema even when it is inactive.
-		$schemas = $activeSchemas;
-
-		if (isset($allSchemas[$selectedSchema])) {
-			$schemas[$selectedSchema] = $allSchemas[$selectedSchema];
-		}
-
-		// Preserve unknown schema keys instead of silently replacing them.
-		$schemaUnavailable = ! isset($allSchemas[$selectedSchema]);
-
-		$metadata = $this->metadataService->decode(
-			$item['metadata'] ?? null
+		$forms = $this->metadataForms->forEdit(
+			$item,
+			$this->request->getGet('schema')
 		);
-
-		$oldMetadata = old('metadata', $metadata);
-		$oldMetadata = is_array($oldMetadata) ? $oldMetadata : [];
-
-		$metadataForms = [];
-
-		foreach ($schemas as $schemaKey => $schema) {
-			$values = $schemaKey === $selectedSchema
-				? $oldMetadata
-				: [];
-
-			$metadataForms[$schemaKey] = $this->metadataService->renderForm(
-				$schema['fields'] ?? [],
-				$values
-			);
-		}
 
 		$user = auth()->user();
 
@@ -636,10 +571,10 @@ class ItemController extends BaseController
 			'item'             => $item,
 			'collections'      => $this->collectionModel->findAll(),
 			'itemTypes'        => $config->types,
-			'schemas'          => $schemas,
-			'metadataForms'    => $metadataForms,
-			'schemaUnavailable' => $schemaUnavailable,
-			'selectedSchema'   => $selectedSchema,
+			'schemas'          => $forms['schemas'],
+			'metadataForms'    => $forms['metadataForms'],
+			'schemaUnavailable' => $forms['schemaUnavailable'],
+			'selectedSchema'   => $forms['selectedSchema'],
 			'canAssignTags' 	=> $canAssignTags,
 			'tags'          	=> $tags,
 			'selectedTags'  	=> $selectedTags,
