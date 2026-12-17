@@ -18,7 +18,6 @@ use CodeIgniter\HTTP\Files\UploadedFile;
 
 class FileController extends BaseController
 {
-
 	private const MAX_BATCH_FILES = 20;
 
 	protected ItemFileModel $fileModel;
@@ -27,33 +26,27 @@ class FileController extends BaseController
 
 	protected ItemFileUploader $fileUploader;
 
+	protected ItemPolicy $policy;
+
 	public function __construct()
 	{
-		$this->fileModel = new ItemFileModel();
-		$this->itemModel = new ItemModel();
+		$this->fileModel    = new ItemFileModel();
+		$this->itemModel    = new ItemModel();
 		$this->fileUploader = new ItemFileUploader();
+		$this->policy       = new ItemPolicy();
 	}
 
 	/**
-	 * Find an item accessible by the current user.
+	 * Find an item whose files the current user may manage (lock aside),
+	 * or end in a 404.
+	 *
+	 * @return array<string, mixed>
 	 */
 	private function findAccessibleItem(int $itemId): array
 	{
 		$item = $this->itemModel->find($itemId);
 
-		if ($item === null) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-
-		$user = auth()->user();
-
-		if (
-			! $user->can('files.manage.all')
-			&& (
-				! $user->can('files.manage.own')
-				|| (int) $item['owner_id'] !== (int) auth()->id()
-			)
-		) {
+		if ($item === null || ! $this->policy->canManageFiles($item, true)) {
 			throw PageNotFoundException::forPageNotFound();
 		}
 
@@ -61,7 +54,9 @@ class FileController extends BaseController
 	}
 
 	/**
-	 * Find a file whose parent item is accessible.
+	 * Find a file whose item is accessible, or end in a 404.
+	 *
+	 * @return array{0: array<string, mixed>, 1: array<string, mixed>} The file and its item.
 	 */
 	private function findAccessibleFile(int $fileId): array
 	{
@@ -71,26 +66,44 @@ class FileController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$this->findAccessibleItem((int) $file['item_id']);
-
-		return $file;
+		return [$file, $this->findAccessibleItem((int) $file['item_id'])];
 	}
 
 	/**
 	 * Redirect back when the item's files may not be modified by the
 	 * current user (own scope on a locked item).
+	 *
+	 * @param array<string, mixed> $item
 	 */
-	private function denyIfLocked(int $itemId): ?RedirectResponse
+	private function denyIfLocked(array $item): ?RedirectResponse
 	{
-		$item = $this->itemModel->find($itemId);
-
-		if ($item !== null && (new ItemPolicy())->canManageFiles($item)) {
+		if ($this->policy->canManageFiles($item)) {
 			return null;
 		}
 
 		return redirect()
-			->route('dashboard.files.index', [$itemId])
+			->route('dashboard.files.index', [$item['id']])
 			->with('error', 'This item is locked. Files can only be changed by a manager.');
+	}
+
+	/**
+	 * Edit and update refuse, in this order: a private file without
+	 * private access, a locked item, a thumbnail row.
+	 *
+	 * @param array<string, mixed> $file
+	 * @param array<string, mixed> $item
+	 */
+	private function denyFileChange(array $file, array $item): ?ResponseInterface
+	{
+		$denied = $this->denyUnlessAllowed($file) ?? $this->denyIfLocked($item);
+
+		if ($denied !== null || ($file['kind'] ?? '') !== ThumbnailService::KIND) {
+			return $denied;
+		}
+
+		return redirect()
+			->route('dashboard.files.index', [$file['item_id']])
+			->with('error', 'A thumbnail is managed from the item form. Change or remove it there.');
 	}
 
 	/**
@@ -155,13 +168,7 @@ class FileController extends BaseController
 	{
 		$item = $this->findAccessibleItem($itemId);
 
-		$locked = $this->denyIfLocked($itemId);
-
-		if ($locked !== null) {
-			return $locked;
-		}
-
-		return view('dashboard/files/create', [
+		return $this->denyIfLocked($item) ?? view('dashboard/files/create', [
 			'title' => 'Upload File',
 			'item'  => $item,
 		]);
@@ -172,9 +179,7 @@ class FileController extends BaseController
 	 */
 	public function store(int $itemId)
 	{
-		$item = $this->findAccessibleItem($itemId);
-
-		$locked = $this->denyIfLocked($itemId);
+		$locked = $this->denyIfLocked($this->findAccessibleItem($itemId));
 
 		if ($locked !== null) {
 			return $locked;
@@ -188,10 +193,11 @@ class FileController extends BaseController
 		}
 
 		$uploadedFile = $this->request->getFile('file');
-		$kind = $this->request->getPost('kind');
+		$kind         = $this->request->getPost('kind');
+		$access       = (string) ($this->request->getPost('access') ?: FileAccessService::ACCESS_PUBLIC);
 
-		if ($kind === 'thumbnail') {
-			return $this->storeThumbnail($itemId, $uploadedFile);
+		if ($kind === ThumbnailService::KIND) {
+			return $this->storeThumbnail($itemId, $uploadedFile, $access);
 		}
 
 		try {
@@ -200,7 +206,7 @@ class FileController extends BaseController
 				$uploadedFile,
 				$kind,
 				(bool) $this->request->getPost('is_primary'),
-				(string) ($this->request->getPost('access') ?: FileAccessService::ACCESS_PUBLIC)
+				$access
 			);
 		} catch (\Throwable $e) {
 			log_message(
@@ -243,10 +249,8 @@ class FileController extends BaseController
 	 * existing file to thumbnail is not possible (an original never becomes
 	 * an asset).
 	 */
-	private function storeThumbnail(int $itemId, ?UploadedFile $uploadedFile): RedirectResponse
+	private function storeThumbnail(int $itemId, ?UploadedFile $uploadedFile, string $access): RedirectResponse
 	{
-		$access = (string) ($this->request->getPost('access') ?: FileAccessService::ACCESS_PUBLIC);
-
 		try {
 			if ($uploadedFile === null || ! $uploadedFile->isValid()) {
 				throw new \RuntimeException('The uploaded file is not valid.');
@@ -324,34 +328,14 @@ class FileController extends BaseController
 		]);
 	}
 
-
-
 	/**
 	 * Show edit form.
 	 */
 	public function edit(int $id)
 	{
-		$file = $this->findAccessibleFile($id);
+		[$file, $item] = $this->findAccessibleFile($id);
 
-		$denied = $this->denyUnlessAllowed($file);
-
-		if ($denied !== null) {
-			return $denied;
-		}
-
-		$locked = $this->denyIfLocked((int) $file['item_id']);
-
-		if ($locked !== null) {
-			return $locked;
-		}
-
-		if (($file['kind'] ?? '') === 'thumbnail') {
-			return redirect()
-				->route('dashboard.files.index', [$file['item_id']])
-				->with('error', 'A thumbnail is managed from the item form. Change or remove it there.');
-		}
-
-		return view('dashboard/files/edit', [
+		return $this->denyFileChange($file, $item) ?? view('dashboard/files/edit', [
 			'title' => 'Edit File',
 			'file'  => $file,
 		]);
@@ -362,24 +346,12 @@ class FileController extends BaseController
 	 */
 	public function update(int $id)
 	{
-		$file = $this->findAccessibleFile($id);
+		[$file, $item] = $this->findAccessibleFile($id);
 
-		$denied = $this->denyUnlessAllowed($file);
+		$denied = $this->denyFileChange($file, $item);
 
 		if ($denied !== null) {
 			return $denied;
-		}
-
-		$locked = $this->denyIfLocked((int) $file['item_id']);
-
-		if ($locked !== null) {
-			return $locked;
-		}
-
-		if (($file['kind'] ?? '') === 'thumbnail') {
-			return redirect()
-				->route('dashboard.files.index', [$file['item_id']])
-				->with('error', 'A thumbnail is managed from the item form. Change or remove it there.');
 		}
 
 		$validationRules = [
@@ -444,7 +416,7 @@ class FileController extends BaseController
 	 */
 	public function view(int $id)
 	{
-		$file = $this->findAccessibleFile($id);
+		[$file] = $this->findAccessibleFile($id);
 
 		return $this->denyUnlessAllowed($file)
 			?? (new StoredFileResponder())->view($file, $this->response);
@@ -455,7 +427,7 @@ class FileController extends BaseController
 	 */
 	public function download(int $id)
 	{
-		$file = $this->findAccessibleFile($id);
+		[$file] = $this->findAccessibleFile($id);
 
 		return $this->denyUnlessAllowed($file)
 			?? (new StoredFileResponder())->download($file, $this->response);
@@ -466,9 +438,9 @@ class FileController extends BaseController
 	 */
 	public function delete(int $id)
 	{
-		$file = $this->findAccessibleFile($id);
+		[$file, $item] = $this->findAccessibleFile($id);
 
-		$locked = $this->denyIfLocked((int) $file['item_id']);
+		$locked = $this->denyIfLocked($item);
 
 		if ($locked !== null) {
 			return $locked;
