@@ -21,7 +21,7 @@ Dengan pendekatan ini, authorization tidak hanya bergantung pada pemeriksaan rol
 
 Emun menggunakan CodeIgniter Shield sebagai fondasi autentikasi dan manajemen Groups serta Permissions.
 
-Implementasi yang sudah ada pada baseline `refactor/v0.7.0` menggunakan `app/Config/AuthGroups.php` sebagai registry permission dan matrix group. Aturan item dashboard dipusatkan di `App\Libraries\ItemPolicy`, sedangkan keputusan akses file publik dan privat ditangani oleh `App\Libraries\FileAccessService`. Karena itu, bagian yang menggunakan kata *proposed*, *may introduce*, atau *future* harus dibaca sebagai target pengembangan, bukan fitur yang otomatis sudah tersedia.
+Implementasi yang sudah ada pada baseline `refactor/v0.7.0` menggunakan `app/Config/AuthGroups.php` sebagai registry permission dan matrix group. Aturan item dashboard dipusatkan di `App\Libraries\Items\ItemPolicy`, sedangkan keputusan akses file publik dan privat ditangani oleh `App\Libraries\Files\FileAccessService`. Karena itu, bagian yang menggunakan kata *proposed*, *may introduce*, atau *future* harus dibaca sebagai target pengembangan, bukan fitur yang otomatis sudah tersedia.
 
 
 ### 1.1 Design Principles
@@ -630,8 +630,8 @@ The current implementation already has focused authorization components:
 | Component | Responsibility |
 |---|---|
 | `Config\AuthGroups` | Defines available groups, permissions, and the group permission matrix. |
-| `App\Libraries\ItemPolicy` | Checks dashboard item view/edit/file-management permissions, ownership, and item locks. |
-| `App\Libraries\FileAccessService` | Decides public file access and dashboard access for individual file records. |
+| `App\Libraries\Items\ItemPolicy` | Checks dashboard item view/edit/file-management permissions, ownership, and item locks. |
+| `App\Libraries\Files\FileAccessService` | Decides public file access and dashboard access for individual file records. |
 
 Do not introduce a second generic `AuthorizationService` that duplicates these responsibilities. Extend the focused component that owns the relevant policy. Add another service only when a concrete authorization responsibility cannot reasonably belong to the existing components.
 

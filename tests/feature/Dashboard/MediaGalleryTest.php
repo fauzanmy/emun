@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature\Dashboard;
 
 use App\Libraries\Storage\StorageManager;
-use App\Libraries\ThumbnailService;
+use App\Libraries\Thumbnails\ThumbnailService;
 use App\Models\ItemFileModel;
 use CodeIgniter\Config\Factories;
 use CodeIgniter\Config\Services;

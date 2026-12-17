@@ -5,8 +5,8 @@ declare(strict_types=1);
 namespace Tests\Integration\ItemFiles;
 
 use App\Libraries\Storage\StorageManager;
-use App\Libraries\ThumbnailImporter;
-use App\Libraries\ThumbnailService;
+use App\Libraries\Thumbnails\ThumbnailImporter;
+use App\Libraries\Thumbnails\ThumbnailService;
 use App\Models\ItemFileModel;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;

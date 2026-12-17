@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Controllers\Auth;
 
 use App\Controllers\BaseController;
-use App\Libraries\AccountActivation;
+use App\Libraries\Accounts\AccountActivation;
 use CodeIgniter\HTTP\RedirectResponse;
 use Throwable;
 

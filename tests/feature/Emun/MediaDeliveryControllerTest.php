@@ -6,7 +6,7 @@ namespace Tests\Feature\Emun;
 
 use App\Libraries\Storage\StorageInterface;
 use App\Libraries\Storage\StorageManager;
-use App\Libraries\ThumbnailService;
+use App\Libraries\Thumbnails\ThumbnailService;
 use CodeIgniter\Config\Factories;
 use CodeIgniter\Config\Services;
 use CodeIgniter\Shield\Entities\User;

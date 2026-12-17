@@ -3,8 +3,8 @@
 namespace App\Controllers\Emun;
 
 use App\Controllers\BaseController;
-use App\Libraries\ContentDisposition;
-use App\Libraries\FileAccessService;
+use App\Libraries\Files\ContentDisposition;
+use App\Libraries\Files\FileAccessService;
 use App\Models\CollectionModel;
 use App\Models\ItemCounterModel;
 use App\Models\ItemFileModel;

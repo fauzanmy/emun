@@ -6,6 +6,9 @@ namespace App\Controllers\Dashboard;
 
 use App\Controllers\BaseController;
 use CodeIgniter\HTTP\RedirectResponse;
+use CodeIgniter\HTTP\RequestInterface;
+use CodeIgniter\HTTP\ResponseInterface;
+use Psr\Log\LoggerInterface;
 
 use App\Models\ItemModel;
 use App\Models\ItemFileModel;
@@ -14,10 +17,16 @@ use App\Models\ItemCounterModel;
 use App\Models\CollectionModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
-use App\Libraries\ItemThumbnailManager;
-use App\Libraries\ItemFileUploader;
-use App\Libraries\ItemPolicy;
-use App\Libraries\ItemPurger;
+use App\Libraries\Items\ItemThumbnailManager;
+use App\Libraries\Files\ItemFileUploader;
+use App\Libraries\Items\ItemPolicy;
+use App\Libraries\Items\ItemPurger;
+use App\Libraries\Items\ItemBulkActionService;
+use App\Libraries\Items\ItemInputResolver;
+use App\Libraries\Items\ItemListFilters;
+use App\Libraries\Items\ItemListQuery;
+use App\Libraries\Items\ItemMetadataFormBuilder;
+use App\Libraries\Items\ItemWriter;
 
 use App\Libraries\Metadata\MetadataSchemaManager;
 use App\Libraries\Metadata\MetadataService;
@@ -26,7 +35,7 @@ use Config\ItemTypes;
 
 use App\Libraries\Storage\StorageManager;
 
-use App\Libraries\ThumbnailService;
+use App\Libraries\Thumbnails\ThumbnailService;
 
 class ItemController extends BaseController
 {
@@ -42,9 +51,17 @@ class ItemController extends BaseController
 
 	protected MetadataService $metadataService;
 
-	protected ItemPurger $itemPurger;
+	protected ItemBulkActionService $bulkActions;
+
+	protected ItemMetadataFormBuilder $metadataForms;
 
 	protected ItemThumbnailManager $thumbnailManager;
+
+	protected ItemInputResolver $input;
+
+	protected ItemWriter $writer;
+
+	protected ItemPolicy $policy;
 
 	// Constructor
 	public function __construct()
@@ -57,66 +74,146 @@ class ItemController extends BaseController
 		$this->schemaManager  = service('metadataSchemas');
 		$this->metadataService = service('metadata');
 
-		$this->itemPurger = new ItemPurger($this->storageManager);
+		$this->metadataForms = new ItemMetadataFormBuilder(
+			$this->schemaManager,
+			$this->metadataService
+		);
+
+		$this->bulkActions = new ItemBulkActionService(
+			new ItemPurger($this->storageManager),
+			$this->metadataService
+		);
 
 		$this->thumbnailManager = new ItemThumbnailManager(
 			new ThumbnailService($this->storageManager)
 		);
+
+		$this->writer = new ItemWriter($this->itemModel);
+
+		$this->policy = new ItemPolicy();
+	}
+
+	public function initController(
+		RequestInterface $request,
+		ResponseInterface $response,
+		LoggerInterface $logger
+	) {
+		parent::initController($request, $response, $logger);
+
+		$this->input = new ItemInputResolver(
+			$this->request,
+			$this->collectionModel,
+			$this->policy
+		);
 	}
 
 	/**
-	 * Read a POST field as a trimmed string. Non-string input becomes ''.
-	 */
-	private function postString(string $key): string
-	{
-		$value = $this->request->getPost($key);
-
-		return is_string($value) ? trim($value) : '';
-	}
-
-	/**
-	 * Resolve item status while enforcing transition permissions.
+	 * Redirect back to the form with its input and field errors.
 	 *
-	 * New items default to draft unless the user can publish them.
+	 * @param array<string, string> $errors
 	 */
-	private function resolveStatus(
-		string $requestedStatus,
-		?string $currentStatus = null
-	): string {
-		// Editing content without changing status does not require
-		// publish/unpublish permission.
-		if ($currentStatus !== null && $requestedStatus === $currentStatus) {
-			return $currentStatus;
-		}
-
-		if ($requestedStatus === 'published') {
-			$this->requirePermission('items.publish');
-		} elseif (
-			$currentStatus === 'published'
-			|| $requestedStatus === 'archived'
-		) {
-			$this->requirePermission('items.unpublish');
-		}
-
-		// ItemModel validates the allowed status values.
-		return $requestedStatus;
+	private function backWithErrors(array $errors): RedirectResponse
+	{
+		return redirect()
+			->back()
+			->withInput()
+			->with('errors', $errors);
 	}
 
 	/**
-	 * Return the posted collection ID only when that collection exists
-	 * and is not soft-deleted.
+	 * Redirect back to the form with its input and a general error.
 	 */
-	private function resolveCollectionId(): ?int
+	private function backWithError(string $message): RedirectResponse
 	{
-		$value = $this->postString('collection_id');
+		return redirect()
+			->back()
+			->withInput()
+			->with('error', $message);
+	}
 
-		if ($value === '' || ! ctype_digit($value) || (int) $value < 1) {
-			return null;
+	/**
+	 * The redirect for a failed ItemWriter save, or null when it saved.
+	 *
+	 * @param array{id: int}|array{errors: array<string, string>}|array{error: string} $result
+	 */
+	private function saveFailure(array $result): ?RedirectResponse
+	{
+		if (isset($result['errors'])) {
+			return $this->backWithErrors($result['errors']);
 		}
 
-		return $this->collectionModel->find((int) $value) !== null
-			? (int) $value
-			: null;
+		if (isset($result['error'])) {
+			return $this->backWithError($result['error']);
+		}
+
+		return null;
+	}
+
+	/**
+	 * Load an item the current user may edit.
+	 *
+	 * Returns a redirect to the item page when only its lock stands in the
+	 * way, so the user learns why.
+	 *
+	 * @return array<string, mixed>|RedirectResponse
+	 *
+	 * @throws PageNotFoundException When the item does not exist or is
+	 *                               outside the user's edit scope.
+	 */
+	private function findEditableItem(int $id): array|RedirectResponse
+	{
+		$item = $this->itemModel->find($id);
+
+		if (! $item || ! $this->policy->canEdit($item, true)) {
+			throw PageNotFoundException::forPageNotFound();
+		}
+
+		if (! $this->policy->canEdit($item)) {
+			return redirect()
+				->route('dashboard.items.show', [$id])
+				->with('error', 'This item is locked and can only be edited by a manager.');
+		}
+
+		return $item;
+	}
+
+	/**
+	 * The item columns that store and update fill from the same fields.
+	 *
+	 * @param array{metadata: array<string, mixed>, schema: array<string, mixed>} $preparedMetadata
+	 * @param array<string, mixed>|null $item The item being updated, or null for a new one.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function itemFields(
+		?int $collectionId,
+		int $ownerId,
+		string $status,
+		string $schemaKey,
+		array $preparedMetadata,
+		?array $item = null
+	): array {
+		$title       = $this->input->string('title');
+		$description = $this->input->string('description');
+
+		return [
+			'collection_id'    => $collectionId,
+			'owner_id'         => $ownerId,
+			'title'            => $title,
+			'description'      => $description !== '' ? $description : null,
+			'slug'             => $this->itemModel->generateUniqueSlug(
+				$title,
+				$item === null ? null : (int) $item['id']
+			),
+			'item_type'        => config(ItemTypes::class)->resolve(
+				$this->request->getPost('item_type'),
+				$item === null ? 'document' : (string) $item['item_type']
+			),
+			'status'           => $status,
+			'metadata_schema'  => $schemaKey,
+			'metadata_version' => (int) $preparedMetadata['schema']['version'],
+			'metadata'         => $this->metadataService->encode($preparedMetadata['metadata']),
+		];
 	}
 
 	/**
@@ -141,87 +238,6 @@ class ItemController extends BaseController
 	private function canAssignOwner(): bool
 	{
 		return auth()->user()->can('items.assign_owner');
-	}
-
-	/**
-	 * Ensure the current user has the required permission.
-	 */
-	private function requirePermission(string $permission): void
-	{
-		if (! auth()->user()->can($permission)) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-	}
-
-	/**
-	 * Ensure the item belongs to the current user's accessible scope.
-	 */
-	private function assertItemAccess(array $item): void
-	{
-		if (! (new ItemPolicy())->canView($item)) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-	}
-
-
-	/**
-	 * Resolve and validate the selected item owner.
-	 *
-	 * @return array{owner_id: int}|array{errors: array<string, string>}
-	 */
-	private function resolveOwnerData(): array
-	{
-		$ownerValue = $this->postString('owner_id');
-
-		if (! ctype_digit($ownerValue) || (int) $ownerValue < 1) {
-			return [
-				'errors' => [
-					'owner_id' => 'Please select a valid owner account.',
-				],
-			];
-		}
-
-		$ownerId = (int) $ownerValue;
-
-		$ownerExists = db_connect()
-			->table('users')
-			->where('id', $ownerId)
-			->where('active', 1)
-			->countAllResults() > 0;
-
-		if (! $ownerExists) {
-			return [
-				'errors' => [
-					'owner_id' => 'Selected owner account does not exist or is not active.',
-				],
-			];
-		}
-
-		return [
-			'owner_id' => $ownerId,
-		];
-	}
-
-	/**
-	 * Permanently delete a trashed item after permission and scope checks.
-	 */
-	private function purgeItem(int $id): bool
-	{
-		if (! auth()->user()->can('items.force_delete')) {
-			return false;
-		}
-
-		$item = (new ItemModel())
-			->withDeleted()
-			->find($id);
-
-		if ($item === null || $item['deleted_at'] === null) {
-			return false;
-		}
-
-		$this->assertItemAccess($item);
-
-		return $this->itemPurger->purge($id);
 	}
 
 	/**
@@ -262,153 +278,23 @@ class ItemController extends BaseController
 	// Index
 	public function index(): string
 	{
-		$getString = static function (mixed $value): string {
-			return is_string($value) ? trim($value) : '';
-		};
+		$filters = ItemListFilters::fromRequest($this->request);
+		$query   = new ItemListQuery();
 
-		$keyword      = $getString($this->request->getGet('q'));
-		$collectionId = (int) $getString($this->request->getGet('collection'));
-		$status       = $getString($this->request->getGet('status'));
-		$sort         = $getString($this->request->getGet('sort'));
-		$view         = $getString($this->request->getGet('view'));
-
-		$isTrashView  = $view === 'trash';
-
-		/*
-		|--------------------------------------------------------------------------
-		| Main Query — instance sendiri, tidak di-share
-		|--------------------------------------------------------------------------
-		*/
-
-		$model = new ItemModel();
-
-		$user      = auth()->user();
-		$canViewAll = $user->can('items.view.all');
-
-		if (! $canViewAll) {
-			if (! $user->can('items.view.own')) {
-				throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
-			}
-
-			$model->where('items.owner_id', auth()->id());
-		}
-
-		if ($isTrashView) {
-			$model->onlyDeleted();
-		}
-
-		$builder = $model
-			->select('items.*, collections.name AS collection_name')
-			->join(
-				'collections',
-				'collections.id = items.collection_id',
-				'left'
-			);
-
-		/*
-		|--------------------------------------------------------------------------
-		| Collection Filter
-		|--------------------------------------------------------------------------
-		*/
-
-		if ($collectionId > 0) {
-			$builder->where('items.collection_id', $collectionId);
-		}
-
-		/*
-		|--------------------------------------------------------------------------
-		| Status Filter
-		|--------------------------------------------------------------------------
-		*/
-
-		if (in_array($status, ['draft', 'published', 'archived'], true)) {
-			$builder->where('items.status', $status);
-		}
-
-		/*
-		|--------------------------------------------------------------------------
-		| Search
-		|--------------------------------------------------------------------------
-		*/
-
-		if ($keyword !== '') {
-			$builder
-				->groupStart()
-					->like('items.title', $keyword)
-					->orLike('collections.name', $keyword)
-					->orLike('items.metadata', $keyword)
-				->groupEnd();
-		}
-
-		/*
-		|--------------------------------------------------------------------------
-		| Sorting
-		|--------------------------------------------------------------------------
-		*/
-
-		switch ($sort) {
-			case 'oldest':
-				$builder->orderBy('items.created_at', 'ASC');
-				break;
-
-			case 'title_asc':
-				$builder->orderBy('items.title', 'ASC');
-				break;
-
-			case 'title_desc':
-				$builder->orderBy('items.title', 'DESC');
-				break;
-
-			default:
-				$builder->orderBy(
-					$isTrashView ? 'items.deleted_at' : 'items.created_at',
-					'DESC'
-				);
-				break;
-		}
-
-		/*
-		|--------------------------------------------------------------------------
-		| Counters — new ItemModel() baru, TIDAK shared, TIDAK kena reset
-		|--------------------------------------------------------------------------
-		*/
-
-		$allModel   = new ItemModel();
-		$trashModel = new ItemModel();
-
-		if (! $canViewAll) {
-			$ownerId = (int) auth()->id();
-
-			$allModel->where('owner_id', $ownerId);
-			$trashModel->where('owner_id', $ownerId);
-		}
-
-		$allCount = $allModel->countAllResults();
-
-		$trashCount = $trashModel
-			->onlyDeleted()
-			->countAllResults();
-
-		/*
-		|--------------------------------------------------------------------------
-		| Paginate — $builder === $model, builder state masih utuh
-		|--------------------------------------------------------------------------
-		*/
-
-		$items = $builder->paginate(20);
-		$pager = $model->pager;
+		$list   = $query->paginate($filters);
+		$counts = $query->counts();
 
 		return view('dashboard/items/index', [
-			'items'        => $items,
-			'pager'        => $pager,
-			'keyword'      => $keyword,
-			'collectionId' => $collectionId,
-			'status'       => $status,
-			'sort'         => $sort,
-			'view'         => $view,
-			'isTrashView'  => $isTrashView,
-			'allCount'     => $allCount,
-			'trashCount'   => $trashCount,
+			'items'        => $list['items'],
+			'pager'        => $list['pager'],
+			'keyword'      => $filters->keyword,
+			'collectionId' => $filters->collectionId,
+			'status'       => $filters->status,
+			'sort'         => $filters->sort,
+			'view'         => $filters->view,
+			'isTrashView'  => $filters->isTrashView(),
+			'allCount'     => $counts['all'],
+			'trashCount'   => $counts['trash'],
 			'collections'  => $this->collectionModel->findAll(),
 		]);
 	}
@@ -418,44 +304,16 @@ class ItemController extends BaseController
 	{
 		$config = config(ItemTypes::class);
 
-		// Only active schemas can be selected for new items.
-		$schemas = $this->schemaManager->all(true);
-
-		$requestedSchema = $this->request->getPost('metadata_schema');
-
-		if (
-			is_string($requestedSchema)
-			&& isset($schemas[$requestedSchema])
-		) {
-			$selectedSchema = $requestedSchema;
-		} else {
-			$selectedSchema = isset($schemas['general'])
-				? 'general'
-				: (string) (array_key_first($schemas) ?? '');
-		}
-
-		$oldMetadata = old('metadata', []);
-		$oldMetadata = is_array($oldMetadata) ? $oldMetadata : [];
-
-		$metadataForms = [];
-
-		foreach ($schemas as $schemaKey => $schema) {
-			$values = $schemaKey === $selectedSchema
-				? $oldMetadata
-				: [];
-
-			$metadataForms[$schemaKey] = $this->metadataService->renderForm(
-				$schema['fields'] ?? [],
-				$values
-			);
-		}
+		$forms = $this->metadataForms->forCreate(
+			$this->request->getPost('metadata_schema')
+		);
 
 		return view('dashboard/items/create', [
 			'collections'    => $this->collectionModel->findAll(),
 			'itemTypes'      => $config->types,
-			'schemas'        => $schemas,
-			'metadataForms'  => $metadataForms,
-			'selectedSchema' => $selectedSchema,
+			'schemas'        => $forms['schemas'],
+			'metadataForms'  => $forms['metadataForms'],
+			'selectedSchema' => $forms['selectedSchema'],
 			'owners'         => $this->canAssignOwner()
 				? $this->getOwnerAccounts()
 				: [],
@@ -468,71 +326,45 @@ class ItemController extends BaseController
 	// Store
 	public function store(): RedirectResponse
 	{
-
-		$selectedSchema = $this->postString('metadata_schema');
+		$selectedSchema = $this->input->string('metadata_schema');
 
 		$schema = $this->schemaManager->getActive($selectedSchema);
 
 		if ($selectedSchema === '' || $schema === null) {
-			return redirect()
-				->back()
-				->withInput()
-				->with('errors', [
-					'metadata_schema' => 'Please select a valid active metadata schema.',
-				]);
+			return $this->backWithErrors([
+				'metadata_schema' => 'Please select a valid active metadata schema.',
+			]);
 		}
 
 		if (! $this->validateCover()) {
-			return redirect()
-				->back()
-				->withInput()
-				->with('errors', $this->validator->getErrors());
+			return $this->backWithErrors($this->validator->getErrors());
 		}
 
-		if ($this->canAssignOwner()) {
-			$ownerData = $this->resolveOwnerData();
+		$owner = $this->input->owner((int) auth()->id());
 
-			if (isset($ownerData['errors'])) {
-				return redirect()
-					->back()
-					->withInput()
-					->with('errors', $ownerData['errors']);
-			}
-		} else {
-			$ownerData = [
-				'owner_id' => (int) auth()->id(),
-			];
+		if (isset($owner['errors'])) {
+			return $this->backWithErrors($owner['errors']);
 		}
 
-		$collectionId = $this->resolveCollectionId();
+		$collectionId = $this->input->collectionId();
 
 		if ($collectionId === null) {
-			return redirect()
-				->back()
-				->withInput()
-				->with('errors', [
-					'collection_id' => 'Please select a valid collection.',
-				]);
+			return $this->backWithErrors([
+				'collection_id' => 'Please select a valid collection.',
+			]);
 		}
 
 		$submittedMetadata = $this->request->getPost('metadata');
 
 		if (! is_array($submittedMetadata)) {
-			return redirect()
-				->back()
-				->withInput()
-				->with('errors', [
-					'metadata' => 'Invalid metadata submission.',
-				]);
+			return $this->backWithErrors([
+				'metadata' => 'Invalid metadata submission.',
+			]);
 		}
 
-		$title = $this->postString('title');
+		$requestedStatus = $this->input->string('status');
 
-		$description = $this->postString('description');
-
-		$requestedStatus = $this->postString('status');
-
-		$status = $this->resolveStatus(
+		$status = $this->input->status(
 			$requestedStatus !== '' ? $requestedStatus : 'draft'
 		);
 
@@ -544,115 +376,36 @@ class ItemController extends BaseController
 		);
 
 		if ($preparedMetadata['errors'] !== []) {
-			return redirect()
-				->back()
-				->withInput()
-				->with('errors', $preparedMetadata['errors']);
+			return $this->backWithErrors($preparedMetadata['errors']);
 		}
 
-		$metadata = $preparedMetadata['metadata'];
-		$schema = $preparedMetadata['schema'];
+		$tags = $this->input->tagIds();
 
-		$canAssignTags = auth()->user()->can('tags.assign');
-		$tagIds        = [];
-
-		if ($canAssignTags) {
-			$tagIds = $this->request->getPost('tags') ?? [];
-
-			if (! is_array($tagIds)) {
-				return redirect()
-					->back()
-					->withInput()
-					->with('errors', [
-						'tags' => 'Invalid tag selection.',
-					]);
-			}
+		if (isset($tags['errors'])) {
+			return $this->backWithErrors($tags['errors']);
 		}
 
-		$data = [
-			'ulid'             => generate_ulid(),
-			'collection_id'    => $collectionId,
-			'created_by'       => auth()->id(),
-			'owner_id'         => $ownerData['owner_id'],
-			'title'            => $title,
-			'description'      => $description !== '' ? $description : null,
-			'slug'             => $this->itemModel->generateUniqueSlug($title),
-			'item_type' 	   => config(ItemTypes::class)->resolve(
-									$this->request->getPost('item_type')
-								  ),
-			'status'		   => $status,
-			'metadata_schema'  => $selectedSchema,
-			'metadata_version' => (int) $schema['version'],
-			'metadata'         => $this->metadataService->encode($metadata),
-		];
+		$result = $this->writer->create(
+			[
+				'ulid'       => generate_ulid(),
+				'created_by' => auth()->id(),
+			] + $this->itemFields(
+				$collectionId,
+				$owner['owner_id'],
+				$status,
+				$selectedSchema,
+				$preparedMetadata
+			),
+			$tags['tag_ids']
+		);
 
-		$db = db_connect();
+		$failure = $this->saveFailure($result);
 
-		$db->transBegin();
-
-		try {
-			if (! $this->itemModel->insert($data)) {
-				$errors = $this->itemModel->errors();
-
-				$db->transRollback();
-
-				return redirect()
-					->back()
-					->withInput()
-					->with('errors', $errors);
-			}
-
-			$itemId = (int) $this->itemModel->getInsertID();
-
-			if (
-				$canAssignTags
-				&& ! service('tags')->syncItemTags($itemId, $tagIds)
-			) {
-				$db->transRollback();
-
-				return redirect()
-					->back()
-					->withInput()
-					->with('errors', [
-						'tags' => 'Failed to save item tags. Please try again.',
-					]);
-			}
-
-			if ($db->transStatus() === false) {
-				$db->transRollback();
-
-				return redirect()
-					->back()
-					->withInput()
-					->with('error', 'Failed to save item. Please try again.');
-			}
-
-			$db->transCommit();
-
-		} catch (\InvalidArgumentException $e) {
-			// Invalid or deleted tag IDs: show the reason next to the tag field.
-			$db->transRollback();
-
-			return redirect()
-				->back()
-				->withInput()
-				->with('errors', [
-					'tags' => $e->getMessage(),
-				]);
-		} catch (\Throwable $e) {
-			$db->transRollback();
-
-			log_message(
-				'error',
-				'Failed to create item or sync tags: {message}',
-				['message' => $e->getMessage()]
-			);
-
-			return redirect()
-				->back()
-				->withInput()
-				->with('error', 'Failed to save item. Please try again.');
+		if ($failure !== null) {
+			return $failure;
 		}
+
+		$itemId = $result['id'];
 
 		$cover = $this->request->getFile('cover');
 
@@ -692,75 +445,18 @@ class ItemController extends BaseController
 	// Edit
 	public function edit(int $id): string|RedirectResponse
 	{
-		$item = $this->itemModel->find($id);
+		$item = $this->findEditableItem($id);
 
-		if (! $item) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-
-		$policy = new ItemPolicy();
-
-		if (! $policy->canEdit($item, true)) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-
-		if (! $policy->canEdit($item)) {
-			return redirect()
-				->route('dashboard.items.show', [$id])
-				->with('error', 'This item is locked and can only be edited by a manager.');
+		if ($item instanceof RedirectResponse) {
+			return $item;
 		}
 
 		$config = config(ItemTypes::class);
 
-		// Load all schemas to preserve an existing inactive schema.
-		$allSchemas = $this->schemaManager->all(false);
-
-		// Only active schemas are available for switching.
-		$activeSchemas = $this->schemaManager->all(true);
-
-		$currentSchema = (string) ($item['metadata_schema'] ?? 'general');
-		$requestedSchema = $this->request->getGet('schema');
-
-		// An explicitly requested schema must be active.
-		// Otherwise, keep the item's current schema, including if inactive.
-		if (
-			is_string($requestedSchema)
-			&& isset($activeSchemas[$requestedSchema])
-		) {
-			$selectedSchema = $requestedSchema;
-		} else {
-			$selectedSchema = $currentSchema;
-		}
-
-		// Include the current schema even when it is inactive.
-		$schemas = $activeSchemas;
-
-		if (isset($allSchemas[$selectedSchema])) {
-			$schemas[$selectedSchema] = $allSchemas[$selectedSchema];
-		}
-
-		// Preserve unknown schema keys instead of silently replacing them.
-		$schemaUnavailable = ! isset($allSchemas[$selectedSchema]);
-
-		$metadata = $this->metadataService->decode(
-			$item['metadata'] ?? null
+		$forms = $this->metadataForms->forEdit(
+			$item,
+			$this->request->getGet('schema')
 		);
-
-		$oldMetadata = old('metadata', $metadata);
-		$oldMetadata = is_array($oldMetadata) ? $oldMetadata : [];
-
-		$metadataForms = [];
-
-		foreach ($schemas as $schemaKey => $schema) {
-			$values = $schemaKey === $selectedSchema
-				? $oldMetadata
-				: [];
-
-			$metadataForms[$schemaKey] = $this->metadataService->renderForm(
-				$schema['fields'] ?? [],
-				$values
-			);
-		}
 
 		$user = auth()->user();
 
@@ -782,17 +478,17 @@ class ItemController extends BaseController
 			'item'             => $item,
 			'collections'      => $this->collectionModel->findAll(),
 			'itemTypes'        => $config->types,
-			'schemas'          => $schemas,
-			'metadataForms'    => $metadataForms,
-			'schemaUnavailable' => $schemaUnavailable,
-			'selectedSchema'   => $selectedSchema,
+			'schemas'          => $forms['schemas'],
+			'metadataForms'    => $forms['metadataForms'],
+			'schemaUnavailable' => $forms['schemaUnavailable'],
+			'selectedSchema'   => $forms['selectedSchema'],
 			'canAssignTags' 	=> $canAssignTags,
 			'tags'          	=> $tags,
 			'selectedTags'  	=> $selectedTags,
 			'thumbnail'        => $thumbnail,
 			'canUseLibrary'    => $canUseLibrary,
-			'canLock'          => $policy->canLock(),
-			'isLocked'         => $policy->isLocked($item),
+			'canLock'          => $this->policy->canLock(),
+			'isLocked'         => $this->policy->isLocked($item),
 			'owners' => $this->canAssignOwner()
 				? $this->getOwnerAccounts()
 				: [],
@@ -815,9 +511,7 @@ class ItemController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		if (! (new ItemPolicy())->canView($item)) {
-			throw PageNotFoundException::forPageNotFound();
-		}
+		$this->policy->authorizeView($item);
 
 		$thumbnail = $this->thumbnailManager->dashboardThumbnail($id);
 
@@ -846,234 +540,108 @@ class ItemController extends BaseController
 	// Update
 	public function update(int $id): RedirectResponse
 	{
-		$item = $this->itemModel->find($id);
+		$item = $this->findEditableItem($id);
 
-		if (! $item) {
-			throw PageNotFoundException::forPageNotFound();
+		if ($item instanceof RedirectResponse) {
+			return $item;
 		}
 
-		$policy = new ItemPolicy();
-
-		if (! $policy->canEdit($item, true)) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-
-		if (! $policy->canEdit($item)) {
-			return redirect()
-				->route('dashboard.items.show', [$id])
-				->with('error', 'This item is locked and can only be edited by a manager.');
-		}
-
-		$currentSchema = (string) ($item['metadata_schema'] ?? 'general');
-		$selectedSchema = $this->postString('metadata_schema');
+		$currentSchema  = (string) ($item['metadata_schema'] ?? 'general');
+		$selectedSchema = $this->input->string('metadata_schema');
 
 		if ($selectedSchema === '') {
 			$selectedSchema = $currentSchema;
 		}
 
-		$allowInactiveSchema = false;
+		// The item's current schema stays usable even when it is now
+		// inactive; switching to another schema requires an active one.
+		$allowInactiveSchema = $selectedSchema === $currentSchema;
 
-		if ($selectedSchema === $currentSchema) {
-			// Schema yang sedang digunakan boleh tetap dipakai
-			// meskipun sekarang berstatus inactive.
-			$schema = $this->schemaManager->get($selectedSchema);
-			$allowInactiveSchema = true;
-		} else {
-			// Schema baru wajib berstatus active.
-			$schema = $this->schemaManager->getActive($selectedSchema);
-		}
+		$schema = $allowInactiveSchema
+			? $this->schemaManager->get($selectedSchema)
+			: $this->schemaManager->getActive($selectedSchema);
 
 		if ($schema === null) {
-			return redirect()->back()
-				->withInput()
-				->with('errors', [
-					'metadata_schema' => 'Metadata schema tidak tersedia atau tidak valid. Silakan pilih schema yang aktif.',
-				]);
+			return $this->backWithErrors([
+				'metadata_schema' => 'Metadata schema tidak tersedia atau tidak valid. Silakan pilih schema yang aktif.',
+			]);
 		}
 
 		if (! $this->validateCover()) {
-			return redirect()
-				->back()
-				->withInput()
-				->with('errors', $this->validator->getErrors());
+			return $this->backWithErrors($this->validator->getErrors());
 		}
 
-		if ($this->canAssignOwner()) {
-			$ownerData = $this->resolveOwnerData();
+		$owner = $this->input->owner((int) $item['owner_id']);
 
-			if (isset($ownerData['errors'])) {
-				return redirect()
-					->back()
-					->withInput()
-					->with('errors', $ownerData['errors']);
-			}
-		} else {
-			$ownerData = [
-				'owner_id' => (int) $item['owner_id'],
-			];
+		if (isset($owner['errors'])) {
+			return $this->backWithErrors($owner['errors']);
 		}
 
-		$collectionValue	= $this->postString('collection_id');
-		$collectionId		= $this->resolveCollectionId();
-		$status				= $this->resolveStatus(
-							  $this->postString('status'),
-								(string) $item['status']
-							  );
+		$collectionValue = $this->input->string('collection_id');
+		$collectionId    = $this->input->collectionId();
+		$status          = $this->input->status(
+			$this->input->string('status'),
+			(string) $item['status']
+		);
 
 		if ($collectionValue !== '' && $collectionId === null) {
-			return redirect()
-				->back()
-				->withInput()
-				->with('errors', [
-					'collection_id' => 'Please select a valid collection.',
-				]);
+			return $this->backWithErrors([
+				'collection_id' => 'Please select a valid collection.',
+			]);
 		}
 
 		if ($status !== 'draft' && $collectionId === null) {
-			return redirect()
-				->back()
-				->withInput()
-				->with('errors', [
-					'collection_id' => 'A valid collection is required.',
-				]);
+			return $this->backWithErrors([
+				'collection_id' => 'A valid collection is required.',
+			]);
 		}
 
-		$submittedMetadata = $this->request->getPost('metadata');
-
-		if ($submittedMetadata === null) {
-			$submittedMetadata = [];
-		}
+		$submittedMetadata = $this->request->getPost('metadata') ?? [];
 
 		if (! is_array($submittedMetadata)) {
-			return redirect()->back()
-				->withInput()
-				->with('errors', [
-					'metadata' => 'Format metadata tidak valid.',
-				]);
+			return $this->backWithErrors([
+				'metadata' => 'Format metadata tidak valid.',
+			]);
 		}
-
-		$existingMetadata = $this->metadataService->decode(
-			$item['metadata'] ?? null
-		);
 
 		$preparedMetadata = $this->metadataService->prepare(
 			$selectedSchema,
 			$submittedMetadata,
-			$existingMetadata,
+			$this->metadataService->decode($item['metadata'] ?? null),
 			$status !== 'draft',
 			$allowInactiveSchema
 		);
 
 		if ($preparedMetadata['errors'] !== []) {
-			return redirect()->back()
-				->withInput()
-				->with('errors', $preparedMetadata['errors']);
+			return $this->backWithErrors($preparedMetadata['errors']);
 		}
 
-		$metadata = $preparedMetadata['metadata'];
-		$schema = $preparedMetadata['schema'];
+		$tags = $this->input->tagIds();
 
-		$canAssignTags = auth()->user()->can('tags.assign');
-		$tagIds        = [];
-
-		if ($canAssignTags) {
-			$tagIds = $this->request->getPost('tags') ?? [];
-
-			if (! is_array($tagIds)) {
-				return redirect()
-					->back()
-					->withInput()
-					->with('errors', [
-						'tags' => 'Invalid tag selection.',
-					]);
-			}
+		if (isset($tags['errors'])) {
+			return $this->backWithErrors($tags['errors']);
 		}
 
-		$title = $this->postString('title');
-		$description = $this->postString('description');
-
-		$data = [
-			'collection_id'   => $collectionId,
-			'owner_id'        => $ownerData['owner_id'],
-			'title'           => $title,
-			'description'     => $description !== '' ? $description : null,
-			'slug'            => $this->itemModel->generateUniqueSlug($title, $id),
-			'item_type' 	  => config(ItemTypes::class)->resolve(
-								 $this->request->getPost('item_type'),
-								 (string) $item['item_type']
-							     ),
-			'status'          => $status,
-			'metadata_schema' => $selectedSchema,
-			'metadata_version' => (int) $schema['version'],
-			'metadata' => $this->metadataService->encode($metadata),
-		];
+		$data = $this->itemFields(
+			$collectionId,
+			$owner['owner_id'],
+			$status,
+			$selectedSchema,
+			$preparedMetadata,
+			$item
+		);
 
 		// Only lock managers may change the lock; others keep it untouched.
-		if ($policy->canLock()) {
+		if ($this->policy->canLock()) {
 			$data['is_locked'] = (bool) $this->request->getPost('is_locked');
 		}
 
-		$db = db_connect();
-		$db->transBegin();
+		$failure = $this->saveFailure(
+			$this->writer->update($id, $data, $tags['tag_ids'])
+		);
 
-		try {
-			if (! $this->itemModel->update($id, $data)) {
-				$errors = $this->itemModel->errors();
-
-				$db->transRollback();
-
-				return redirect()
-					->back()
-					->withInput()
-					->with('errors', $errors);
-			}
-
-			if (
-				$canAssignTags
-				&& ! service('tags')->syncItemTags($id, $tagIds)
-			) {
-				$db->transRollback();
-
-				return redirect()
-					->back()
-					->withInput()
-					->with('errors', [
-						'tags' => 'Failed to save item tags. Please try again.',
-					]);
-			}
-
-			if ($db->transStatus() === false) {
-				$db->transRollback();
-
-				return redirect()
-					->back()
-					->withInput()
-					->with('error', 'Failed to update item. Please try again.');
-			}
-
-			$db->transCommit();
-		} catch (\InvalidArgumentException $e) {
-			// Invalid or deleted tag IDs: show the reason next to the tag field.
-			$db->transRollback();
-
-			return redirect()
-				->back()
-				->withInput()
-				->with('errors', [
-					'tags' => $e->getMessage(),
-				]);
-		} catch (\Throwable $e) {
-			$db->transRollback();
-
-			log_message(
-				'error',
-				'Failed to update item or synchronize tags: ' . $e->getMessage()
-			);
-
-			return redirect()
-				->back()
-				->withInput()
-				->with('error', 'Failed to update item. Please try again.');
+		if ($failure !== null) {
+			return $failure;
 		}
 
 		$outcome = $this->thumbnailManager->apply(
@@ -1093,7 +661,7 @@ class ItemController extends BaseController
 	// Delete
 	public function delete(int $id): RedirectResponse
 	{
-		$this->requirePermission('items.delete');
+		$this->policy->authorize('items.delete');
 
 		$model = new ItemModel();
 		$item = $model->find($id);
@@ -1102,7 +670,7 @@ class ItemController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$this->assertItemAccess($item);
+		$this->policy->authorizeView($item);
 
 		if (! $model->delete($id)) {
 			return redirect()
@@ -1118,7 +686,7 @@ class ItemController extends BaseController
 	// Restore
 	public function restore(int $id): RedirectResponse
 	{
-		$this->requirePermission('items.restore');
+		$this->policy->authorize('items.restore');
 
 		$model = new ItemModel();
 
@@ -1130,7 +698,7 @@ class ItemController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$this->assertItemAccess($item);
+		$this->policy->authorizeView($item);
 
 		$updated = $model
 			->protect(false)
@@ -1152,244 +720,24 @@ class ItemController extends BaseController
 	// Bulk
 	public function bulk(): RedirectResponse
 	{
-		$this->requirePermission('items.bulk');
+		$this->policy->authorize('items.bulk');
 
-		$action = $this->postString('action');
-		$submittedIds = $this->request->getPost('items');
-
-		if (! is_array($submittedIds) || $submittedIds === []) {
-			return redirect()
-				->back()
-				->with('error', 'No items selected.');
-		}
-
-		// Map each bulk action to its required permission.
-		$permissions = [
-			'restore'     => 'items.restore',
-			'publish'     => 'items.publish',
-			'archive'     => 'items.unpublish',
-			'delete'      => 'items.delete',
-			'force_delete' => 'items.force_delete',
-		];
-
-		if (! isset($permissions[$action])) {
-			return redirect()
-				->back()
-				->with('error', 'Invalid bulk action.');
-		}
-
-		$this->requirePermission($permissions[$action]);
-
-		// Validate and normalize submitted IDs.
-		$itemIds = [];
-
-		foreach ($submittedIds as $value) {
-			if (
-				! is_scalar($value)
-				|| filter_var($value, FILTER_VALIDATE_INT) === false
-				|| (int) $value < 1
-			) {
-				return redirect()
-					->back()
-					->with('error', 'Invalid item selection.');
-			}
-
-			$itemIds[] = (int) $value;
-		}
-
-		$itemIds = array_values(array_unique($itemIds));
-
-		if ($itemIds === []) {
-			return redirect()
-				->back()
-				->with('error', 'No valid items selected.');
-		}
-
-		// Load only items in the appropriate state and access scope.
-		$model = new ItemModel();
-
-		$isTrashAction = in_array(
-			$action,
-			['restore', 'force_delete'],
-			true
+		$outcome = $this->bulkActions->run(
+			$this->input->string('action'),
+			$this->request->getPost('items')
 		);
-
-		if ($isTrashAction) {
-			$model->onlyDeleted();
-		}
-
-		$user = auth()->user();
-
-		if (! $user->can('items.view.all')) {
-			if (! $user->can('items.view.own')) {
-				throw PageNotFoundException::forPageNotFound();
-			}
-
-			$model->where('owner_id', auth()->id());
-		}
-
-		$items = $model
-			->whereIn('id', $itemIds)
-			->findAll();
-
-		// Reject the entire request if any selected item is unavailable.
-		if (count($items) !== count($itemIds)) {
-			return redirect()
-				->back()
-				->with(
-					'error',
-					'One or more selected items are unavailable.'
-				);
-		}
-
-		// Validate publication requirements before starting the transaction.
-		if ($action === 'publish') {
-			foreach ($items as $row) {
-				$itemId = (int) $row['id'];
-
-				// A published item must belong to an existing collection.
-				$collectionId = (int) ($row['collection_id'] ?? 0);
-
-				if (
-					$collectionId < 1
-					|| $this->collectionModel->find($collectionId) === null
-				) {
-					return redirect()
-						->back()
-						->with(
-							'error',
-							'Item #' . $itemId . ' has no valid collection and cannot be published.'
-						);
-				}
-
-				// Validate existing metadata against its current schema.
-				$schemaKey = (string) ($row['metadata_schema'] ?? 'general');
-
-				$existingMetadata = $this->metadataService->decode(
-					$row['metadata'] ?? null
-				);
-
-				$preparedMetadata = $this->metadataService->prepare(
-					$schemaKey,
-					[],
-					$existingMetadata,
-					true,
-					true
-				);
-
-				if ($preparedMetadata['errors'] !== []) {
-					return redirect()
-						->back()
-						->with(
-							'error',
-							'Item #' . $itemId . ' cannot be published: '
-							. implode(' ', $preparedMetadata['errors'])
-						);
-				}
-			}
-		}
-
-		// Permanently delete selected trashed items.
-		if ($action === 'force_delete') {
-			$deleted = 0;
-			$failed  = 0;
-
-			foreach ($itemIds as $id) {
-				if (! $this->purgeItem($id)) {
-					$failed++;
-					continue;
-				}
-
-				$deleted++;
-			}
-
-			if ($failed > 0) {
-				$message = $deleted . ' item(s) permanently deleted; '
-					. $failed . ' deletion(s) failed.';
-
-				return redirect()
-					->back()
-					->with('warning', $message);
-			}
-
-			return redirect()
-				->back()
-				->with(
-					'success',
-					$deleted . ' item(s) permanently deleted.'
-				);
-		}
-
-		// Process other bulk actions in one database transaction.
-		$db = \Config\Database::connect();
-		$db->transBegin();
-
-		foreach ($itemIds as $id) {
-			$itemModel = new ItemModel();
-
-			$result = match ($action) {
-				'restore' => $itemModel
-					->protect(false)
-					->update($id, [
-						'deleted_at' => null,
-					]),
-
-				'publish' => $itemModel->update($id, [
-					'status' => 'published',
-				]),
-
-				'archive' => $itemModel->update($id, [
-					'status' => 'archived',
-				]),
-
-				'delete' => $itemModel->delete($id),
-
-				default => false,
-			};
-
-			if (! $result) {
-				$db->transRollback();
-
-				return redirect()
-					->back()
-					->with('error', 'Bulk action failed.');
-			}
-		}
-
-		if ($db->transStatus() === false) {
-			$db->transRollback();
-
-			return redirect()
-				->back()
-				->with('error', 'Bulk action transaction failed.');
-		}
-
-		if ($db->transCommit() === false) {
-			$db->transRollback();
-
-			return redirect()
-				->back()
-				->with('error', 'Bulk action transaction failed.');
-		}
-
-		$messages = [
-			'restore' => 'Items restored.',
-			'publish' => 'Items published.',
-			'archive' => 'Items archived.',
-			'delete'  => 'Items deleted.',
-		];
 
 		return redirect()
 			->back()
-			->with('success', $messages[$action]);
+			->with($outcome['level'], $outcome['message']);
 	}
 
 	// Force Delete
 	public function forceDelete(int $id): RedirectResponse
 	{
-		$this->requirePermission('items.force_delete');
+		$this->policy->authorize('items.force_delete');
 
-		if (! $this->purgeItem($id)) {
+		if (! $this->bulkActions->purgeTrashed($id)) {
 			return redirect()
 				->back()
 				->with('error', 'Item not found in trash or deletion failed.');

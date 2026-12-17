@@ -7,7 +7,7 @@ namespace Tests\Integration\ItemFiles;
 use App\Libraries\Storage\S3Storage;
 use App\Libraries\Storage\StorageInterface;
 use App\Libraries\Storage\StorageManager;
-use App\Libraries\ThumbnailRealigner;
+use App\Libraries\Thumbnails\ThumbnailRealigner;
 use App\Models\ItemFileModel;
 use Aws\CommandInterface;
 use Aws\Result;

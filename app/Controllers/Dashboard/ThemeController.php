@@ -3,8 +3,8 @@
 namespace App\Controllers\Dashboard;
 
 use App\Controllers\BaseController;
-use App\Libraries\ThemeManager;
-use App\Libraries\ThemeInstaller;
+use App\Libraries\Themes\ThemeManager;
+use App\Libraries\Themes\ThemeInstaller;
 
 /**
  * Theme management controller.
@@ -117,7 +117,7 @@ class ThemeController extends BaseController
 	public function screenshot(
 		string $slug
 	) {
-		$themeManager = new \App\Libraries\ThemeManager();
+		$themeManager = new \App\Libraries\Themes\ThemeManager();
 
 		$file = $themeManager->getScreenshotPath(
 			$slug

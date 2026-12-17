@@ -478,7 +478,7 @@ Preferred format:
 ```text
 File
 
-app/Libraries/ThemeManager.php
+app/Libraries/Themes/ThemeManager.php
 
 Action
 
@@ -507,7 +507,7 @@ Example:
 ```text
 File
 
-app/Libraries/ThemeManager.php
+app/Libraries/Themes/ThemeManager.php
 
 Action
 

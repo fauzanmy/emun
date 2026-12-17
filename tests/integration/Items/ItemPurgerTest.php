@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Items;
 
-use App\Libraries\ItemPurger;
+use App\Libraries\Items\ItemPurger;
 use App\Libraries\Storage\StorageManager;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;

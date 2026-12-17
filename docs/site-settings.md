@@ -34,7 +34,7 @@ third-party) must do to support it.
 | `Config\Site` | `app/Config/Site.php` | Default value of every key. |
 | Settings library | `setting('Site.<key>')` | Stores changed values in the existing settings storage. |
 | `SettingsController` | `app/Controllers/Dashboard/SettingsController.php` | Per-group authorization, validation, persistence and redirects. |
-| `SiteAssetManager` | `app/Libraries/SiteAssetManager.php` | Upload validation, resizing, favicon generation, asset resolving and removal. |
+| `SiteAssetManager` | `app/Libraries/SiteAssets/SiteAssetManager.php` | Upload validation, resizing, favicon generation, asset resolving and removal. |
 | `RegistrationFilter` | `app/Filters/RegistrationFilter.php` | Blocks public registration when it is switched off. |
 | `site_helper.php` | `app/Helpers/site_helper.php` | Helpers used by themes to print the settings. |
 | `Config\AuthGroups` | `app/Config/AuthGroups.php` | Settings permissions and their group matrix. |
@@ -240,7 +240,7 @@ Rules for the view:
 
 ## Uploaded assets
 
-All uploads are handled by `App\Libraries\SiteAssetManager` and stored under
+All uploads are handled by `App\Libraries\SiteAssets\SiteAssetManager` and stored under
 `public/uploads/site/`, never inside a theme directory and never on a storage
 disk (`local` or `s3`). A setting only ever
 holds a path relative to `public/` (for example
