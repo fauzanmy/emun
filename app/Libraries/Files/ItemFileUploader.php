@@ -142,6 +142,8 @@ class ItemFileUploader
 
 	private ThumbnailService $thumbnails;
 
+	private StoredObjectRemover $remover;
+
 	public function __construct(
 		?StorageManager $storageManager = null,
 		?ThumbnailService $thumbnails = null
@@ -150,6 +152,7 @@ class ItemFileUploader
 		$this->storageManager = $storageManager ?? service('storage');
 		$this->metadataExtractor = new ImageMetadataExtractor();
 		$this->thumbnails = $thumbnails ?? new ThumbnailService($this->storageManager);
+		$this->remover    = new StoredObjectRemover($this->storageManager, $this->fileModel);
 	}
 
 	/**
@@ -190,72 +193,32 @@ class ItemFileUploader
 		$isPrimary = $kind === 'original' && $isPrimary;
 
 		$mimeType = $this->getMimeType($file);
+		['extension' => $extension, 'category' => $category] = self::MIME_TYPES[$mimeType];
 
-		$fileInfo = self::MIME_TYPES[$mimeType];
-
-		$extension = $fileInfo['extension'];
-		$category  = $fileInfo['category'];
-
-		$originalName = FileNames::sanitize($file->getClientName());
-
-		$diskName = $this->storageManager->defaultDiskName();
-		$disk = $this->storageManager->disk($diskName);
-
-		$datePath = date('Y/m');
-
-		$relativeDirectory = $category . '/' . $datePath;
-
-		$storedName = bin2hex(random_bytes(16)) . '.' . $extension;
-		$relativePath = $relativeDirectory . '/' . $storedName;
-
+		$diskName      = $this->storageManager->defaultDiskName();
+		$disk          = $this->storageManager->disk($diskName);
+		$storedName    = bin2hex(random_bytes(16)) . '.' . $extension;
+		$relativePath  = $category . '/' . date('Y/m') . '/' . $storedName;
 		$temporaryPath = $file->getTempName();
-
-		$metadata = $this->metadataExtractor->extract(
-			$temporaryPath,
-			$mimeType
-		);
+		$metadata      = $this->metadataExtractor->extract($temporaryPath, $mimeType);
 
 		$fileId = null;
 		$stored = false;
-		$thumbnailFailed = false;
 
 		try {
 			$checksum = hash_file('sha256', $temporaryPath);
 
 			if (! is_string($checksum)) {
-				throw new RuntimeException(
-					'Unable to calculate file checksum.'
-				);
+				throw new RuntimeException('Unable to calculate file checksum.');
 			}
 
-			$stream = fopen($temporaryPath, 'rb');
-
-			if ($stream === false) {
-				throw new RuntimeException(
-					'Unable to open uploaded file stream.'
-				);
-			}
-
-			try {
-				$disk->writeStream(
-					$relativePath,
-					$stream,
-					[]
-				);
-
-				$stored = true;
-			} finally {
-				if (is_resource($stream)) {
-					fclose($stream);
-				}
-			}
-
-			$storedSize = $disk->fileSize($relativePath);
+			$this->writeObject($disk, $temporaryPath, $relativePath);
+			$stored = true;
 
 			$insertedId = $this->fileModel->insert([
 				'item_id'       => $itemId,
 				'kind'          => $kind,
-				'original_name' => $originalName,
+				'original_name' => FileNames::sanitize($file->getClientName()),
 				'stored_name'   => $storedName,
 				'is_primary'    => $isPrimary,
 				'access'        => $access,
@@ -263,7 +226,7 @@ class ItemFileUploader
 				'path'          => $relativePath,
 				'mime_type'     => $mimeType,
 				'extension'     => $extension,
-				'file_size'     => $storedSize,
+				'file_size'     => $disk->fileSize($relativePath),
 				'checksum'      => $checksum,
 				'created_at'    => date('Y-m-d H:i:s'),
 				'metadata'      => $metadata !== null
@@ -273,68 +236,67 @@ class ItemFileUploader
 
 			if ($insertedId === false) {
 				throw new RuntimeException(
-					'Failed to save file record: '
-					. json_encode($this->fileModel->errors())
+					'Failed to save file record: ' . json_encode($this->fileModel->errors())
 				);
 			}
 
 			$fileId = (int) $insertedId;
 
-			if ($kind === 'original' && $isPrimary) {
-				$updated = db_connect()
-					->table('item_files')
-					->where('item_id', $itemId)
-					->where('kind', 'original')
-					->where('id !=', $fileId)
-					->where('is_primary', true)
-					->update([
-						'is_primary' => false,
-					]);
-
-				if ($updated === false) {
-					throw new RuntimeException(
-						'Failed to update previous primary original files.'
-					);
-				}
+			if ($isPrimary && ! $this->fileModel->clearOtherPrimaryOriginals($itemId, $fileId)) {
+				throw new RuntimeException('Failed to update previous primary original files.');
 			}
 
-			if (
-				$kind === 'original'
-				&& $isPrimary
+			$thumbnailFailed = $isPrimary
 				&& $this->isImageMimeType($mimeType)
-			) {
-				$thumbnailFailed = ! $this->createThumbnail($itemId, $fileId);
-			}
+				&& ! $this->createThumbnail($itemId, $fileId);
 
 			return [
-				'file_id'                => $fileId,
-				'path'                   => $relativePath,
-				'mime_type'              => $mimeType,
-				'extension'              => $extension,
-				'thumbnail_failed'       => $thumbnailFailed,
+				'file_id'          => $fileId,
+				'path'             => $relativePath,
+				'mime_type'        => $mimeType,
+				'extension'        => $extension,
+				'thumbnail_failed' => $thumbnailFailed,
 			];
-
 		} catch (Throwable $e) {
+			// Leave neither a record nor an object behind.
 			if ($fileId !== null) {
 				$this->fileModel->delete($fileId);
 			}
 
 			if ($stored) {
-				try {
-					$disk->delete($relativePath);
-				} catch (Throwable $cleanupException) {
-					log_message(
-						'error',
-						'Failed to clean up uploaded file {path}: {message}',
-						[
-							'path'    => $relativePath,
-							'message' => $cleanupException->getMessage(),
-						]
-					);
-				}
+				$this->deleteObjectQuietly($disk, $relativePath);
 			}
 
 			throw $e;
+		}
+	}
+
+	private function writeObject(StorageInterface $disk, string $source, string $path): void
+	{
+		$stream = fopen($source, 'rb');
+
+		if ($stream === false) {
+			throw new RuntimeException('Unable to open uploaded file stream.');
+		}
+
+		try {
+			$disk->writeStream($path, $stream, []);
+		} finally {
+			if (is_resource($stream)) {
+				fclose($stream);
+			}
+		}
+	}
+
+	private function deleteObjectQuietly(StorageInterface $disk, string $path): void
+	{
+		try {
+			$disk->delete($path);
+		} catch (Throwable $e) {
+			log_message('error', 'Failed to clean up uploaded file {path}: {message}', [
+				'path'    => $path,
+				'message' => $e->getMessage(),
+			]);
 		}
 	}
 
@@ -380,136 +342,6 @@ class ItemFileUploader
 		return (int) ($item['owner_id'] ?? $item['created_by'] ?? 0);
 	}
 
-	/**
-	 * Delete database records transactionally, then remove physical files.
-	 *
-	 * @param array<int, array<string, mixed>> $files
-	 */
-	private function deleteRecordsAndFiles(array $files): void
-	{
-		if ($files === []) {
-			return;
-		}
-
-		$records = [];
-		$seenIds = [];
-
-		foreach ($files as $file) {
-			$id = (int) ($file['id'] ?? 0);
-			$diskName = $file['disk'] ?? null;
-			$path = $file['path'] ?? null;
-
-			if (
-				$id <= 0
-				|| ! is_string($diskName)
-				|| trim($diskName) === ''
-				|| ! is_string($path)
-				|| trim($path) === ''
-			) {
-				throw new RuntimeException(
-					'Invalid file metadata for deletion.'
-				);
-			}
-
-			if (isset($seenIds[$id])) {
-				continue;
-			}
-
-			$seenIds[$id] = true;
-
-			$records[] = [
-				'id'   => $id,
-				'kind' => (string) ($file['kind'] ?? ''),
-				'disk' => $diskName,
-				'path' => $path,
-			];
-		}
-
-		if ($records === []) {
-			return;
-		}
-
-		$db = db_connect();
-
-		if (! $db->transBegin()) {
-			throw new RuntimeException(
-				'Unable to start file deletion transaction.'
-			);
-		}
-
-		try {
-			foreach ($records as $record) {
-				if ($this->fileModel->delete($record['id']) === false) {
-					throw new RuntimeException(
-						'Failed to delete file record: ' . $record['id']
-					);
-				}
-			}
-
-			if ($db->transStatus() === false) {
-				throw new RuntimeException(
-					'File deletion transaction failed.'
-				);
-			}
-
-			if (! $db->transCommit()) {
-				throw new RuntimeException(
-					'Unable to commit file deletion transaction.'
-				);
-			}
-		} catch (Throwable $e) {
-			$db->transRollback();
-
-			throw $e;
-		}
-
-		// A physical object may be shared by other item_files records.
-		// Delete only objects that no record references any longer.
-		try {
-			$stillReferenced = $this->fileModel
-				->findReferencedObjects($records);
-		} catch (Throwable $e) {
-			// An orphaned object is safer than deleting one in use.
-			log_message(
-				'error',
-				'Reference check failed; physical deletion skipped: {message}',
-				['message' => $e->getMessage()]
-			);
-
-			return;
-		}
-
-		$handled = [];
-
-		foreach ($records as $record) {
-			$key = ItemFileModel::objectKey(
-				$record['disk'],
-				$record['path']
-			);
-
-			if (isset($stillReferenced[$key]) || isset($handled[$key])) {
-				continue;
-			}
-
-			$handled[$key] = true;
-
-			try {
-				$this->storageManager
-					->disk($record['disk'])
-					->delete($record['path']);
-			} catch (Throwable $e) {
-				log_message(
-					'error',
-					'Failed to delete stored file on disk {disk} at {path}: {message}',
-					[
-						'disk'    => $record['disk'],
-						'path'    => $record['path'],
-						'message' => $e->getMessage(),
-					]
-				);
-			}
-		}
-	}
 
 
 
@@ -541,10 +373,32 @@ class ItemFileUploader
 		if (($file['kind'] ?? '') === ThumbnailService::KIND) {
 			$this->thumbnails->release($fileId);
 		} else {
-			$this->deleteRecordsAndFiles([$file]);
+			$this->deleteStoredFile($file);
 		}
 
 		return ['deleted' => true];
+	}
+
+	/**
+	 * Delete an original or attachment record, then its object when no
+	 * other record uses it.
+	 *
+	 * @param array<string, mixed> $file
+	 */
+	private function deleteStoredFile(array $file): void
+	{
+		$disk = $file['disk'] ?? null;
+		$path = $file['path'] ?? null;
+
+		if (! is_string($disk) || trim($disk) === '' || ! is_string($path) || trim($path) === '') {
+			throw new RuntimeException('Invalid file metadata for deletion.');
+		}
+
+		if ($this->fileModel->delete((int) $file['id']) === false) {
+			throw new RuntimeException('Failed to delete file record: ' . $file['id']);
+		}
+
+		$this->remover->removeUnreferenced([['disk' => $disk, 'path' => $path]]);
 	}
 
 	/**
@@ -610,22 +464,8 @@ class ItemFileUploader
 				);
 			}
 
-			if ($newKind === 'original' && $isPrimary) {
-				$cleared = $db
-					->table('item_files')
-					->where('item_id', $itemId)
-					->where('kind', 'original')
-					->where('id !=', $fileId)
-					->where('is_primary', true)
-					->update([
-						'is_primary' => false,
-					]);
-
-				if ($cleared === false) {
-					throw new RuntimeException(
-						'Failed to update previous primary original files.'
-					);
-				}
+			if ($isPrimary && ! $this->fileModel->clearOtherPrimaryOriginals($itemId, $fileId)) {
+				throw new RuntimeException('Failed to update previous primary original files.');
 			}
 
 			if ($db->transStatus() === false) {
