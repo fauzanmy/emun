@@ -5,19 +5,16 @@ namespace App\Controllers\Dashboard;
 use App\Controllers\BaseController;
 use App\Models\ItemFileModel;
 use App\Models\ItemModel;
-use App\Libraries\Files\ContentDisposition;
 use App\Libraries\Files\FileAccessService;
 use App\Libraries\Files\FileNames;
 use App\Libraries\Files\ItemFileUploader;
-use App\Libraries\Files\MimeDetector;
+use App\Libraries\Files\StoredFileResponder;
 use App\Libraries\Items\ItemPolicy;
 use App\Libraries\Thumbnails\ThumbnailService;
 use CodeIgniter\HTTP\RedirectResponse;
 use CodeIgniter\HTTP\ResponseInterface;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\Files\UploadedFile;
-use DateTimeImmutable;
-use League\Flysystem\FilesystemException;
 
 class FileController extends BaseController
 {
@@ -574,110 +571,14 @@ class FileController extends BaseController
 	}
 
 	/**
-	 * View file.
+	 * View file: inline when the browser can show it, otherwise download.
 	 */
 	public function view(int $id)
 	{
 		$file = $this->findAccessibleFile($id);
 
-		$denied = $this->denyUnlessAllowed($file);
-
-		if ($denied !== null) {
-			return $denied;
-		}
-
-		try {
-			$diskName = ! empty($file['disk'])
-				? $file['disk']
-				: 'local';
-
-			$disk = service('storage')->disk($diskName);
-			$path = $file['path'];
-
-			if (! $disk->exists($path)) {
-				throw PageNotFoundException::forPageNotFound();
-			}
-
-			$filename = FileNames::sanitize($file['original_name']);
-
-			$inlineTypes = [
-				'image/jpeg',
-				'image/png',
-				'image/gif',
-				'image/webp',
-				'application/pdf',
-			];
-
-			// Remote storage: use a temporary URL.
-			$localPath = $disk->localPath($path);
-
-			if ($localPath === null) {
-				$mimeType = strtolower(
-					$file['mime_type'] ?? 'application/octet-stream'
-				);
-
-				$disposition = in_array(
-					$mimeType,
-					$inlineTypes,
-					true
-				) ? 'inline' : 'attachment';
-
-				$url = $disk->temporaryUrl(
-					$path,
-					new DateTimeImmutable('+5 minutes'),
-					[
-						'ResponseContentDisposition' => ContentDisposition::header($filename, $disposition),
-						'ResponseContentType' => $mimeType,
-					]
-				);
-
-				if ($url === null) {
-					log_message(
-						'error',
-						'Unable to generate temporary view URL for file {fileId}.',
-						['fileId' => $id]
-					);
-
-					return $this->response->setStatusCode(503);
-				}
-
-				return redirect()->to($url);
-			}
-
-			// Local storage: preserve the existing response behavior.
-			if (! is_file($localPath) || ! is_readable($localPath)) {
-				throw PageNotFoundException::forPageNotFound();
-			}
-
-			$mimeType = MimeDetector::detect($localPath)
-				?? 'application/octet-stream';
-
-			if (! in_array($mimeType, $inlineTypes, true)) {
-				return $this->response
-					->download($localPath, null)
-					->setFileName($filename)
-					->setHeader('X-Content-Type-Options', 'nosniff');
-			}
-
-			return $this->response
-				->download($localPath, null)
-				->setFileName($filename)
-				->setContentType($mimeType, '')
-				->inline()
-				->setHeader('X-Content-Type-Options', 'nosniff');
-
-		} catch (FilesystemException $e) {
-			log_message(
-				'error',
-				'Unable to view stored file {fileId}: {message}',
-				[
-					'fileId'  => $id,
-					'message' => $e->getMessage(),
-				]
-			);
-
-			return $this->response->setStatusCode(503);
-		}
+		return $this->denyUnlessAllowed($file)
+			?? (new StoredFileResponder())->view($file, $this->response);
 	}
 
 	/**
@@ -687,77 +588,8 @@ class FileController extends BaseController
 	{
 		$file = $this->findAccessibleFile($id);
 
-		$denied = $this->denyUnlessAllowed($file);
-
-		if ($denied !== null) {
-			return $denied;
-		}
-
-		try {
-			$diskName = ! empty($file['disk'])
-				? $file['disk']
-				: 'local';
-
-			$disk = service('storage')->disk($diskName);
-			$path = $file['path'];
-
-			if (! $disk->exists($path)) {
-				throw PageNotFoundException::forPageNotFound();
-			}
-
-			$filename = FileNames::sanitize($file['original_name']);
-
-			$localPath = $disk->localPath($path);
-
-			// Local storage.
-			if ($localPath !== null) {
-				if (! is_file($localPath) || ! is_readable($localPath)) {
-					throw PageNotFoundException::forPageNotFound();
-				}
-
-				return $this->response
-					->download($localPath, null)
-					->setFileName($filename)
-					->setHeader('X-Content-Type-Options', 'nosniff');
-			}
-
-			// Remote storage.
-			$contentDisposition = ContentDisposition::header($filename);
-
-			$url = $disk->temporaryUrl(
-				$path,
-				new DateTimeImmutable('+5 minutes'),
-				[
-					'ResponseContentDisposition' => $contentDisposition,
-					'ResponseContentType' => $file['mime_type']
-						?? 'application/octet-stream',
-				]
-			);
-
-			if ($url === null) {
-				log_message(
-					'error',
-					'Unable to generate temporary download URL for file {fileId}.',
-					['fileId' => $id]
-				);
-
-				return $this->response->setStatusCode(503);
-			}
-
-			return redirect()->to($url);
-
-		} catch (FilesystemException $e) {
-			log_message(
-				'error',
-				'Unable to download stored file {fileId}: {message}',
-				[
-					'fileId'  => $id,
-					'message' => $e->getMessage(),
-				]
-			);
-
-			return $this->response->setStatusCode(503);
-		}
+		return $this->denyUnlessAllowed($file)
+			?? (new StoredFileResponder())->download($file, $this->response);
 	}
 
 	/**
