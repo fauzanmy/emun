@@ -272,7 +272,10 @@ Settings that need processing (the logo, favicon, social links, tracking code, a
 | `site_copyright()` | Copyright line as plain text. Escape it with `esc()`. |
 | `site_footer_info()` | Footer information as plain text. Escape it with `esc()`. |
 | `site_social_links()` | `list<array{key, label, url}>` of valid `https://` links. |
-| `site_item_og(array $item, ?array $thumbnail)` | `array{image, card, type}` for a public item page. Call it only after the item passed the public visibility checks. |
+| `site_item_og(array $item, ?array $thumbnail)` | `array{image, card, type}` for a public item page. Call it only after the item passed the public visibility checks. Uses the `large` variant of a public thumbnail, otherwise the site Open Graph image. |
+| `site_thumbnail_url(?array $thumbnail, string $variant = 'small')` | URL of a thumbnail variant (`small`, `medium`, `large`). Returns `''` for `null`, for a thumbnail that is not public, or on any storage error. Does no storage I/O. |
+| `site_thumbnail_srcset(?array $thumbnail)` | `srcset` value with one candidate per variant width, or `''`. |
+| `site_thumbnail_dimension(?array $thumbnail, string $dimension, string $variant = 'small')` | Intrinsic `width` or `height` of a variant, or `''`. |
 | `site_assets()` | The shared `SiteAssetManager` instance. |
 
 Unlike `theme_asset()`, the logo, favicon, and Open Graph helpers check which file exists. They use the uploaded file first, then the active theme's file, and finally the `default` theme's file, which exists only while `default` is the active theme. A theme must ship its own default images. See [Site Settings Images](theme-assets.md#site-settings-images).

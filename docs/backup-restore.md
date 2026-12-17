@@ -15,7 +15,7 @@ Back up these resources:
 | Complete Emun database | Users, Shield identities, groups, permissions, collections, items, file records, settings, counters, and other application data | Yes |
 | `writable/uploads/` | Actual objects for file records stored on the local disk | If local-disk records exist |
 | Configured S3 bucket and prefix | Actual objects for file records whose `disk` is `s3` | If S3-disk records exist |
-| `public/uploads/thumbnails/` | Generated public delivery copies; can be rebuilt from master thumbnails | Optional; regenerate after restore |
+| `public/uploads/thumbnails/` | Public thumbnail objects of the local disk (the master files, not copies) | Required for local-disk installations |
 | `public/uploads/site/` | Logo, favicon set, and Open Graph image uploaded in [Site Settings](site-settings.md). Master files that no command can regenerate | If any were uploaded |
 | Production `.env` | Database connection, base URL, SMTP settings, and other deployment secrets | Yes, store securely and separately |
 | Custom theme source in `app/Views/themes/` | Theme templates and custom theme files that are not part of the deployed release | If custom themes are used |
@@ -24,7 +24,7 @@ Back up these resources:
 
 The repository's `.gitignore` excludes uploaded files and non-default themes from Git. Do not assume that a Git clone or release archive contains user uploads or custom themes.
 
-The generated assets under `public/themes/` may be recreated by the theme publishing/activation process, but retaining a copy can make recovery easier. Public thumbnail copies under `public/uploads/thumbnails/` are also generated delivery files; the authoritative thumbnail is the master file recorded in `item_files` on its configured storage disk. Rebuild the public copies after restore with `php spark thumbnails:sync`. The authoritative custom theme source should be backed up.
+The generated assets under `public/themes/` may be recreated by the theme publishing/activation process, but retaining a copy can make recovery easier. `public/uploads/thumbnails/` is not generated output: it holds the public thumbnails themselves and must be restored with the database and `writable/uploads/`. The authoritative custom theme source should be backed up.
 
 In contrast, `public/uploads/site/` is not a delivery copy. It holds the only copy of the site logo, favicon set, and Open Graph image, and it is stored outside the storage disks, so back it up together with the database.
 
@@ -431,7 +431,7 @@ Before reopening the application, verify all of the following:
 - [ ] A sample thumbnail loads where available.
 - [ ] File sizes and SHA-256 checksums match the database records for sampled files.
 - [ ] Files from every configured disk referenced by `item_files.disk` can be retrieved.
-- [ ] Public thumbnail delivery copies can be rebuilt with `php spark thumbnails:sync`.
+- [ ] Public thumbnails load directly, and a private thumbnail is served only to a permitted user through `media/{id}/{variant}`.
 - [ ] The logo, favicon, and Open Graph image configured in Site Settings load, and their files exist in `public/uploads/site/`.
 
 A database dump and upload archive can both be valid while still belonging to different points in time. If file records point to missing files, or files exist without matching records, keep the site offline and restore a coordinated backup set.

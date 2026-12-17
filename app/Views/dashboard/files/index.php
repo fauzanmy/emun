@@ -100,12 +100,14 @@ helper('number');
 								Download
 							</a>
 
-							<a href="<?= url_to(
-								'dashboard.files.edit',
-								$file['id']
-							) ?>">
-								Edit
-							</a>
+							<?php if ($file['kind'] !== 'thumbnail') : ?>
+								<a href="<?= url_to(
+									'dashboard.files.edit',
+									$file['id']
+								) ?>">
+									Edit
+								</a>
+							<?php endif; ?>
 
 							<form
 								action="<?= url_to(

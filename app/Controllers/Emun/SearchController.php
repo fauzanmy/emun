@@ -149,7 +149,7 @@ class SearchController extends BaseController
 			$itemIds = array_column($items, 'id');
 
 			$thumbnails = (new ItemFileModel())
-				->findPreferredThumbnails($itemIds);
+				->findPublicThumbnails($itemIds);
 
 			foreach ($items as &$item) {
 				$item['thumbnail'] = $thumbnails[(int) $item['id']] ?? null;

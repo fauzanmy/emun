@@ -5,9 +5,11 @@ namespace App\Controllers\Dashboard;
 use App\Controllers\BaseController;
 use App\Models\ItemFileModel;
 use App\Models\ItemModel;
+use App\Libraries\ContentDisposition;
 use App\Libraries\FileAccessService;
 use App\Libraries\ItemFileUploader;
 use App\Libraries\ItemPolicy;
+use App\Libraries\ThumbnailService;
 use CodeIgniter\HTTP\RedirectResponse;
 use CodeIgniter\HTTP\ResponseInterface;
 use App\Models\ItemCounterModel;
@@ -120,7 +122,7 @@ class FileController extends BaseController
 	 */
 	protected array $rules = [
 		'kind' => [
-			'rules' => 'required|in_list[original,thumbnail,attachment]',
+			'rules' => 'required|in_list[original,attachment,thumbnail]',
 		],
 
 		'file' => [
@@ -205,6 +207,10 @@ class FileController extends BaseController
 		$uploadedFile = $this->request->getFile('file');
 		$kind = $this->request->getPost('kind');
 
+		if ($kind === 'thumbnail') {
+			return $this->storeThumbnail($itemId, $uploadedFile);
+		}
+
 		try {
 			$uploadResult = $this->fileUploader->upload(
 				$itemId,
@@ -231,12 +237,12 @@ class FileController extends BaseController
 				]);
 		}
 
-		if ($uploadResult['thumbnail_sync_failed']) {
+		if ($uploadResult['thumbnail_failed']) {
 			return redirect()
 				->route('dashboard.files.index', [$itemId])
 				->with(
 					'warning',
-					'File uploaded successfully, but public thumbnail synchronization failed. '
+					'File uploaded successfully, but the thumbnail could not be created. '
 					. 'Please check the application log.'
 				);
 		}
@@ -244,6 +250,55 @@ class FileController extends BaseController
 		return redirect()
 			->route('dashboard.files.index', [$itemId])
 			->with('success', 'File uploaded successfully.');
+	}
+
+	/**
+	 * Upload a manual thumbnail for an item (e.g. a PDF, document or archive).
+	 *
+	 * The file becomes a thumbnail asset, never an original or attachment;
+	 * it replaces the item's current thumbnail. Changing the kind of an
+	 * existing file to thumbnail is not possible (an original never becomes
+	 * an asset).
+	 */
+	private function storeThumbnail(int $itemId, ?UploadedFile $uploadedFile): RedirectResponse
+	{
+		$access = (string) ($this->request->getPost('access') ?: FileAccessService::ACCESS_PUBLIC);
+
+		try {
+			if ($uploadedFile === null || ! $uploadedFile->isValid()) {
+				throw new \RuntimeException('The uploaded file is not valid.');
+			}
+
+			(new ThumbnailService())->createFromUpload(
+				$itemId,
+				$uploadedFile->getTempName(),
+				$this->thumbnailName($uploadedFile->getClientName()),
+				(int) auth()->id(),
+				$access
+			);
+		} catch (\Throwable $e) {
+			log_message('error', 'Thumbnail upload failed for item {itemId}: {message}', [
+				'itemId'  => $itemId,
+				'message' => $e->getMessage(),
+			]);
+
+			return redirect()
+				->back()
+				->withInput()
+				->with('errors', ['file' => $e->getMessage()]);
+		}
+
+		return redirect()
+			->route('dashboard.files.index', [$itemId])
+			->with('success', 'Thumbnail uploaded successfully.');
+	}
+
+	private function thumbnailName(string $name): string
+	{
+		$name = preg_replace('/[\x00-\x1F\x7F]+/u', '', basename(str_replace('\\', '/', $name))) ?? '';
+		$name = mb_substr(trim($name), 0, 200);
+
+		return $name !== '' ? $name : 'thumbnail';
 	}
 
 	/**
@@ -454,6 +509,12 @@ class FileController extends BaseController
 			return $locked;
 		}
 
+		if (($file['kind'] ?? '') === 'thumbnail') {
+			return redirect()
+				->route('dashboard.files.index', [$file['item_id']])
+				->with('error', 'A thumbnail is managed from the item form. Change or remove it there.');
+		}
+
 		return view('dashboard/files/edit', [
 			'title' => 'Edit File',
 			'file'  => $file,
@@ -479,9 +540,15 @@ class FileController extends BaseController
 			return $locked;
 		}
 
+		if (($file['kind'] ?? '') === 'thumbnail') {
+			return redirect()
+				->route('dashboard.files.index', [$file['item_id']])
+				->with('error', 'A thumbnail is managed from the item form. Change or remove it there.');
+		}
+
 		$validationRules = [
 			'kind' => [
-				'rules' => 'required|in_list[original,thumbnail,attachment]',
+				'rules' => 'required|in_list[original,attachment]',
 			],
 			'access' => [
 				'rules' => 'permit_empty|in_list[public,authenticated,private]',
@@ -529,16 +596,6 @@ class FileController extends BaseController
 				->with('errors', [
 					'kind' => $e->getMessage(),
 				]);
-		}
-
-		if ($updateResult['thumbnail_sync_failed']) {
-			return redirect()
-				->route('dashboard.files.index', [$file['item_id']])
-				->with(
-					'warning',
-					'File updated successfully, but public thumbnail synchronization failed. '
-					. 'Please check the application log.'
-				);
 		}
 
 		return redirect()
@@ -605,10 +662,7 @@ class FileController extends BaseController
 					$path,
 					new DateTimeImmutable('+5 minutes'),
 					[
-						'ResponseContentDisposition' => $this->contentDisposition(
-							$filename,
-							$disposition
-						),
+						'ResponseContentDisposition' => ContentDisposition::header($filename, $disposition),
 						'ResponseContentType' => $mimeType,
 					]
 				);
@@ -710,23 +764,7 @@ class FileController extends BaseController
 			}
 
 			// Remote storage.
-			$asciiFilename = preg_replace(
-				'/[^\x20-\x7E]/',
-				'_',
-				$filename
-			) ?? 'file';
-
-			$asciiFilename = str_replace(
-				['\\', '"'],
-				'_',
-				$asciiFilename
-			);
-
-			$contentDisposition = sprintf(
-				'attachment; filename="%s"; filename*=UTF-8\'\'%s',
-				$asciiFilename,
-				rawurlencode($filename)
-			);
+			$contentDisposition = ContentDisposition::header($filename);
 
 			$url = $disk->temporaryUrl(
 				$path,
@@ -805,16 +843,6 @@ class FileController extends BaseController
 				->with('error', 'Failed to delete file.');
 		}
 
-		if ($deleteResult['thumbnail_sync_failed']) {
-			return redirect()
-				->route('dashboard.files.index', [$file['item_id']])
-				->with(
-					'warning',
-					'File deleted successfully, but public thumbnail synchronization failed. '
-					. 'Please check the application log.'
-				);
-		}
-
 		return redirect()
 			->route('dashboard.files.index', [$file['item_id']])
 			->with('success', 'File deleted successfully.');
@@ -865,31 +893,5 @@ class FileController extends BaseController
 		$filename = trim($filename);
 
 		return $filename !== '' ? $filename : 'file';
-	}
-
-	/**
-	 * Build a safe Content-Disposition header.
-	 */
-	private function contentDisposition(
-		string $filename,
-		string $disposition
-	): string {
-		$asciiFilename = preg_replace(
-			'/[^\x20-\x7E]/',
-			'_',
-			$filename
-		) ?? 'file';
-
-		$asciiFilename = str_replace(
-			['\\', '"'],
-			'_',
-			$asciiFilename
-		);
-
-		return $disposition
-			. '; filename="'
-			. $asciiFilename
-			. '"; filename*=UTF-8\'\''
-			. rawurlencode($filename);
 	}
 }

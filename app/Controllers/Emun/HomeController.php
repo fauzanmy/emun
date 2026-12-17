@@ -85,7 +85,7 @@ class HomeController extends BaseController
 
 		if ($recentItems !== []) {
 			$thumbnails = (new ItemFileModel())
-				->findPreferredThumbnails(array_column($recentItems, 'id'));
+				->findPublicThumbnails(array_column($recentItems, 'id'));
 
 			foreach ($recentItems as &$item) {
 				$item['thumbnail'] = $thumbnails[(int) $item['id']] ?? null;

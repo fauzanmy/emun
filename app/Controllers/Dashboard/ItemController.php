@@ -14,9 +14,7 @@ use App\Models\ItemCounterModel;
 use App\Models\CollectionModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
-use App\Libraries\FileAccessService;
-use App\Libraries\ItemCoverManager;
-use App\Libraries\ItemImagePreviewService;
+use App\Libraries\ItemThumbnailManager;
 use App\Libraries\ItemFileUploader;
 use App\Libraries\ItemPolicy;
 use App\Libraries\ItemPurger;
@@ -28,7 +26,7 @@ use Config\ItemTypes;
 
 use App\Libraries\Storage\StorageManager;
 
-use App\Libraries\ThumbnailVisibilitySynchronizer;
+use App\Libraries\ThumbnailService;
 
 class ItemController extends BaseController
 {
@@ -46,12 +44,7 @@ class ItemController extends BaseController
 
 	protected ItemPurger $itemPurger;
 
-	protected ItemCoverManager $coverManager;
-
-	/**
-	 * @var \App\Libraries\ThumbnailVisibilitySynchronizer
-	 */
-	protected $thumbnailSynchronizer;
+	protected ItemThumbnailManager $thumbnailManager;
 
 	// Constructor
 	public function __construct()
@@ -66,13 +59,8 @@ class ItemController extends BaseController
 
 		$this->itemPurger = new ItemPurger($this->storageManager);
 
-		$this->thumbnailSynchronizer = new ThumbnailVisibilitySynchronizer(
-			$this->storageManager
-		);
-
-		$this->coverManager = new ItemCoverManager(
-			$this->fileUploader,
-			$this->thumbnailSynchronizer
+		$this->thumbnailManager = new ItemThumbnailManager(
+			new ThumbnailService($this->storageManager)
 		);
 	}
 
@@ -269,16 +257,6 @@ class ItemController extends BaseController
 				],
 			],
 		]);
-	}
-
-	/**
-	 * Find the preferred thumbnail for dashboard display.
-	 *
-	 * Generated thumbnail variants are preferred; the manual source is the fallback.
-	 */
-	private function findCoverImage(int $itemId): ?array
-	{
-		return (new ItemFileModel())->findPreviewSource($itemId);
 	}
 
 	// Index
@@ -706,19 +684,6 @@ class ItemController extends BaseController
 			}
 		}
 
-		// Re-evaluate publication status and collection visibility.
-		$thumbnailSynced = $this->fileUploader->refreshThumbnail($itemId);
-
-		if (! $thumbnailSynced) {
-			return redirect()
-				->route('dashboard.items.index')
-				->with(
-					'warning',
-					'Item created, but public thumbnail synchronization failed. '
-					. 'Please check the application log.'
-			);
-		}
-
 		return redirect()
 			->route('dashboard.items.index')
 			->with('success', 'Item created.');
@@ -799,26 +764,9 @@ class ItemController extends BaseController
 
 		$user = auth()->user();
 
-		$canUseLibrary = $user->can('files.manage.all')
-			|| $user->can('files.manage.own');
+		$canUseLibrary = $user->can('media.use');
 
-		$manualCover = $this->coverManager->findManualCover($id);
-		$coverImage  = $this->findCoverImage($id);
-
-		// How many active items use the manual cover's physical object.
-		$coverUsageCount = 0;
-
-		if ($manualCover !== null) {
-			$usage = (new ItemFileModel())->countObjectReferences([[
-				'disk' => (string) $manualCover['disk'],
-				'path' => (string) $manualCover['path'],
-			]]);
-
-			$coverUsageCount = $usage[ItemFileModel::objectKey(
-				(string) $manualCover['disk'],
-				(string) $manualCover['path']
-			)] ?? 1;
-		}
+		$thumbnail = $this->thumbnailManager->dashboardThumbnail($id, $user);
 
 		$canAssignTags = $user->can('tags.assign');
 
@@ -841,10 +789,8 @@ class ItemController extends BaseController
 			'canAssignTags' 	=> $canAssignTags,
 			'tags'          	=> $tags,
 			'selectedTags'  	=> $selectedTags,
-			'manualCover'      => $manualCover,
-			'coverImage'       => $coverImage,
+			'thumbnail'        => $thumbnail,
 			'canUseLibrary'    => $canUseLibrary,
-			'coverUsageCount'  => $coverUsageCount,
 			'canLock'          => $policy->canLock(),
 			'isLocked'         => $policy->isLocked($item),
 			'owners' => $this->canAssignOwner()
@@ -873,8 +819,7 @@ class ItemController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$manualCover = $this->coverManager->findManualCover($id);
-		$coverImage  = $this->findCoverImage($id);
+		$thumbnail = $this->thumbnailManager->dashboardThumbnail($id);
 
 		$fileModel = new ItemFileModel();
 
@@ -894,8 +839,7 @@ class ItemController extends BaseController
 			'item'        => $item,
 			'files'       => $files,
 			'counter'     => $counter,
-			'manualCover' => $manualCover,
-			'coverImage'  => $coverImage,
+			'thumbnail'   => $thumbnail,
 		]);
 	}
 
@@ -1132,18 +1076,12 @@ class ItemController extends BaseController
 				->with('error', 'Failed to update item. Please try again.');
 		}
 
-		$outcome = $this->coverManager->apply(
+		$outcome = $this->thumbnailManager->apply(
 			$id,
 			$this->request->getFile('cover'),
 			(int) $this->request->getPost('library_file_id'),
 			$this->request->getPost('remove_cover') === '1'
 		);
-
-		// The item status/collection may have changed even when no cover action was submitted.
-		if (! $this->fileUploader->refreshThumbnail($id)) {
-			$outcome['level'] = 'warning';
-			$outcome['message'] .= ' Thumbnail generation/synchronization failed. Please check the application log.';
-		}
 
 		$redirect = $outcome['redirect'] === 'back'
 			? redirect()->back()
@@ -1151,92 +1089,6 @@ class ItemController extends BaseController
 
 		return $redirect->with($outcome['level'], $outcome['message']);
 	}
-
-	/**
-	 * Display the best available cover image in the dashboard.
-	 */
-	public function thumbnail(int $id)
-	{
-		$item = $this->itemModel->find($id);
-		if ($item === null || ! (new ItemPolicy())->canView($item)) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-
-		$fileModel = new ItemFileModel();
-		$source = $fileModel->findPreviewSource($id);
-		if ($source === null) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-
-		// Original images follow Per-File Access Control. Decorative thumbnails do not.
-		if (
-			($source['kind'] ?? '') === 'original'
-			&& (new FileAccessService())->decideDashboard($source) !== FileAccessService::ALLOW
-		) {
-			return $this->response->setStatusCode(403);
-		}
-
-		try {
-			$preview = (new ItemImagePreviewService($this->storageManager))
-				->getPreview($source);
-			$diskName = trim((string) ($source['disk'] ?? ''));
-			if ($diskName === '') {
-				$diskName = $this->storageManager->defaultDiskName();
-			}
-			$disk = $this->storageManager->disk($diskName);
-			$localPath = $disk->localPath($preview['path']);
-			$filename = basename($preview['path']);
-
-			if ($localPath !== null) {
-				if (! is_file($localPath) || ! is_readable($localPath)) {
-					throw PageNotFoundException::forPageNotFound();
-				}
-
-				return $this->response
-					->download($localPath, null)
-					->setFileName($filename)
-					->setContentType($preview['mime_type'], '')
-					->inline()
-					->setHeader('X-Content-Type-Options', 'nosniff')
-					->setHeader('Cache-Control', 'private, no-store, max-age=0');
-			}
-
-			// Remote private preview: stream through Emun, never expose a public object URL.
-			$stream = $disk->readStream($preview['path']);
-			if (! is_resource($stream)) {
-				return $this->response->setStatusCode(503);
-			}
-
-			try {
-				$body = stream_get_contents($stream);
-			} finally {
-				if (is_resource($stream)) {
-					fclose($stream);
-				}
-			}
-
-			if (! is_string($body) || $body === '') {
-				return $this->response->setStatusCode(503);
-			}
-
-			return $this->response
-				->setStatusCode(200)
-				->setContentType($preview['mime_type'], '')
-				->setBody($body)
-				->setHeader('Content-Disposition', 'inline; filename="' . $filename . '"')
-				->setHeader('X-Content-Type-Options', 'nosniff')
-				->setHeader('Cache-Control', 'private, no-store, max-age=0');
-		} catch (PageNotFoundException $e) {
-			throw $e;
-		} catch (\Throwable $e) {
-			log_message('error', 'Unable to create dashboard preview for item {itemId}: {message}', [
-				'itemId' => $id,
-				'message' => $e->getMessage(),
-			]);
-			return $this->response->setStatusCode(503);
-		}
-	}
-
 
 	// Delete
 	public function delete(int $id): RedirectResponse
@@ -1256,19 +1108,6 @@ class ItemController extends BaseController
 			return redirect()
 				->back()
 				->with('error', 'Failed to delete item.');
-		}
-
-		// Re-evaluate publication status and collection visibility.
-		$thumbnailSynced = $this->fileUploader->refreshThumbnail($id);
-
-		if (! $thumbnailSynced) {
-			return redirect()
-				->route('dashboard.items.index')
-				->with(
-					'warning',
-					'Item deleted, but public thumbnail synchronization failed. '
-					. 'Please check the application log.'
-				);
 		}
 
 		return redirect()
@@ -1303,19 +1142,6 @@ class ItemController extends BaseController
 			return redirect()
 				->back()
 				->with('error', 'Failed to restore item.');
-		}
-
-		// Re-evaluate publication status and collection visibility.
-		$thumbnailSynced = $this->fileUploader->refreshThumbnail($id);
-
-		if (! $thumbnailSynced) {
-			return redirect()
-				->route('dashboard.items.index')
-				->with(
-					'warning',
-					'Item restored, but public thumbnail synchronization failed. '
-					. 'Please check the application log.'
-				);
 		}
 
 		return redirect()
@@ -1465,9 +1291,8 @@ class ItemController extends BaseController
 
 		// Permanently delete selected trashed items.
 		if ($action === 'force_delete') {
-			$deleted     = 0;
-			$failed      = 0;
-			$syncFailed  = 0;
+			$deleted = 0;
+			$failed  = 0;
 
 			foreach ($itemIds as $id) {
 				if (! $this->purgeItem($id)) {
@@ -1476,18 +1301,11 @@ class ItemController extends BaseController
 				}
 
 				$deleted++;
-
-				// The item no longer exists in the database.
-				// Synchronization must remove its public thumbnail copies.
-				if (! $this->thumbnailSynchronizer->sync((int) $id)) {
-					$syncFailed++;
-				}
 			}
 
-			if ($failed > 0 || $syncFailed > 0) {
+			if ($failed > 0) {
 				$message = $deleted . ' item(s) permanently deleted; '
-					. $failed . ' deletion(s) failed; '
-					. $syncFailed . ' thumbnail cleanup(s) failed.';
+					. $failed . ' deletion(s) failed.';
 
 				return redirect()
 					->back()
@@ -1554,32 +1372,12 @@ class ItemController extends BaseController
 				->with('error', 'Bulk action transaction failed.');
 		}
 
-		$syncFailed = 0;
-
-		foreach ($itemIds as $itemId) {
-			if (! $this->fileUploader->refreshThumbnail((int) $itemId)) {
-				$syncFailed++;
-			}
-		}
-
 		$messages = [
 			'restore' => 'Items restored.',
 			'publish' => 'Items published.',
 			'archive' => 'Items archived.',
 			'delete'  => 'Items deleted.',
 		];
-
-		if ($syncFailed > 0) {
-			return redirect()
-				->back()
-				->with(
-					'warning',
-					$messages[$action]
-					. ' However, public thumbnail synchronization failed for '
-					. $syncFailed
-					. ' item(s). Please check the application log.'
-				);
-		}
 
 		return redirect()
 			->back()
@@ -1595,18 +1393,6 @@ class ItemController extends BaseController
 			return redirect()
 				->back()
 				->with('error', 'Item not found in trash or deletion failed.');
-		}
-
-		$thumbnailSynced = $this->thumbnailSynchronizer->sync($id);
-
-		if (! $thumbnailSynced) {
-			return redirect()
-				->back()
-				->with(
-					'warning',
-					'Item permanently deleted, but public thumbnail cleanup failed. '
-					. 'Please check the application log.'
-				);
 		}
 
 		return redirect()

@@ -613,10 +613,8 @@ Variables passed:
 | `$metadataForms` | `array<string,string>` | Rendered metadata forms |
 | `$schemaUnavailable` | `bool` | Whether the stored schema is unavailable |
 | `$selectedSchema` | `string` | Selected metadata schema key |
-| `$manualCover` | `array<string,mixed>|null` | Current manual cover record |
-| `$coverImage` | `string|null` or cover display data | Cover representation used by the view |
-| `$canUseLibrary` | `bool` | Whether the user may select a cover from the Media Library |
-| `$coverUsageCount` | `int` | Number of active references to the selected cover object |
+| `$thumbnail` | `array{id,name,url,source,access,usage_count}|null` | The item's thumbnail as the user may see it, or `null`. `url` is a direct URL for a public thumbnail, otherwise the protected `media/{id}/{variant}` endpoint. `usage_count` counts the rows that use the same asset. |
+| `$canUseLibrary` | `bool` | Whether the user has `media.use` and may pick a thumbnail from the Media Gallery |
 | `$canLock` | `bool` | Whether the current user may manage the Item lock |
 | `$isLocked` | `bool` | Current Item lock state |
 | `$owners` | `array<int,array<string,mixed>>` | Assignable active user accounts, or empty array |
@@ -630,7 +628,7 @@ The edit workflow supports:
 - Keeping an existing inactive schema when it has not been changed.
 - Requiring an explicit active schema selection when the current schema is unavailable.
 - Selecting or removing a manual cover.
-- Selecting a cover from the Media Library when permitted.
+- Selecting a thumbnail from the Media Gallery when permitted (`media.use`).
 - Managing Item lock state when permitted.
 - Assigning an owner when permitted.
 
@@ -691,8 +689,7 @@ Variables passed:
 | `$item` | `array<string,mixed>` | Item record, including collection name when available |
 | `$files` | `array<int,array<string,mixed>>` | Associated file records |
 | `$counter` | `array<string,int>` | View, download, and like counters |
-| `$manualCover` | `array<string,mixed>|null` | Manual cover record |
-| `$coverImage` | `string|null` or cover display data | Cover representation used by the view |
+| `$thumbnail` | `array{id,name,url,source,access,usage_count}|null` | The item's thumbnail as the user may see it, or `null` |
 
 The counter structure:
 
@@ -857,7 +854,7 @@ Variables:
 | `$title` | `string` | Page heading |
 | `$item` | `array<string,mixed>` | Parent Item |
 
-The form submits an uploaded file as `file`, with `kind`, optional `is_primary`, and `access` for original or attachment files.
+The form submits an uploaded file as `file`, with `kind` (`original`, `attachment`, or `thumbnail`), optional `is_primary`, and `access`. A `thumbnail` upload becomes the item's thumbnail asset (it must be a JPEG, PNG, or WebP image); a file already stored as an original or attachment can never be converted to a thumbnail.
 
 Allowed access values:
 

@@ -34,8 +34,9 @@ class Storage extends BaseConfig
 
 		$this->disks = [
 			'local' => [
-				'driver' => 'local',
-				'root'   => WRITEPATH . 'uploads',
+				'driver'        => 'local',
+				'root'          => WRITEPATH . 'uploads',
+				'public_root'   => FCPATH . 'uploads',
 			],
 
 			's3' => [
@@ -51,6 +52,16 @@ class Storage extends BaseConfig
 					false
 				),
 				'prefix'                  => env('S3_PREFIX', ''),
+				// Public thumbnails: <prefix>/<public_prefix>/thumbnails/...
+				// (empty by default, so <prefix>/thumbnails/...).
+				'public_prefix'           => env('S3_PUBLIC_PREFIX', ''),
+				// Authenticated and private thumbnails live here, never in
+				// the public folder.
+				'protected_prefix'        => env('S3_PROTECTED_PREFIX', 'protected'),
+				// true: public thumbnails also get the "public-read" ACL, for
+				// providers that publish single objects instead of using a
+				// bucket policy. Default false: no ACL is ever sent.
+				'use_acl'                 => env('S3_USE_ACL', false),
 			],
 		];
 	}

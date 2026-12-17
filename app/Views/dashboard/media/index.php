@@ -15,7 +15,9 @@
 <?= $this->section('content') ?>
 
 <section>
-	<h1>Media Library</h1>
+	<h1>Media Gallery</h1>
+
+	<p><small>Thumbnails are uploaded from an item. Open a thumbnail to change its visibility or delete it.</small></p>
 
 	<form action="<?= url_to('dashboard.media.index') ?>" method="get">
 		<input

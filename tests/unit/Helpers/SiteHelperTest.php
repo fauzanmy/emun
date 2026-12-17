@@ -11,25 +11,15 @@ use CodeIgniter\Test\CIUnitTestCase;
  */
 final class SiteHelperTest extends CIUnitTestCase
 {
-	/** Temporary document root, so the test never writes into public/. */
-	private string $publicRoot;
-
 	protected function setUp(): void
 	{
 		parent::setUp();
 
 		helper('site');
-
-		$this->publicRoot = sys_get_temp_dir() . '/emun-helper-' . bin2hex(random_bytes(4));
-		mkdir($this->publicRoot . '/uploads/thumbnails', 0775, true);
 	}
 
 	protected function tearDown(): void
 	{
-		$this->removeDirectory($this->publicRoot . '/uploads/thumbnails');
-		@rmdir($this->publicRoot . '/uploads');
-		@rmdir($this->publicRoot);
-
 		setting()->flush();
 
 		parent::tearDown();
@@ -187,40 +177,98 @@ final class SiteHelperTest extends CIUnitTestCase
 	// OG image selection for items
 	// ------------------------------------------------------------------
 
-	public function testItemOgUsesThePublicThumbnailWhenTheFileExists(): void
+	/** @return array<string, mixed> */
+	private function thumbnailRow(string $access = 'public'): array
 	{
-		$name = bin2hex(random_bytes(16)) . '.webp';
-		$createdAt = '2026-12-09 10:00:00';
-		$this->createThumbnailFile(999999, $name, $createdAt);
+		$variants = [];
 
-		$og = site_item_og(
-			['id' => 999999],
-			[
-				'disk'        => 'local',
-				'stored_name' => $name,
-				'created_at'  => $createdAt,
-			],
-			$this->publicRoot
-		);
+		foreach (['s' => ['small', 300], 'm' => ['medium', 600], 'l' => ['large', 1200]] as $suffix => [$name, $width]) {
+			$variants[$name] = [
+				'path'   => 'thumbnails/2027/02/0123456789abcdef0123456789abcdef-' . $suffix . '.webp',
+				'width'  => $width,
+				'height' => intdiv($width, 2),
+				'size'   => 100,
+			];
+		}
 
-		$this->assertSame(base_url('uploads/thumbnails/2026/12/item-999999-' . pathinfo($name, PATHINFO_FILENAME) . '-s.' . pathinfo($name, PATHINFO_EXTENSION)), $og['image']);
-		$this->assertSame('summary', $og['card']);
-		$this->assertSame('article', $og['type']);
+		return [
+			'id'       => 5,
+			'item_id'  => 73,
+			'kind'     => 'thumbnail',
+			'disk'     => 'local',
+			'access'   => $access,
+			'path'     => $variants['large']['path'],
+			'metadata' => json_encode(['source' => 'generated', 'owner_id' => 1, 'variants' => $variants]),
+		];
 	}
 
-	public function testThumbnailUrlUsesYearMonthAndVariantMetadata(): void
+	public function testThumbnailUrlUsesTheRequestedVariant(): void
 	{
-		$url = site_thumbnail_url(73, [
-			'disk'        => 'local',
-			'stored_name' => '0123456789abcdef0123456789abcdef.webp',
-			'created_at'  => '2027-02-03 04:05:06',
-			'metadata'    => ['variant' => 'medium'],
-		]);
+		$url = site_thumbnail_url($this->thumbnailRow(), 'medium');
 
-		$this->assertSame(
-			base_url('uploads/thumbnails/2027/02/item-73-0123456789abcdef0123456789abcdef-m.webp'),
-			$url
-		);
+		$this->assertStringEndsWith('thumbnails/2027/02/0123456789abcdef0123456789abcdef-m.webp', $url);
+	}
+
+	public function testThumbnailHelpersReturnEmptyWithoutAThumbnail(): void
+	{
+		$this->assertSame('', site_thumbnail_url(null));
+		$this->assertSame('', site_thumbnail_srcset(null));
+		$this->assertSame('', site_thumbnail_dimension(null, 'width'));
+	}
+
+	/**
+	 * @dataProvider provideNonPublicAccess
+	 */
+	public function testThumbnailHelpersNeverExposeANonPublicThumbnail(string $access): void
+	{
+		$row = $this->thumbnailRow($access);
+
+		$this->assertSame('', site_thumbnail_url($row, 'large'));
+		$this->assertSame('', site_thumbnail_srcset($row));
+		$this->assertSame('', site_thumbnail_dimension($row, 'width'));
+	}
+
+	/** @return array<string, array{string}> */
+	public static function provideNonPublicAccess(): array
+	{
+		return ['authenticated' => ['authenticated'], 'private' => ['private']];
+	}
+
+	public function testThumbnailSrcsetListsOneCandidatePerWidth(): void
+	{
+		$srcset = site_thumbnail_srcset($this->thumbnailRow());
+
+		$this->assertStringContainsString(' 300w', $srcset);
+		$this->assertStringContainsString(' 600w', $srcset);
+		$this->assertStringContainsString(' 1200w', $srcset);
+		$this->assertSame(3, substr_count($srcset, 'w,') + 1);
+	}
+
+	public function testThumbnailDimensionComesFromTheVariant(): void
+	{
+		$row = $this->thumbnailRow();
+
+		$this->assertSame('1200', site_thumbnail_dimension($row, 'width', 'large'));
+		$this->assertSame('150', site_thumbnail_dimension($row, 'height', 'small'));
+		$this->assertSame('', site_thumbnail_dimension($row, 'depth'));
+	}
+
+	public function testThumbnailWithBrokenMetadataDoesNotBreakRendering(): void
+	{
+		$row = $this->thumbnailRow();
+		$row['metadata'] = 'not json';
+
+		$this->assertSame('', site_thumbnail_url($row));
+		$this->assertSame('', site_thumbnail_srcset($row));
+	}
+
+	public function testItemOgUsesThePublicLargeThumbnail(): void
+	{
+		$og = site_item_og(['id' => 73], $this->thumbnailRow());
+
+		$this->assertStringEndsWith('-l.webp', $og['image']);
+		$this->assertSame('summary', $og['card']);
+		$this->assertSame('article', $og['type']);
 	}
 
 	public function testItemOgFallsBackToSiteImageWithoutThumbnail(): void
@@ -231,69 +279,10 @@ final class SiteHelperTest extends CIUnitTestCase
 		$this->assertSame('summary_large_image', $og['card']);
 	}
 
-	public function testItemOgNeverExposesAFileThatIsNotPublic(): void
+	public function testItemOgNeverExposesAPrivateThumbnail(): void
 	{
-		// A thumbnail record whose file is not in the public folder.
-		$og = site_item_og(['id' => 999999], ['stored_name' => 'does-not-exist.webp'], $this->publicRoot);
+		$og = site_item_og(['id' => 73], $this->thumbnailRow('private'));
 
 		$this->assertStringEndsWith('themes/default/images/og-default.png', $og['image']);
-	}
-
-	public function testItemOgIgnoresPathTraversalInStoredName(): void
-	{
-		$og = site_item_og(['id' => 999999], ['stored_name' => '../../index.php'], $this->publicRoot);
-
-		$this->assertStringNotContainsString('index.php', $og['image']);
-		$this->assertStringEndsWith('themes/default/images/og-default.png', $og['image']);
-	}
-
-	private function createThumbnailFile(
-		int $itemId,
-		string $name,
-		string $createdAt
-	): void {
-		$relativePath = (new \App\Libraries\PublicThumbnailPath())
-			->relativePath($itemId, [
-				'stored_name' => $name,
-				'created_at'  => $createdAt,
-			], 'small');
-
-		$path = $this->publicRoot
-			. '/uploads/thumbnails/'
-			. $relativePath;
-
-		$directory = dirname($path);
-
-		if (! is_dir($directory)) {
-			mkdir($directory, 0775, true);
-		}
-
-		file_put_contents($path, 'x');
-	}
-
-
-	private function removeDirectory(string $directory): void
-	{
-		if (! is_dir($directory)) {
-			return;
-		}
-
-		$iterator = new \RecursiveIteratorIterator(
-			new \RecursiveDirectoryIterator(
-				$directory,
-				\FilesystemIterator::SKIP_DOTS
-			),
-			\RecursiveIteratorIterator::CHILD_FIRST
-		);
-
-		foreach ($iterator as $file) {
-			if ($file->isDir()) {
-				rmdir($file->getPathname());
-			} else {
-				unlink($file->getPathname());
-			}
-		}
-
-		rmdir($directory);
 	}
 }

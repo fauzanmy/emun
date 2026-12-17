@@ -83,7 +83,7 @@ The installer stores its installation state in `writable/`. Ensure the web serve
 Image uploads from the Dashboard are written beneath `public/uploads/`:
 
 - `public/uploads/site/` for the logo, favicon, and Open Graph image uploaded in Site Settings.
-- `public/uploads/thumbnails/` for public thumbnail copies.
+- `public/uploads/thumbnails/` for public thumbnails (local disk).
 
 PHP must be able to create and write these directories. If the web server user cannot write to `public/`, create `public/uploads/` in advance with the correct ownership.
 

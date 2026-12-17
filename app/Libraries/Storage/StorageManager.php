@@ -44,6 +44,10 @@ class StorageManager
 
 		$diskConfig = $this->getDiskConfig($name);
 
+		if (($diskConfig['driver'] ?? null) === 's3') {
+			$this->assertS3Configured($name, $diskConfig);
+		}
+
 		$driver = $diskConfig['driver'] ?? null;
 
 		if (! is_string($driver) || $driver === '') {
@@ -68,30 +72,41 @@ class StorageManager
 
 	/**
 	 * Get the configured default disk name.
+	 *
+	 * The configured disk is never replaced silently. An incomplete S3
+	 * configuration is reported when the disk is used (see disk()).
 	 */
 	public function defaultDiskName(): string
 	{
-		if ($this->config->default === 's3' && ! $this->isS3Configured()) {
-			return 'local';
-		}
-
 		return $this->config->default;
 	}
 
 	/**
-	 * A bucket and region are required to consider S3 configured.
+	 * A bucket and region are required to use an S3 disk.
 	 * Credentials may be supplied by the AWS SDK provider chain.
+	 *
+	 * @param array<string, mixed> $diskConfig
 	 */
-	private function isS3Configured(): bool
+	private function assertS3Configured(string $name, array $diskConfig): void
 	{
-		$disk = $this->config->disks['s3'] ?? null;
+		$missing = [];
 
-		return is_array($disk)
-			&& ($disk['driver'] ?? null) === 's3'
-			&& is_string($disk['bucket'] ?? null)
-			&& trim($disk['bucket']) !== ''
-			&& is_string($disk['region'] ?? null)
-			&& trim($disk['region']) !== '';
+		foreach (['bucket' => 'S3_BUCKET', 'region' => 'S3_REGION'] as $key => $env) {
+			if (! is_string($diskConfig[$key] ?? null) || trim($diskConfig[$key]) === '') {
+				$missing[] = $env;
+			}
+		}
+
+		if ($missing === []) {
+			return;
+		}
+
+		throw new RuntimeException(
+			'Storage disk "' . $name . '" is not configured. Set '
+			. implode(' and ', $missing) . ' in .env'
+			. ($name === $this->config->default ? ' (STORAGE_DEFAULT=' . $name . ')' : '')
+			. ', or change STORAGE_DEFAULT.'
+		);
 	}
 
 	/**
@@ -128,6 +143,7 @@ class StorageManager
 		array $diskConfig
 	): StorageInterface {
 		$root = $diskConfig['root'] ?? null;
+		$publicRoot = $diskConfig['public_root'] ?? null;
 
 		if (! is_string($root) || trim($root) === '') {
 			throw new RuntimeException(
@@ -135,7 +151,16 @@ class StorageManager
 			);
 		}
 
-		return new LocalStorage($root);
+		if (
+			$publicRoot !== null
+			&& (! is_string($publicRoot) || trim($publicRoot) === '')
+		) {
+			throw new RuntimeException(
+				'Local public storage root is invalid for disk: ' . $name
+			);
+		}
+
+		return new LocalStorage($root, $publicRoot);
 	}
 
 	/**
@@ -172,6 +197,6 @@ class StorageManager
 			);
 		}
 
-		$this->getDiskConfig($this->defaultDiskName());
+		$this->getDiskConfig($this->config->default);
 	}
 }

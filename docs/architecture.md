@@ -377,61 +377,16 @@ The `item_files` table stores the file kind, original/stored names, disk, relati
 Allowed kinds are:
 
 - `original` — uploaded source file.
-- `thumbnail` — generated thumbnail or manually uploaded cover image.
+- `thumbnail` — a thumbnail asset (generated or manually uploaded); see [Storage](storage.md#5-thumbnail-assets).
 - `attachment` — additional file associated with an Item.
 
-A manual cover is not a separate `preview` kind. Both manual and generated thumbnails use `kind = thumbnail`; `metadata.source` distinguishes `manual` from `generated`.
+Per-file access is stored in `item_files.access` for every kind (`public`, `authenticated`, `private`). For a thumbnail it is the visibility of the asset and is independent of the visibility of the item: a public item never publishes a private thumbnail.
 
-Per-file access is stored in `item_files.access` for `original` and `attachment` records. Supported values are `public`, `authenticated`, and `private`. Thumbnails are decorative assets and are not subject to this per-file policy; public thumbnail delivery still depends on the parent Item being published and its Collection being public.
-
-For supported raster images, metadata may contain `width`, `height`, and `format`. Thumbnail records also include `source`. Metadata is nullable and is not populated with image dimensions for non-image files.
+For supported raster images, metadata may contain `width`, `height`, and `format`. Thumbnail records keep `source`, `owner_id`, `source_file_id`, and `variants` in `metadata`. Metadata is nullable and is not populated with image dimensions for non-image files.
 
 ### Thumbnail delivery
 
-The master thumbnail remains on the storage disk recorded in `item_files`. A delivery copy is synchronized to `public/uploads/thumbnails/` only when the Item is published and its Collection is public. This public copy is generated output, not the authoritative master file.
-
-Use:
-
-```bash
-php spark thumbnails:sync
-```
-
-to rebuild or synchronize public thumbnail copies after a restore or when required.
-
-See [Storage and File Management](storage.md) for disk configuration, upload paths, thumbnail generation, and operational details.
-
----
-
-# Search Architecture
-
-The search engine operates on repository content.
-
-Search sources include:
-
-* Item titles
-* Collection names
-* Metadata fields
-* Tag names
-* Public repository content
-
-Search supports:
-
-* Filtering
-* Sorting
-* Pagination
-
----
-
-# Statistics Architecture
-
-Emun tracks repository activity through dedicated counters.
-
-Current counters:
-
-```text
-Views
-Downloads
-```
+Thumbnail objects live on the default storage disk. Public thumbnails are linked directly (web server, S3 public URL, or CDN); `authenticated` and `private` thumbnails are served by `media/{id}/{variant}` after a permission check. Nothing is copied or synchronized; the old `thumbnails:sync` command was removed. See [Storage](storage.md#6-thumbnail-delivery-and-visibility).
 
 Future counters:
 
@@ -501,7 +456,7 @@ app/Views/
 
 are never publicly accessible.
 
-Only published assets are exposed through public directories such as:
+Only public assets are exposed through public directories such as:
 
 ```text
 public/themes/

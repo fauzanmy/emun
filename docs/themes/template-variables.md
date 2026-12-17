@@ -352,7 +352,7 @@ For an item page, `$seo` contains:
 
 | Key | Value |
 |---|---|
-| `image` | The item's public thumbnail when its file exists, otherwise the site Open Graph image |
+| `image` | The `large` variant of the item's public thumbnail, otherwise the site Open Graph image |
 | `card` | `summary` with a thumbnail, `summary_large_image` otherwise |
 | `type` | `article` |
 
@@ -554,43 +554,34 @@ A CodeIgniter Pager instance used to render pagination links:
 
 ## Thumbnails
 
-A thumbnail is a record of the `item_files` table with `kind = thumbnail`. The controllers pick the preferred one for each item: a manually uploaded cover first, then a generated thumbnail.
+A thumbnail is a record of the `item_files` table with `kind = thumbnail`. One thumbnail can be used by many items. It holds three variants (`small`, `medium`, `large`) described in its `metadata`. Controllers pass only a **public** thumbnail to public pages, so a private or authenticated thumbnail is never present in theme variables.
 
 Where it appears:
 
 | Template | Variable |
 |---|---|
 | `home.php` | `$item['thumbnail']` in each `$recentItems` record |
-| `section.php` | `$item['thumbnail']` in each `$items` record |
+| `section.php`, `search.php`, `tag.php` | `$item['thumbnail']` in each `$items` record |
 | `page.php` | `$thumbnail` |
 
-The value is the `item_files` record, or `null` when the item has no thumbnail. The most useful fields are:
-
-| Field | Description |
-|---|---|
-| `id` | File ID |
-| `item_id` | Associated item ID |
-| `stored_name` | Stored filename, used to build the public URL |
-| `mime_type` | MIME type |
-| `metadata` | Nullable JSON metadata (`width`, `height`, `format`, `source`) |
+The value is the `item_files` record, or `null` when the item has no public thumbnail. Do not read its fields to build URLs; use the helpers below.
 
 ### Public URL
 
-Public thumbnail copies are served directly from `public/uploads/thumbnails/`. The default theme builds the URL like this:
-
 ```php
-<?php if (! empty($item['thumbnail'])) : ?>
+<?php if (site_thumbnail_url($item['thumbnail'] ?? null) !== '') : ?>
     <img
-        src="<?= esc(base_url(
-            'uploads/thumbnails/item-' . (int) $item['id'] . '-' . $item['thumbnail']['stored_name']
-        )) ?>"
+        src="<?= esc(site_thumbnail_url($item['thumbnail'])) ?>"
+        srcset="<?= esc(site_thumbnail_srcset($item['thumbnail'])) ?>"
+        width="<?= site_thumbnail_dimension($item['thumbnail'], 'width') ?>"
+        height="<?= site_thumbnail_dimension($item['thumbnail'], 'height') ?>"
         alt="<?= esc($item['title']) ?>"
         loading="lazy"
     >
 <?php endif ?>
 ```
 
-Public copies exist only for published items in public collections. See [Storage](../storage.md). Do not build thumbnail URLs from the record's `path` or `disk`, because the master file may be private or on remote storage.
+The helpers work with any storage disk and never read a file. A public thumbnail gets a direct URL (web server, S3 public URL or CDN). Never build a thumbnail URL from the record's `path` or `disk`. See [Storage](../storage.md).
 
 ---
 

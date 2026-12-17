@@ -144,106 +144,95 @@ if (! function_exists('site_tracking_code')) {
 }
 
 
+if (! function_exists('site_thumbnail_resolver')) {
+
+	/**
+	 * Shared URL resolver for theme helpers. It reads only the thumbnail
+	 * row and never touches storage, so rendering does no storage I/O.
+	 */
+	function site_thumbnail_resolver(): \App\Libraries\ThumbnailUrlResolver
+	{
+		static $resolver = null;
+
+		return $resolver ??= new \App\Libraries\ThumbnailUrlResolver(service('storage'));
+	}
+}
+
+if (! function_exists('site_thumbnail_public')) {
+
+	/** True when a row may be shown on a public page. */
+	function site_thumbnail_public(?array $thumbnail): bool
+	{
+		return $thumbnail !== null
+			&& ($thumbnail['kind'] ?? 'thumbnail') === 'thumbnail'
+			&& ($thumbnail['access'] ?? '') === 'public';
+	}
+}
+
 if (! function_exists('site_thumbnail_url')) {
 
 	/**
-	 * Build the public URL for a thumbnail variant.
+	 * URL of a thumbnail variant ('small', 'medium' or 'large').
 	 *
-	 * S3 files use their actual object path and optional S3 prefix.
-	 * Local files use the synchronized public thumbnail directory.
+	 * Returns '' when there is nothing safe to show: no thumbnail, a
+	 * thumbnail that is not public, or a storage problem. A public page
+	 * never fails because of its thumbnail.
 	 *
-	 * Invalid legacy local thumbnail paths gracefully fall back
-	 * to the site logo instead of breaking public pages.
+	 * @param array<string, mixed>|null $thumbnail Row of kind=thumbnail
 	 */
-	function site_thumbnail_url(
-		int $itemId,
-		array $file,
-		string $variant = 'small'
-	): string {
-		$storageManager = service('storage');
-		$diskName = trim((string) ($file['disk'] ?? ''));
-
-		if ($diskName === '') {
-			$diskName = $storageManager->defaultDiskName();
-		}
-
-		if ($diskName === 's3') {
-			$objectPath = trim((string) ($file['path'] ?? ''));
-
-			if ($objectPath === '') {
-				throw new \InvalidArgumentException(
-					'Thumbnail S3 object path is empty.'
-				);
-			}
-
-			$publicUrl = $storageManager->disk('s3')->publicUrl($objectPath);
-
-			if ($publicUrl === null) {
-				throw new \RuntimeException(
-					'S3_PUBLIC_URL is required for public S3 thumbnails.'
-				);
-			}
-
-			return $publicUrl;
+	function site_thumbnail_url(?array $thumbnail, string $variant = 'small'): string
+	{
+		if (! site_thumbnail_public($thumbnail)) {
+			return '';
 		}
 
 		try {
-			$relative = (new \App\Libraries\PublicThumbnailPath())
-				->relativePath(
-					$itemId,
-					$file,
-					$variant === 'small' ? null : $variant
-				);
-		} catch (\InvalidArgumentException $e) {
-			log_message(
-				'warning',
-				'Invalid local thumbnail path for item {itemId}: {msg}',
-				[
-					'itemId' => $itemId,
-					'msg'    => $e->getMessage(),
-				]
-			);
+			return site_thumbnail_resolver()->url($thumbnail, $variant) ?? '';
+		} catch (\Throwable $e) {
+			log_message('warning', 'Thumbnail URL failed: {message}', ['message' => $e->getMessage()]);
 
-			return site_logo_url();
+			return '';
 		}
-
-		return base_url('uploads/thumbnails/' . $relative);
 	}
 }
 
 if (! function_exists('site_thumbnail_dimension')) {
 
-	/** Return a validated intrinsic dimension from image metadata. */
-	function site_thumbnail_dimension(array $file, string $dimension): string
+	/** Intrinsic 'width' or 'height' of a thumbnail variant, or ''. */
+	function site_thumbnail_dimension(?array $thumbnail, string $dimension, string $variant = 'small'): string
 	{
-		if (! in_array($dimension, ['width', 'height'], true)) return '';
-		$metadata = \App\Models\ItemFileModel::decodeMetadata($file['metadata'] ?? null);
-		$value = (int) ($metadata[$dimension] ?? 0);
-		return $value > 0 ? (string) $value : '';
+		if (! site_thumbnail_public($thumbnail)) {
+			return '';
+		}
+
+		try {
+			$value = site_thumbnail_resolver()->dimension($thumbnail, $variant, $dimension);
+		} catch (\Throwable) {
+			return '';
+		}
+
+		return $value !== null ? (string) $value : '';
 	}
 }
 
 if (! function_exists('site_thumbnail_srcset')) {
 
-	/** Build a responsive srcset from variants already selected by ItemFileModel. */
-	function site_thumbnail_srcset(int $itemId, array $thumbnail): string
+	/** Responsive srcset with one candidate per variant width, or ''. */
+	function site_thumbnail_srcset(?array $thumbnail): string
 	{
-		$variants = $thumbnail['variants'] ?? ['small' => $thumbnail];
-		$entries = [];
-		foreach (['small', 'medium', 'large'] as $variant) {
-			$file = $variants[$variant] ?? null;
-			if (! is_array($file) || empty($file['stored_name'])) continue;
-			$metadata = \App\Models\ItemFileModel::decodeMetadata($file['metadata'] ?? null);
-			$width = (int) ($metadata['width'] ?? 0);
-			if ($width < 1) continue;
-			// A small source may produce equal-width variants; keep one candidate per descriptor.
-			$entries[$width] = site_thumbnail_url($itemId, $file, $variant) . ' ' . $width . 'w';
+		if (! site_thumbnail_public($thumbnail)) {
+			return '';
 		}
-		ksort($entries, SORT_NUMERIC);
-		return implode(', ', array_values($entries));
+
+		try {
+			return site_thumbnail_resolver()->srcset($thumbnail);
+		} catch (\Throwable $e) {
+			log_message('warning', 'Thumbnail srcset failed: {message}', ['message' => $e->getMessage()]);
+
+			return '';
+		}
 	}
 }
-
 
 if (! function_exists('site_item_og')) {
 
@@ -251,79 +240,20 @@ if (! function_exists('site_item_og')) {
 	 * SEO data for a public item page.
 	 *
 	 * Call this only after the item passed the public visibility checks.
+	 * The thumbnail is used only when it is public; otherwise the site
+	 * image is used. No storage I/O.
 	 *
 	 * @param array<string, mixed>      $item
 	 * @param array<string, mixed>|null $thumbnail
 	 *
 	 * @return array{image: string, card: string, type: string}
 	 */
-	function site_item_og(
-		array $item,
-		?array $thumbnail,
-		?string $publicPath = null
-	): array {
-		if ($thumbnail !== null && ! empty($thumbnail['stored_name'])) {
-			try {
-				$itemId = (int) ($item['id'] ?? 0);
+	function site_item_og(array $item, ?array $thumbnail): array
+	{
+		$url = site_thumbnail_url($thumbnail, 'large');
 
-				$thumbnailUrl = site_thumbnail_url(
-					$itemId,
-					$thumbnail
-				);
-
-				$storageManager = service('storage');
-				$diskName = trim((string) ($thumbnail['disk'] ?? ''));
-				if ($diskName === '') {
-					$diskName = $storageManager->defaultDiskName();
-				}
-
-				if ($diskName === 's3') {
-					$objectPath = trim((string) ($thumbnail['path'] ?? ''));
-					$disk = $storageManager->disk('s3');
-					if ($objectPath === '' || $disk->publicUrl($objectPath) === null) {
-						throw new \RuntimeException('S3_PUBLIC_URL is required for public S3 thumbnails.');
-					}
-					$isPublic = $disk->exists($objectPath);
-				} else {
-					// Local storage: verify the synchronized public copy.
-					$relative = (new \App\Libraries\PublicThumbnailPath())
-						->relativePath($itemId, $thumbnail);
-
-					$localPath = rtrim(
-						$publicPath ?? FCPATH,
-						'/\\'
-					)
-						. DIRECTORY_SEPARATOR
-						. 'uploads'
-						. DIRECTORY_SEPARATOR
-						. 'thumbnails'
-						. DIRECTORY_SEPARATOR
-						. str_replace(
-							'/',
-							DIRECTORY_SEPARATOR,
-							$relative
-						);
-
-					$isPublic = is_file($localPath);
-				}
-
-				if ($isPublic) {
-					return [
-						'image' => $thumbnailUrl,
-						'card'  => 'summary',
-						'type'  => 'article',
-					];
-				}
-			} catch (\Throwable $e) {
-				log_message(
-					'warning',
-					'Unable to verify public thumbnail for item {itemId}: {message}',
-					[
-						'itemId'  => $item['id'] ?? 0,
-						'message' => $e->getMessage(),
-					]
-				);
-			}
+		if ($url !== '') {
+			return ['image' => $url, 'card' => 'summary', 'type' => 'article'];
 		}
 
 		return [

@@ -87,6 +87,9 @@ Vagrantfile
 /writable/uploads/*
 !/writable/uploads/index.html
 
+/writable/media-import/
+/writable/media-migrate/
+
 /writable/debugbar/*
 !/writable/debugbar/index.html
 

@@ -6,6 +6,8 @@ use DateTimeInterface;
 use InvalidArgumentException;
 use League\Flysystem\Filesystem;
 use League\Flysystem\Local\LocalFilesystemAdapter;
+use League\Flysystem\UnixVisibility\PortableVisibilityConverter;
+use League\Flysystem\Visibility;
 use RuntimeException;
 
 /**
@@ -19,8 +21,13 @@ class LocalStorage implements StorageInterface
 
 	private string $root;
 
-	public function __construct(string $root)
-	{
+	private ?Filesystem $publicFilesystem = null;
+	private ?string $publicRoot = null;
+
+	public function __construct(
+		string $root,
+		?string $publicRoot = null
+	) {
 		$root = rtrim($root, DIRECTORY_SEPARATOR);
 
 		if ($root === '') {
@@ -58,6 +65,69 @@ class LocalStorage implements StorageInterface
 		$adapter = new LocalFilesystemAdapter($this->root);
 
 		$this->filesystem = new Filesystem($adapter);
+
+		if ($publicRoot !== null && trim($publicRoot) !== '') {
+			$publicRoot = rtrim($publicRoot, DIRECTORY_SEPARATOR);
+
+			if (
+				! is_dir($publicRoot)
+				&& ! mkdir($publicRoot, 0755, true)
+				&& ! is_dir($publicRoot)
+			) {
+				throw new RuntimeException(
+					'Unable to create public storage root: ' . $publicRoot
+				);
+			}
+
+			$realPublicRoot = realpath($publicRoot);
+
+			if (
+				$realPublicRoot === false
+				|| ! is_dir($realPublicRoot)
+			) {
+				throw new RuntimeException(
+					'Invalid public storage root: ' . $publicRoot
+				);
+			}
+
+			if (! is_writable($realPublicRoot)) {
+				throw new RuntimeException(
+					'Public storage root is not writable: ' . $realPublicRoot
+				);
+			}
+
+			$rootPrefix = rtrim(
+				$this->root,
+				DIRECTORY_SEPARATOR
+			) . DIRECTORY_SEPARATOR;
+
+			$publicRootPrefix = rtrim(
+				$realPublicRoot,
+				DIRECTORY_SEPARATOR
+			) . DIRECTORY_SEPARATOR;
+
+			if (
+				$realPublicRoot === $this->root
+				|| str_starts_with($publicRootPrefix, $rootPrefix)
+				|| str_starts_with($rootPrefix, $publicRootPrefix)
+			) {
+				throw new InvalidArgumentException(
+					'Public storage root and protected storage root must be separate directories.'
+				);
+			}
+
+			$this->publicRoot = $realPublicRoot;
+
+			$publicAdapter = new LocalFilesystemAdapter(
+				$this->publicRoot,
+				PortableVisibilityConverter::fromArray([
+					'file' => ['public' => 0644, 'private' => 0600],
+					'dir'  => ['public' => 0755, 'private' => 0700],
+				], Visibility::PUBLIC)
+			);
+
+			$this->publicFilesystem = new Filesystem($publicAdapter);
+		}
 	}
 
 	public function writeStream(
@@ -84,11 +154,38 @@ class LocalStorage implements StorageInterface
 			);
 		}
 
-		$this->filesystem->writeStream(
-			$path,
-			$stream,
-			$config
-		);
+		$visibility = $config['visibility'] ?? 'private';
+
+		$isPublicThumbnail = $visibility === 'public'
+			&& $this->isThumbnailPath($path);
+
+		if ($isPublicThumbnail && $this->publicFilesystem === null) {
+			throw new RuntimeException(
+				'Public storage root is not configured.'
+			);
+		}
+
+		$filesystem = $isPublicThumbnail
+			? $this->publicFilesystem
+			: $this->filesystem;
+
+		// Original files and non-thumbnail files must never be public.
+		$config['visibility'] = $isPublicThumbnail
+			? 'public'
+			: 'private';
+
+		$filesystem->writeStream($path, $stream, $config);
+
+		$otherFilesystem = $isPublicThumbnail
+			? $this->filesystem
+			: $this->publicFilesystem;
+
+		if (
+			$otherFilesystem !== null
+			&& $otherFilesystem->fileExists($path)
+		) {
+			$otherFilesystem->delete($path);
+		}
 	}
 
 	/**
@@ -98,9 +195,9 @@ class LocalStorage implements StorageInterface
 	{
 		$path = $this->normalizePath($path);
 
-		$this->assertNoSymlinkPath($path);
+		$filesystem = $this->filesystemForExistingPath($path);
 
-		return $this->filesystem->readStream($path);
+		return $filesystem->readStream($path);
 	}
 
 	/**
@@ -115,6 +212,13 @@ class LocalStorage implements StorageInterface
 		if ($this->filesystem->fileExists($path)) {
 			$this->filesystem->delete($path);
 		}
+
+		if (
+			$this->publicFilesystem !== null
+			&& $this->publicFilesystem->fileExists($path)
+		) {
+			$this->publicFilesystem->delete($path);
+		}
 	}
 
 	/**
@@ -126,7 +230,12 @@ class LocalStorage implements StorageInterface
 
 		$this->assertNoSymlinkPath($path);
 
-		return $this->filesystem->fileExists($path);
+		if ($this->filesystem->fileExists($path)) {
+			return true;
+		}
+
+		return $this->publicFilesystem !== null
+			&& $this->publicFilesystem->fileExists($path);
 	}
 
 	/**
@@ -136,9 +245,8 @@ class LocalStorage implements StorageInterface
 	{
 		$path = $this->normalizePath($path);
 
-		$this->assertNoSymlinkPath($path);
-
-		return $this->filesystem->mimeType($path);
+		return $this->filesystemForExistingPath($path)
+			->mimeType($path);
 	}
 
 	/**
@@ -148,9 +256,8 @@ class LocalStorage implements StorageInterface
 	{
 		$path = $this->normalizePath($path);
 
-		$this->assertNoSymlinkPath($path);
-
-		return $this->filesystem->fileSize($path);
+		return $this->filesystemForExistingPath($path)
+			->fileSize($path);
 	}
 
 	/**
@@ -178,26 +285,45 @@ class LocalStorage implements StorageInterface
 	{
 		$path = $this->normalizePath($path);
 
-		$absolutePath = $this->root
-			. DIRECTORY_SEPARATOR
-			. str_replace('/', DIRECTORY_SEPARATOR, $path);
-
-		$realPath = realpath($absolutePath);
-
-		if ($realPath === false || ! is_file($realPath)) {
+		if ($this->containsSymlink($path, $this->root)) {
 			return null;
 		}
 
-		$rootPrefix = rtrim(
-			$this->root,
-			DIRECTORY_SEPARATOR
-		) . DIRECTORY_SEPARATOR;
-
-		if (! str_starts_with($realPath, $rootPrefix)) {
+		if (
+			$this->publicRoot !== null
+			&& $this->containsSymlink($path, $this->publicRoot)
+		) {
 			return null;
 		}
 
-		return $realPath;
+		$roots = [$this->root];
+
+		if ($this->publicRoot !== null) {
+			$roots[] = $this->publicRoot;
+		}
+
+		foreach ($roots as $root) {
+			$absolutePath = $root
+				. DIRECTORY_SEPARATOR
+				. str_replace('/', DIRECTORY_SEPARATOR, $path);
+
+			$realPath = realpath($absolutePath);
+
+			if ($realPath === false || ! is_file($realPath)) {
+				continue;
+			}
+
+			$rootPrefix = rtrim(
+				$root,
+				DIRECTORY_SEPARATOR
+			) . DIRECTORY_SEPARATOR;
+
+			if (str_starts_with($realPath, $rootPrefix)) {
+				return $realPath;
+			}
+		}
+
+		return null;
 	}
 
 	/**
@@ -208,14 +334,91 @@ class LocalStorage implements StorageInterface
 	public function setVisibility(string $path, string $visibility): void
 	{
 		$path = $this->normalizePath($path);
-		$this->assertNoSymlinkPath($path);
-		$this->filesystem->setVisibility($path, $visibility);
+
+		if (! in_array($visibility, ['public', 'authenticated', 'private'], true)) {
+			throw new InvalidArgumentException(
+				'Invalid storage visibility: ' . $visibility
+			);
+		}
+
+		$isPublic = $visibility === 'public';
+
+		if ($isPublic && ! $this->isThumbnailPath($path)) {
+			throw new InvalidArgumentException(
+				'Only thumbnail files can have public visibility.'
+			);
+		}
+
+		if ($isPublic && $this->publicFilesystem === null) {
+			throw new RuntimeException(
+				'Public storage root is not configured.'
+			);
+		}
+
+		$sourceFilesystem = $this->filesystemForExistingPath($path);
+
+		$targetFilesystem = $isPublic
+			? $this->publicFilesystem
+			: $this->filesystem;
+
+		$targetVisibility = $isPublic ? 'public' : 'private';
+
+		if ($sourceFilesystem === $targetFilesystem) {
+			$sourceFilesystem->setVisibility(
+				$path,
+				$targetVisibility
+			);
+
+			$otherFilesystem = $isPublic
+				? $this->filesystem
+				: $this->publicFilesystem;
+
+			if (
+				$otherFilesystem !== null
+				&& $otherFilesystem->fileExists($path)
+			) {
+				$otherFilesystem->delete($path);
+			}
+
+			return;
+		}
+
+		$stream = $sourceFilesystem->readStream($path);
+
+		try {
+			$targetFilesystem->writeStream(
+				$path,
+				$stream,
+				['visibility' => $targetVisibility]
+			);
+		} finally {
+			if (is_resource($stream)) {
+				fclose($stream);
+			}
+		}
+
+		$sourceFilesystem->delete($path);
 	}
 
 	public function publicUrl(string $path): ?string
 	{
-		$this->normalizePath($path);
-		return null;
+		$path = $this->normalizePath($path);
+
+		if (
+			$this->publicRoot === null
+			|| ! $this->isThumbnailPath($path)
+		) {
+			return null;
+		}
+
+		helper('url');
+
+		$encodedPath = implode(
+			'/',
+			array_map('rawurlencode', explode('/', $path))
+		);
+
+		return base_url('uploads/' . $encodedPath);
 	}
 
 	private function normalizePath(string $path): string
@@ -249,12 +452,50 @@ class LocalStorage implements StorageInterface
 		return implode('/', $segments);
 	}
 
+	private function isThumbnailPath(string $path): bool
+	{
+		return str_starts_with($path, 'thumbnails/');
+	}
+
+	/**
+	 * Resolve the filesystem containing an existing file.
+	 *
+	 * Protected storage is checked first.
+	 */
+	private function filesystemForExistingPath(
+		string $path,
+		bool $required = true
+	): ?Filesystem {
+		$this->assertNoSymlinkPath($path);
+
+		if ($this->filesystem->fileExists($path)) {
+			return $this->filesystem;
+		}
+
+		if (
+			$this->publicFilesystem !== null
+			&& $this->publicFilesystem->fileExists($path)
+		) {
+			return $this->publicFilesystem;
+		}
+
+		if ($required) {
+			throw new RuntimeException(
+				'Storage file does not exist: ' . $path
+			);
+		}
+
+		return null;
+	}
+
 	/**
 	 * Check whether any path segment is a symbolic link.
 	 */
-	private function containsSymlink(string $path): bool
-	{
-		$current = $this->root;
+	private function containsSymlink(
+		string $path,
+		string $root
+	): bool {
+		$current = $root;
 
 		foreach (explode('/', $path) as $segment) {
 			$current .= DIRECTORY_SEPARATOR . $segment;
@@ -272,7 +513,16 @@ class LocalStorage implements StorageInterface
 	 */
 	private function assertNoSymlinkPath(string $path): void
 	{
-		if ($this->containsSymlink($path)) {
+		if ($this->containsSymlink($path, $this->root)) {
+			throw new RuntimeException(
+				'Storage path must not contain symbolic links.'
+			);
+		}
+
+		if (
+			$this->publicRoot !== null
+			&& $this->containsSymlink($path, $this->publicRoot)
+		) {
 			throw new RuntimeException(
 				'Storage path must not contain symbolic links.'
 			);

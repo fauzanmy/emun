@@ -234,8 +234,8 @@ Prioritas implementasi:
 - Reuse `ItemModel`.
 - Reuse `ItemFileModel`.
 - Reuse mekanisme penyimpanan file yang sudah ada.
-- Reuse `ThumbnailGenerator`.
-- Reuse mekanisme manual cover.
+- Reuse `ThumbnailService`.
+- Reuse mekanisme manual thumbnail (`ItemThumbnailManager`).
 - Pertahankan route naming yang konsisten.
 - Hindari Service, Entity, Helper, atau Library baru kecuali benar-benar diperlukan.
 
