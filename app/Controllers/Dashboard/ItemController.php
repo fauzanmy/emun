@@ -18,7 +18,7 @@ use App\Models\CollectionModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 
 use App\Libraries\ItemThumbnailManager;
-use App\Libraries\ItemFileUploader;
+use App\Libraries\Files\ItemFileUploader;
 use App\Libraries\ItemPolicy;
 use App\Libraries\ItemPurger;
 use App\Libraries\Items\ItemBulkActionService;

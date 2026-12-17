@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Libraries;
+namespace App\Libraries\Files;
 
 /**
  * Safe Content-Disposition header value for stored files.
