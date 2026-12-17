@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Libraries;
+namespace App\Libraries\Media;
 
 use App\Libraries\Storage\StorageManager;
 use App\Libraries\Thumbnails\ThumbnailService;

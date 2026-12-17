@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\ItemFiles;
 
-use App\Libraries\MediaMigrator;
+use App\Libraries\Media\MediaMigrator;
 use App\Libraries\Storage\StorageManager;
 use App\Libraries\Thumbnails\ThumbnailService;
 use App\Models\ItemFileModel;
