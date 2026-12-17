@@ -2,11 +2,12 @@
 
 declare(strict_types=1);
 
-namespace App\Libraries;
+namespace App\Libraries\SiteAssets;
 
 use CodeIgniter\HTTP\Files\UploadedFile;
 use GdImage;
 use Throwable;
+use App\Libraries\Themes\ThemeManager;
 
 /**
  * Handles upload, processing, resolving and removal of site assets:

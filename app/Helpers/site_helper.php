@@ -8,7 +8,7 @@
  * base_url(), so root and subdirectory installs both work.
  */
 
-use App\Libraries\SiteAssetManager;
+use App\Libraries\SiteAssets\SiteAssetManager;
 
 if (! function_exists('site_assets')) {
 

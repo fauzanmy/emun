@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Libraries;
+namespace Tests\Unit\Libraries\Themes;
 
-use App\Libraries\ThemeManager;
+use App\Libraries\Themes\ThemeManager;
 use CodeIgniter\Test\CIUnitTestCase;
 
 final class TestableThemeManager extends ThemeManager

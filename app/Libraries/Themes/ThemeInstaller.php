@@ -1,6 +1,6 @@
 <?php
 
-namespace App\Libraries;
+namespace App\Libraries\Themes;
 
 use CodeIgniter\HTTP\Files\UploadedFile;
 use RecursiveDirectoryIterator;

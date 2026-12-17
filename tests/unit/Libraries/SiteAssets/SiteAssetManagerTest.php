@@ -2,10 +2,10 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Libraries;
+namespace Tests\Unit\Libraries\SiteAssets;
 
-use App\Libraries\SiteAssetException;
-use App\Libraries\SiteAssetManager;
+use App\Libraries\SiteAssets\SiteAssetException;
+use App\Libraries\SiteAssets\SiteAssetManager;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use CodeIgniter\Test\CIUnitTestCase;
 use PHPUnit\Framework\Attributes\DataProvider;
