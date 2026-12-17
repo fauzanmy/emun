@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Libraries;
+namespace Tests\Unit\Libraries\Items;
 
-use App\Libraries\ItemPolicy;
+use App\Libraries\Items\ItemPolicy;
 use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Test\CIUnitTestCase;
 use Config\Services;

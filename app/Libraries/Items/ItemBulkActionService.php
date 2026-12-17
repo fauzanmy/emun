@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace App\Libraries\Items;
 
-use App\Libraries\ItemPolicy;
-use App\Libraries\ItemPurger;
 use App\Libraries\Metadata\MetadataService;
 use App\Models\CollectionModel;
 use App\Models\ItemModel;

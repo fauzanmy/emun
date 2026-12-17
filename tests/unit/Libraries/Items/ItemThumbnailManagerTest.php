@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Libraries;
+namespace Tests\Unit\Libraries\Items;
 
-use App\Libraries\ItemThumbnailManager;
+use App\Libraries\Items\ItemThumbnailManager;
 use App\Libraries\Thumbnails\ThumbnailService;
 use App\Models\ItemFileModel;
 use App\Models\ItemModel;

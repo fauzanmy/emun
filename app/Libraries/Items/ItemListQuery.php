@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Libraries\Items;
 
-use App\Libraries\ItemPolicy;
 use App\Models\ItemModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\Pager\Pager;

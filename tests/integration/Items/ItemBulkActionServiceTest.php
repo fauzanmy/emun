@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Integration\Items;
 
-use App\Libraries\ItemPurger;
+use App\Libraries\Items\ItemPurger;
 use App\Libraries\Items\ItemBulkActionService;
 use App\Libraries\Metadata\MetadataService;
 use CodeIgniter\Exceptions\PageNotFoundException;
