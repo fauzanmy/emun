@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Libraries;
+namespace Tests\Unit\Libraries\Thumbnails;
 
-use App\Libraries\ThumbnailAccessService as Access;
+use App\Libraries\Thumbnails\ThumbnailAccessService as Access;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Libraries;
 
+use App\Libraries\Thumbnails\ThumbnailAccessService;
+use App\Libraries\Thumbnails\ThumbnailService;
+use App\Libraries\Thumbnails\ThumbnailUrlResolver;
 use App\Models\ItemFileModel;
 use CodeIgniter\Pager\Pager;
 

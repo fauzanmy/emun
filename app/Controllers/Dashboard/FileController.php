@@ -9,7 +9,7 @@ use App\Libraries\ContentDisposition;
 use App\Libraries\FileAccessService;
 use App\Libraries\ItemFileUploader;
 use App\Libraries\ItemPolicy;
-use App\Libraries\ThumbnailService;
+use App\Libraries\Thumbnails\ThumbnailService;
 use CodeIgniter\HTTP\RedirectResponse;
 use CodeIgniter\HTTP\ResponseInterface;
 use App\Models\ItemCounterModel;

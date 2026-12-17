@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Libraries;
+namespace App\Libraries\Thumbnails;
 
 use App\Libraries\Storage\S3Storage;
 use App\Libraries\Storage\StorageManager;

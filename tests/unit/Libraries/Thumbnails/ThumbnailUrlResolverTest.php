@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Libraries;
+namespace Tests\Unit\Libraries\Thumbnails;
 
 use App\Libraries\Storage\StorageInterface;
 use App\Libraries\Storage\StorageManager;
-use App\Libraries\ThumbnailUrlResolver;
+use App\Libraries\Thumbnails\ThumbnailUrlResolver;
 use CodeIgniter\Test\CIUnitTestCase;
 use DateTimeInterface;
 use PHPUnit\Framework\Attributes\DataProvider;

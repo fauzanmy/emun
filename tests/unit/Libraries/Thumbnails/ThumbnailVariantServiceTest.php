@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace Tests\Unit\Libraries;
+namespace Tests\Unit\Libraries\Thumbnails;
 
 use App\Libraries\Images\ImageProcessingSettings;
 use App\Libraries\Storage\LocalStorage;
 use App\Libraries\Storage\StorageInterface;
 use App\Libraries\Storage\StorageManager;
-use App\Libraries\ThumbnailService;
-use App\Libraries\ThumbnailVariantService;
+use App\Libraries\Thumbnails\ThumbnailService;
+use App\Libraries\Thumbnails\ThumbnailVariantService;
 use CodeIgniter\Test\CIUnitTestCase;
 use Config\Storage;
 use DateTimeInterface;

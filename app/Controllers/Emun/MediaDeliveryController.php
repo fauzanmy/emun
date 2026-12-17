@@ -5,9 +5,9 @@ declare(strict_types=1);
 namespace App\Controllers\Emun;
 
 use App\Controllers\BaseController;
-use App\Libraries\ThumbnailAccessService;
-use App\Libraries\ThumbnailService;
-use App\Libraries\ThumbnailUrlResolver;
+use App\Libraries\Thumbnails\ThumbnailAccessService;
+use App\Libraries\Thumbnails\ThumbnailService;
+use App\Libraries\Thumbnails\ThumbnailUrlResolver;
 use App\Models\ItemFileModel;
 use CodeIgniter\HTTP\ResponseInterface;
 use DateTimeImmutable;

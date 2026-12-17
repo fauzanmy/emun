@@ -6,6 +6,7 @@ namespace App\Libraries;
 
 use App\Libraries\Storage\StorageInterface;
 use App\Libraries\Storage\StorageManager;
+use App\Libraries\Thumbnails\ThumbnailService;
 use App\Models\ItemFileModel;
 use InvalidArgumentException;
 use RuntimeException;

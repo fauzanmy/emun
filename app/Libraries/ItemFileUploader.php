@@ -7,6 +7,7 @@ namespace App\Libraries;
 use App\Libraries\Images\ImageMetadataExtractor;
 use App\Libraries\Storage\StorageInterface;
 use App\Libraries\Storage\StorageManager;
+use App\Libraries\Thumbnails\ThumbnailService;
 use App\Models\ItemFileModel;
 use App\Models\ItemModel;
 use CodeIgniter\HTTP\Files\UploadedFile;

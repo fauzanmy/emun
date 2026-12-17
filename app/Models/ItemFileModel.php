@@ -86,7 +86,7 @@ class ItemFileModel extends Model
 			$metadata = self::decodeMetadata($row['metadata'] ?? null);
 
 			// Rows still in the v0.7.4 shape are not renderable.
-			if (\App\Libraries\ThumbnailService::isThumbnailPath((string) $row['path']) && isset($metadata['variants'])) {
+			if (\App\Libraries\Thumbnails\ThumbnailService::isThumbnailPath((string) $row['path']) && isset($metadata['variants'])) {
 				$result[$itemId] = $row;
 			}
 		}

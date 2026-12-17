@@ -7,7 +7,7 @@ namespace Tests\Integration\ItemFiles;
 use App\Libraries\MediaCleaner;
 use App\Libraries\MediaMigrator;
 use App\Libraries\Storage\StorageManager;
-use App\Libraries\ThumbnailService;
+use App\Libraries\Thumbnails\ThumbnailService;
 use App\Models\ItemFileModel;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;

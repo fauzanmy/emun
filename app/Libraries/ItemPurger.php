@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Libraries;
 
 use App\Libraries\Storage\StorageManager;
+use App\Libraries\Thumbnails\ThumbnailService;
 use App\Models\ItemCounterModel;
 use App\Models\ItemFileModel;
 use App\Models\ItemModel;

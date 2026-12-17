@@ -35,7 +35,7 @@ use Config\ItemTypes;
 
 use App\Libraries\Storage\StorageManager;
 
-use App\Libraries\ThumbnailService;
+use App\Libraries\Thumbnails\ThumbnailService;
 
 class ItemController extends BaseController
 {

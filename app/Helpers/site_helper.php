@@ -150,11 +150,11 @@ if (! function_exists('site_thumbnail_resolver')) {
 	 * Shared URL resolver for theme helpers. It reads only the thumbnail
 	 * row and never touches storage, so rendering does no storage I/O.
 	 */
-	function site_thumbnail_resolver(): \App\Libraries\ThumbnailUrlResolver
+	function site_thumbnail_resolver(): \App\Libraries\Thumbnails\ThumbnailUrlResolver
 	{
 		static $resolver = null;
 
-		return $resolver ??= new \App\Libraries\ThumbnailUrlResolver(service('storage'));
+		return $resolver ??= new \App\Libraries\Thumbnails\ThumbnailUrlResolver(service('storage'));
 	}
 }
 

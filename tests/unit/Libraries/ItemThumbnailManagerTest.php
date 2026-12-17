@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Libraries;
 
 use App\Libraries\ItemThumbnailManager;
-use App\Libraries\ThumbnailService;
+use App\Libraries\Thumbnails\ThumbnailService;
 use App\Models\ItemFileModel;
 use App\Models\ItemModel;
 use CodeIgniter\HTTP\Files\UploadedFile;

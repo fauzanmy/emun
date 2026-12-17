@@ -6,7 +6,7 @@ namespace Tests\Integration\ItemFiles;
 
 use App\Libraries\ItemFileUploader;
 use App\Libraries\Storage\StorageManager;
-use App\Libraries\ThumbnailService;
+use App\Libraries\Thumbnails\ThumbnailService;
 use App\Models\ItemFileModel;
 use CodeIgniter\HTTP\Files\UploadedFile;
 use CodeIgniter\Test\CIUnitTestCase;
