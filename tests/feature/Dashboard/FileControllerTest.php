@@ -441,6 +441,56 @@ final class FileControllerTest extends CIUnitTestCase
 		$this->assertNull($this->fetchFile($fileId));
 	}
 
+	public function testOwnerDeletesTheirPrivateFileWithoutPrivateAccess(): void
+	{
+		$editor = $this->createUser('editor');
+		$itemId = $this->createItem($editor->id);
+		$fileId = $this->createFile($itemId, ['access' => 'private']);
+
+		$response = $this->postAs($editor, "dash/files/{$fileId}/delete");
+
+		$response->assertSessionHas('success', 'File deleted successfully.');
+		$this->assertNull($this->fetchFile($fileId));
+	}
+
+	public function testAnotherOwnersPrivateFileCannotBeDeletedWithoutPrivateAccess(): void
+	{
+		$owner  = $this->createUser('author');
+		$editor = $this->createUser('editor');
+		$fileId = $this->createFile($this->createItem($owner->id), ['access' => 'private']);
+		$path   = $this->fetchFile($fileId)['path'];
+
+		$response = $this->postAs($editor, "dash/files/{$fileId}/delete");
+
+		$response->assertStatus(403);
+		$this->assertSame(self::DENIED_BODY, $response->response()->getBody());
+		$this->assertNotNull($this->fetchFile($fileId));
+		$this->assertTrue($this->objectExists($path));
+	}
+
+	public function testAnotherOwnersPrivateFileCanBeDeletedWithPrivateAccess(): void
+	{
+		$owner  = $this->createUser('author');
+		$admin  = $this->createUser('admin');
+		$fileId = $this->createFile($this->createItem($owner->id), ['access' => 'private']);
+
+		$response = $this->postAs($admin, "dash/files/{$fileId}/delete");
+
+		$response->assertSessionHas('success', 'File deleted successfully.');
+		$this->assertNull($this->fetchFile($fileId));
+	}
+
+	public function testAnotherOwnersPublicFileCanStillBeDeletedByTheAllScope(): void
+	{
+		$owner  = $this->createUser('author');
+		$editor = $this->createUser('editor');
+		$fileId = $this->createFile($this->createItem($owner->id), ['access' => 'public']);
+
+		$this->postAs($editor, "dash/files/{$fileId}/delete");
+
+		$this->assertNull($this->fetchFile($fileId));
+	}
+
 	public function testDeleteOfAnotherOwnersFileIsNotFound(): void
 	{
 		$owner  = $this->createUser('author');

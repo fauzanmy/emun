@@ -28,12 +28,15 @@ class FileController extends BaseController
 
 	protected ItemPolicy $policy;
 
+	protected FileAccessService $fileAccess;
+
 	public function __construct()
 	{
 		$this->fileModel    = new ItemFileModel();
 		$this->itemModel    = new ItemModel();
 		$this->fileUploader = new ItemFileUploader();
 		$this->policy       = new ItemPolicy();
+		$this->fileAccess   = new FileAccessService();
 	}
 
 	/**
@@ -88,14 +91,15 @@ class FileController extends BaseController
 
 	/**
 	 * Edit and update refuse, in this order: a private file without
-	 * private access, a locked item, a thumbnail row.
+	 * private access (403), a locked item, a thumbnail row.
 	 *
 	 * @param array<string, mixed> $file
 	 * @param array<string, mixed> $item
 	 */
 	private function denyFileChange(array $file, array $item): ?ResponseInterface
 	{
-		$denied = $this->denyUnlessAllowed($file) ?? $this->denyIfLocked($item);
+		$denied = $this->denyUnlessAllowed($this->fileAccess->decideDashboard($file))
+			?? $this->denyIfLocked($item);
 
 		if ($denied !== null || ($file['kind'] ?? '') !== ThumbnailService::KIND) {
 			return $denied;
@@ -107,14 +111,12 @@ class FileController extends BaseController
 	}
 
 	/**
-	 * Return a 403 response when the current user may not open or modify
-	 * this file, or null when access is allowed.
-	 *
-	 * @param array<string, mixed> $file
+	 * Return a 403 response unless the FileAccessService decision allows
+	 * the request, or null when it does.
 	 */
-	private function denyUnlessAllowed(array $file): ?ResponseInterface
+	private function denyUnlessAllowed(string $decision): ?ResponseInterface
 	{
-		if ((new FileAccessService())->decideDashboard($file) === FileAccessService::ALLOW) {
+		if ($decision === FileAccessService::ALLOW) {
 			return null;
 		}
 
@@ -418,7 +420,7 @@ class FileController extends BaseController
 	{
 		[$file] = $this->findAccessibleFile($id);
 
-		return $this->denyUnlessAllowed($file)
+		return $this->denyUnlessAllowed($this->fileAccess->decideDashboard($file))
 			?? (new StoredFileResponder())->view($file, $this->response);
 	}
 
@@ -429,7 +431,7 @@ class FileController extends BaseController
 	{
 		[$file] = $this->findAccessibleFile($id);
 
-		return $this->denyUnlessAllowed($file)
+		return $this->denyUnlessAllowed($this->fileAccess->decideDashboard($file))
 			?? (new StoredFileResponder())->download($file, $this->response);
 	}
 
@@ -440,10 +442,11 @@ class FileController extends BaseController
 	{
 		[$file, $item] = $this->findAccessibleFile($id);
 
-		$locked = $this->denyIfLocked($item);
+		$denied = $this->denyUnlessAllowed($this->fileAccess->decideDashboardDelete($file, $item))
+			?? $this->denyIfLocked($item);
 
-		if ($locked !== null) {
-			return $locked;
+		if ($denied !== null) {
+			return $denied;
 		}
 
 		try {

@@ -369,4 +369,75 @@ final class FileAccessServiceTest extends CIUnitTestCase
 			$this->service->decideDashboard($this->file(['access' => 'private']))
 		);
 	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| decideDashboardDelete
+	|--------------------------------------------------------------------------
+	*/
+
+	public function testDeleteAllowsTheItemOwnerWithoutPrivateAccess(): void
+	{
+		$this->actAs(['files.manage.all'], 10);
+
+		$this->assertSame(
+			FileAccessService::ALLOW,
+			$this->service->decideDashboardDelete($this->file(['access' => 'private']), $this->item(['owner_id' => 10]))
+		);
+	}
+
+	public function testDeleteDeniesAnotherOwnersPrivateFileWithoutPrivateAccess(): void
+	{
+		$this->actAs(['files.manage.all'], 20);
+
+		$this->assertSame(
+			FileAccessService::DENY,
+			$this->service->decideDashboardDelete($this->file(['access' => 'private']), $this->item(['owner_id' => 10]))
+		);
+	}
+
+	public function testDeleteAllowsAnotherOwnersPrivateFileWithPrivateAccess(): void
+	{
+		$this->actAs(['files.manage.all', 'files.access.private'], 20);
+
+		$this->assertSame(
+			FileAccessService::ALLOW,
+			$this->service->decideDashboardDelete($this->file(['access' => 'private']), $this->item(['owner_id' => 10]))
+		);
+	}
+
+	public function testDeleteAllowsAnotherOwnersNonPrivateFilesAndThumbnails(): void
+	{
+		$this->actAs(['files.manage.all'], 20);
+		$item = $this->item(['owner_id' => 10]);
+
+		foreach ([
+			$this->file(['access' => 'public']),
+			$this->file(['access' => 'authenticated']),
+			$this->file(['kind' => 'thumbnail', 'access' => 'private']),
+		] as $file) {
+			$this->assertSame(FileAccessService::ALLOW, $this->service->decideDashboardDelete($file, $item));
+		}
+	}
+
+	public function testDeleteTreatsAnUnknownAccessValueAsPrivate(): void
+	{
+		$this->actAs(['files.manage.all'], 20);
+
+		$this->assertSame(
+			FileAccessService::DENY,
+			$this->service->decideDashboardDelete($this->file(['access' => 'secret']), $this->item(['owner_id' => 10]))
+		);
+	}
+
+	public function testDeleteNeverMatchesAMissingOwner(): void
+	{
+		// A user id of 0 must not count as owning an item without owner.
+		$this->actAs(['files.manage.all'], 0);
+
+		$this->assertSame(
+			FileAccessService::DENY,
+			$this->service->decideDashboardDelete($this->file(['access' => 'private']), $this->item(['owner_id' => 0]))
+		);
+	}
 }
