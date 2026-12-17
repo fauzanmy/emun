@@ -61,6 +61,8 @@ class ItemController extends BaseController
 
 	protected ItemWriter $writer;
 
+	protected ItemPolicy $policy;
+
 	// Constructor
 	public function __construct()
 	{
@@ -87,6 +89,8 @@ class ItemController extends BaseController
 		);
 
 		$this->writer = new ItemWriter($this->itemModel);
+
+		$this->policy = new ItemPolicy();
 	}
 
 	public function initController(
@@ -96,17 +100,11 @@ class ItemController extends BaseController
 	) {
 		parent::initController($request, $response, $logger);
 
-		$this->input = new ItemInputResolver($this->request, $this->collectionModel);
-	}
-
-	/**
-	 * Read a POST field as a trimmed string. Non-string input becomes ''.
-	 */
-	private function postString(string $key): string
-	{
-		$value = $this->request->getPost($key);
-
-		return is_string($value) ? trim($value) : '';
+		$this->input = new ItemInputResolver(
+			$this->request,
+			$this->collectionModel,
+			$this->policy
+		);
 	}
 
 	/**
@@ -134,6 +132,91 @@ class ItemController extends BaseController
 	}
 
 	/**
+	 * The redirect for a failed ItemWriter save, or null when it saved.
+	 *
+	 * @param array{id: int}|array{errors: array<string, string>}|array{error: string} $result
+	 */
+	private function saveFailure(array $result): ?RedirectResponse
+	{
+		if (isset($result['errors'])) {
+			return $this->backWithErrors($result['errors']);
+		}
+
+		if (isset($result['error'])) {
+			return $this->backWithError($result['error']);
+		}
+
+		return null;
+	}
+
+	/**
+	 * Load an item the current user may edit.
+	 *
+	 * Returns a redirect to the item page when only its lock stands in the
+	 * way, so the user learns why.
+	 *
+	 * @return array<string, mixed>|RedirectResponse
+	 *
+	 * @throws PageNotFoundException When the item does not exist or is
+	 *                               outside the user's edit scope.
+	 */
+	private function findEditableItem(int $id): array|RedirectResponse
+	{
+		$item = $this->itemModel->find($id);
+
+		if (! $item || ! $this->policy->canEdit($item, true)) {
+			throw PageNotFoundException::forPageNotFound();
+		}
+
+		if (! $this->policy->canEdit($item)) {
+			return redirect()
+				->route('dashboard.items.show', [$id])
+				->with('error', 'This item is locked and can only be edited by a manager.');
+		}
+
+		return $item;
+	}
+
+	/**
+	 * The item columns that store and update fill from the same fields.
+	 *
+	 * @param array{metadata: array<string, mixed>, schema: array<string, mixed>} $preparedMetadata
+	 * @param array<string, mixed>|null $item The item being updated, or null for a new one.
+	 *
+	 * @return array<string, mixed>
+	 */
+	private function itemFields(
+		?int $collectionId,
+		int $ownerId,
+		string $status,
+		string $schemaKey,
+		array $preparedMetadata,
+		?array $item = null
+	): array {
+		$title       = $this->input->string('title');
+		$description = $this->input->string('description');
+
+		return [
+			'collection_id'    => $collectionId,
+			'owner_id'         => $ownerId,
+			'title'            => $title,
+			'description'      => $description !== '' ? $description : null,
+			'slug'             => $this->itemModel->generateUniqueSlug(
+				$title,
+				$item === null ? null : (int) $item['id']
+			),
+			'item_type'        => config(ItemTypes::class)->resolve(
+				$this->request->getPost('item_type'),
+				$item === null ? 'document' : (string) $item['item_type']
+			),
+			'status'           => $status,
+			'metadata_schema'  => $schemaKey,
+			'metadata_version' => (int) $preparedMetadata['schema']['version'],
+			'metadata'         => $this->metadataService->encode($preparedMetadata['metadata']),
+		];
+	}
+
+	/**
 	 * Return all available Emun accounts as item owners.
 	 *
 	 * @return array<int, array{id: int, username: string}>
@@ -156,27 +239,6 @@ class ItemController extends BaseController
 	{
 		return auth()->user()->can('items.assign_owner');
 	}
-
-	/**
-	 * Ensure the current user has the required permission.
-	 */
-	private function requirePermission(string $permission): void
-	{
-		if (! auth()->user()->can($permission)) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-	}
-
-	/**
-	 * Ensure the item belongs to the current user's accessible scope.
-	 */
-	private function assertItemAccess(array $item): void
-	{
-		if (! (new ItemPolicy())->canView($item)) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-	}
-
 
 	/**
 	 * Validate an optional file upload for the item.
@@ -264,7 +326,7 @@ class ItemController extends BaseController
 	// Store
 	public function store(): RedirectResponse
 	{
-		$selectedSchema = $this->postString('metadata_schema');
+		$selectedSchema = $this->input->string('metadata_schema');
 
 		$schema = $this->schemaManager->getActive($selectedSchema);
 
@@ -300,9 +362,7 @@ class ItemController extends BaseController
 			]);
 		}
 
-		$title           = $this->postString('title');
-		$description     = $this->postString('description');
-		$requestedStatus = $this->postString('status');
+		$requestedStatus = $this->input->string('status');
 
 		$status = $this->input->status(
 			$requestedStatus !== '' ? $requestedStatus : 'draft'
@@ -325,29 +385,24 @@ class ItemController extends BaseController
 			return $this->backWithErrors($tags['errors']);
 		}
 
-		$result = $this->writer->create([
-			'ulid'             => generate_ulid(),
-			'collection_id'    => $collectionId,
-			'created_by'       => auth()->id(),
-			'owner_id'         => $owner['owner_id'],
-			'title'            => $title,
-			'description'      => $description !== '' ? $description : null,
-			'slug'             => $this->itemModel->generateUniqueSlug($title),
-			'item_type'        => config(ItemTypes::class)->resolve(
-				$this->request->getPost('item_type')
+		$result = $this->writer->create(
+			[
+				'ulid'       => generate_ulid(),
+				'created_by' => auth()->id(),
+			] + $this->itemFields(
+				$collectionId,
+				$owner['owner_id'],
+				$status,
+				$selectedSchema,
+				$preparedMetadata
 			),
-			'status'           => $status,
-			'metadata_schema'  => $selectedSchema,
-			'metadata_version' => (int) $preparedMetadata['schema']['version'],
-			'metadata'         => $this->metadataService->encode($preparedMetadata['metadata']),
-		], $tags['tag_ids']);
+			$tags['tag_ids']
+		);
 
-		if (isset($result['errors'])) {
-			return $this->backWithErrors($result['errors']);
-		}
+		$failure = $this->saveFailure($result);
 
-		if (isset($result['error'])) {
-			return $this->backWithError($result['error']);
+		if ($failure !== null) {
+			return $failure;
 		}
 
 		$itemId = $result['id'];
@@ -390,22 +445,10 @@ class ItemController extends BaseController
 	// Edit
 	public function edit(int $id): string|RedirectResponse
 	{
-		$item = $this->itemModel->find($id);
+		$item = $this->findEditableItem($id);
 
-		if (! $item) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-
-		$policy = new ItemPolicy();
-
-		if (! $policy->canEdit($item, true)) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-
-		if (! $policy->canEdit($item)) {
-			return redirect()
-				->route('dashboard.items.show', [$id])
-				->with('error', 'This item is locked and can only be edited by a manager.');
+		if ($item instanceof RedirectResponse) {
+			return $item;
 		}
 
 		$config = config(ItemTypes::class);
@@ -444,8 +487,8 @@ class ItemController extends BaseController
 			'selectedTags'  	=> $selectedTags,
 			'thumbnail'        => $thumbnail,
 			'canUseLibrary'    => $canUseLibrary,
-			'canLock'          => $policy->canLock(),
-			'isLocked'         => $policy->isLocked($item),
+			'canLock'          => $this->policy->canLock(),
+			'isLocked'         => $this->policy->isLocked($item),
 			'owners' => $this->canAssignOwner()
 				? $this->getOwnerAccounts()
 				: [],
@@ -468,9 +511,7 @@ class ItemController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		if (! (new ItemPolicy())->canView($item)) {
-			throw PageNotFoundException::forPageNotFound();
-		}
+		$this->policy->authorizeView($item);
 
 		$thumbnail = $this->thumbnailManager->dashboardThumbnail($id);
 
@@ -499,26 +540,14 @@ class ItemController extends BaseController
 	// Update
 	public function update(int $id): RedirectResponse
 	{
-		$item = $this->itemModel->find($id);
+		$item = $this->findEditableItem($id);
 
-		if (! $item) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-
-		$policy = new ItemPolicy();
-
-		if (! $policy->canEdit($item, true)) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-
-		if (! $policy->canEdit($item)) {
-			return redirect()
-				->route('dashboard.items.show', [$id])
-				->with('error', 'This item is locked and can only be edited by a manager.');
+		if ($item instanceof RedirectResponse) {
+			return $item;
 		}
 
 		$currentSchema  = (string) ($item['metadata_schema'] ?? 'general');
-		$selectedSchema = $this->postString('metadata_schema');
+		$selectedSchema = $this->input->string('metadata_schema');
 
 		if ($selectedSchema === '') {
 			$selectedSchema = $currentSchema;
@@ -548,10 +577,10 @@ class ItemController extends BaseController
 			return $this->backWithErrors($owner['errors']);
 		}
 
-		$collectionValue = $this->postString('collection_id');
+		$collectionValue = $this->input->string('collection_id');
 		$collectionId    = $this->input->collectionId();
 		$status          = $this->input->status(
-			$this->postString('status'),
+			$this->input->string('status'),
 			(string) $item['status']
 		);
 
@@ -593,38 +622,26 @@ class ItemController extends BaseController
 			return $this->backWithErrors($tags['errors']);
 		}
 
-		$title       = $this->postString('title');
-		$description = $this->postString('description');
-
-		$data = [
-			'collection_id'    => $collectionId,
-			'owner_id'         => $owner['owner_id'],
-			'title'            => $title,
-			'description'      => $description !== '' ? $description : null,
-			'slug'             => $this->itemModel->generateUniqueSlug($title, $id),
-			'item_type'        => config(ItemTypes::class)->resolve(
-				$this->request->getPost('item_type'),
-				(string) $item['item_type']
-			),
-			'status'           => $status,
-			'metadata_schema'  => $selectedSchema,
-			'metadata_version' => (int) $preparedMetadata['schema']['version'],
-			'metadata'         => $this->metadataService->encode($preparedMetadata['metadata']),
-		];
+		$data = $this->itemFields(
+			$collectionId,
+			$owner['owner_id'],
+			$status,
+			$selectedSchema,
+			$preparedMetadata,
+			$item
+		);
 
 		// Only lock managers may change the lock; others keep it untouched.
-		if ($policy->canLock()) {
+		if ($this->policy->canLock()) {
 			$data['is_locked'] = (bool) $this->request->getPost('is_locked');
 		}
 
-		$result = $this->writer->update($id, $data, $tags['tag_ids']);
+		$failure = $this->saveFailure(
+			$this->writer->update($id, $data, $tags['tag_ids'])
+		);
 
-		if (isset($result['errors'])) {
-			return $this->backWithErrors($result['errors']);
-		}
-
-		if (isset($result['error'])) {
-			return $this->backWithError($result['error']);
+		if ($failure !== null) {
+			return $failure;
 		}
 
 		$outcome = $this->thumbnailManager->apply(
@@ -644,7 +661,7 @@ class ItemController extends BaseController
 	// Delete
 	public function delete(int $id): RedirectResponse
 	{
-		$this->requirePermission('items.delete');
+		$this->policy->authorize('items.delete');
 
 		$model = new ItemModel();
 		$item = $model->find($id);
@@ -653,7 +670,7 @@ class ItemController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$this->assertItemAccess($item);
+		$this->policy->authorizeView($item);
 
 		if (! $model->delete($id)) {
 			return redirect()
@@ -669,7 +686,7 @@ class ItemController extends BaseController
 	// Restore
 	public function restore(int $id): RedirectResponse
 	{
-		$this->requirePermission('items.restore');
+		$this->policy->authorize('items.restore');
 
 		$model = new ItemModel();
 
@@ -681,7 +698,7 @@ class ItemController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$this->assertItemAccess($item);
+		$this->policy->authorizeView($item);
 
 		$updated = $model
 			->protect(false)
@@ -703,10 +720,10 @@ class ItemController extends BaseController
 	// Bulk
 	public function bulk(): RedirectResponse
 	{
-		$this->requirePermission('items.bulk');
+		$this->policy->authorize('items.bulk');
 
 		$outcome = $this->bulkActions->run(
-			$this->postString('action'),
+			$this->input->string('action'),
 			$this->request->getPost('items')
 		);
 
@@ -718,7 +735,7 @@ class ItemController extends BaseController
 	// Force Delete
 	public function forceDelete(int $id): RedirectResponse
 	{
-		$this->requirePermission('items.force_delete');
+		$this->policy->authorize('items.force_delete');
 
 		if (! $this->bulkActions->purgeTrashed($id)) {
 			return redirect()

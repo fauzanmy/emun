@@ -6,6 +6,7 @@ namespace Tests\Unit\Libraries\Items;
 
 use App\Libraries\Items\ItemPolicy;
 use CodeIgniter\Database\BaseBuilder;
+use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\Test\CIUnitTestCase;
 use Config\Services;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -229,5 +230,47 @@ final class ItemPolicyTest extends CIUnitTestCase
 		$builder->expects($this->never())->method('where');
 
 		$this->assertFalse($this->policy->scopeViewable($builder));
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| authorize / authorizeView
+	|--------------------------------------------------------------------------
+	*/
+
+	public function testAuthorizePassesWithPermission(): void
+	{
+		$this->actAs(['items.delete'], 10);
+
+		$this->policy->authorize('items.delete');
+
+		$this->addToAssertionCount(1);
+	}
+
+	public function testAuthorizeThrowsNotFoundWithoutPermission(): void
+	{
+		$this->actAs(['items.view.all'], 10);
+
+		$this->expectException(PageNotFoundException::class);
+
+		$this->policy->authorize('items.delete');
+	}
+
+	public function testAuthorizeViewPassesForOwnItem(): void
+	{
+		$this->actAs(['items.view.own'], 10);
+
+		$this->policy->authorizeView($this->item());
+
+		$this->addToAssertionCount(1);
+	}
+
+	public function testAuthorizeViewThrowsNotFoundOutsideScope(): void
+	{
+		$this->actAs(['items.view.own'], 99);
+
+		$this->expectException(PageNotFoundException::class);
+
+		$this->policy->authorizeView($this->item());
 	}
 }

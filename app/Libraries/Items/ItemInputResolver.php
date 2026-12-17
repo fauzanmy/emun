@@ -18,12 +18,15 @@ use CodeIgniter\HTTP\IncomingRequest;
 final class ItemInputResolver
 {
 	private CollectionModel $collections;
+	private ItemPolicy $policy;
 
 	public function __construct(
 		private IncomingRequest $request,
-		?CollectionModel $collections = null
+		?CollectionModel $collections = null,
+		?ItemPolicy $policy = null
 	) {
 		$this->collections = $collections ?? new CollectionModel();
+		$this->policy      = $policy ?? new ItemPolicy();
 	}
 
 	/**
@@ -112,9 +115,9 @@ final class ItemInputResolver
 		}
 
 		if ($requestedStatus === 'published') {
-			$this->requirePermission('items.publish');
+			$this->policy->authorize('items.publish');
 		} elseif ($currentStatus === 'published' || $requestedStatus === 'archived') {
-			$this->requirePermission('items.unpublish');
+			$this->policy->authorize('items.unpublish');
 		}
 
 		return $requestedStatus;
@@ -144,12 +147,5 @@ final class ItemInputResolver
 		}
 
 		return ['tag_ids' => $tagIds];
-	}
-
-	private function requirePermission(string $permission): void
-	{
-		if (! auth()->user()->can($permission)) {
-			throw PageNotFoundException::forPageNotFound();
-		}
 	}
 }

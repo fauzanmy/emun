@@ -73,7 +73,7 @@ final class ItemBulkActionService
 			return $this->outcome('error', 'Invalid bulk action.');
 		}
 
-		$this->requirePermission(self::ACTION_PERMISSIONS[$action]);
+		$this->policy->authorize(self::ACTION_PERMISSIONS[$action]);
 
 		$itemIds = $this->normalizeIds($submittedIds);
 
@@ -128,18 +128,9 @@ final class ItemBulkActionService
 			return false;
 		}
 
-		if (! $this->policy->canView($item)) {
-			throw PageNotFoundException::forPageNotFound();
-		}
+		$this->policy->authorizeView($item);
 
 		return $this->purger->purge($id);
-	}
-
-	private function requirePermission(string $permission): void
-	{
-		if (! auth()->user()->can($permission)) {
-			throw PageNotFoundException::forPageNotFound();
-		}
 	}
 
 	/**

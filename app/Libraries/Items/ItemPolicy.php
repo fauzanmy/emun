@@ -6,6 +6,7 @@ namespace App\Libraries\Items;
 
 use CodeIgniter\BaseModel;
 use CodeIgniter\Database\BaseBuilder;
+use CodeIgniter\Exceptions\PageNotFoundException;
 
 /**
  * Central authorization for dashboard item operations.
@@ -14,9 +15,38 @@ use CodeIgniter\Database\BaseBuilder;
  * - "all" permissions apply to every item and are not bound by locks.
  * - "own" permissions apply only to items owned by the current user and
  *   are blocked while the item is locked.
+ *
+ * Refusals are 404s, so a user cannot tell a forbidden item or action
+ * apart from a missing one.
  */
 class ItemPolicy
 {
+	/**
+	 * Require a permission from the current user.
+	 *
+	 * @throws PageNotFoundException When the user lacks it.
+	 */
+	public function authorize(string $permission): void
+	{
+		if (! auth()->user()->can($permission)) {
+			throw PageNotFoundException::forPageNotFound();
+		}
+	}
+
+	/**
+	 * Require that the current user may view the item.
+	 *
+	 * @param array<string, mixed> $item
+	 *
+	 * @throws PageNotFoundException When the item is outside the user's scope.
+	 */
+	public function authorizeView(array $item): void
+	{
+		if (! $this->canView($item)) {
+			throw PageNotFoundException::forPageNotFound();
+		}
+	}
+
 	/**
 	 * @param array<string, mixed> $item
 	 */
