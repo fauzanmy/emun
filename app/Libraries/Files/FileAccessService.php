@@ -105,6 +105,27 @@ class FileAccessService
 	}
 
 	/**
+	 * Dashboard delete decision.
+	 *
+	 * Like decideDashboard(), except that the owner of the parent item may
+	 * always delete its files, private ones included. A manager without
+	 * files.access.private cannot delete another owner's private file.
+	 *
+	 * @param array<string, mixed> $file
+	 * @param array<string, mixed> $item The parent item.
+	 */
+	public function decideDashboardDelete(array $file, array $item): string
+	{
+		$userId = (int) auth()->id();
+
+		if ($userId > 0 && (int) ($item['owner_id'] ?? 0) === $userId) {
+			return self::ALLOW;
+		}
+
+		return $this->decideDashboard($file);
+	}
+
+	/**
 	 * Unknown or missing values fail closed as private.
 	 *
 	 * @param array<string, mixed> $file

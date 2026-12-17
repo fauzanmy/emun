@@ -200,7 +200,7 @@ Missing or unrecognized access values are treated as `private` (fail-closed).
 
 The `thumbnail` kind is intentionally excluded from per-file access control. Thumbnails are decorative UI assets: they are always stored with public access semantics and are delivered through the public thumbnail synchronization mechanism. The synchronizer still publishes a thumbnail copy only when its parent Item is published and belongs to a public Collection. Do not store confidential source documents as thumbnails.
 
-The public file endpoints enforce both the parent Item/Collection visibility and the file's access policy. Knowing a file ID or URL does not bypass these checks. Dashboard file management is a separate authorization path and requires the relevant `files.manage.all` or `files.manage.own` permission.
+The public file endpoints enforce both the parent Item/Collection visibility and the file's access policy. Knowing a file ID or URL does not bypass these checks. Dashboard file management is a separate authorization path and requires the relevant `files.manage.all` or `files.manage.own` permission. In the dashboard, opening or editing a `private` file also requires `files.access.private`; deleting one requires `files.access.private` or ownership of the parent Item.
 
 
 ### Image metadata

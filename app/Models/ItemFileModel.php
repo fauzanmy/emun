@@ -95,6 +95,20 @@ class ItemFileModel extends Model
 	}
 
 	/**
+	 * Unmark every other primary original of the item, so that
+	 * $keepFileId stays the only one.
+	 */
+	public function clearOtherPrimaryOriginals(int $itemId, int $keepFileId): bool
+	{
+		return $this->builder()
+			->where('item_id', $itemId)
+			->where('kind', 'original')
+			->where('id !=', $keepFileId)
+			->where('is_primary', true)
+			->update(['is_primary' => false]) !== false;
+	}
+
+	/**
 	 * Build a stable key for a physical object identity.
 	 */
 	public static function objectKey(string $disk, string $path): string

@@ -5,6 +5,7 @@ namespace App\Controllers\Emun;
 use App\Controllers\BaseController;
 use App\Libraries\Files\ContentDisposition;
 use App\Libraries\Files\FileAccessService;
+use App\Libraries\Files\FileNames;
 use App\Models\CollectionModel;
 use App\Models\ItemCounterModel;
 use App\Models\ItemFileModel;
@@ -87,9 +88,7 @@ class DownloadController extends BaseController
 				throw PageNotFoundException::forPageNotFound();
 			}
 
-			$filename = $this->sanitizeDownloadFilename(
-				$file['original_name'] ?? 'download'
-			);
+			$filename = FileNames::sanitize($file['original_name'] ?? 'download', 'download');
 
 			$localPath = $disk->localPath($path);
 
@@ -163,24 +162,5 @@ class DownloadController extends BaseController
 
 			return $this->response->setStatusCode(503);
 		}
-	}
-
-	/**
-	 * Sanitize a filename for download responses.
-	 */
-	private function sanitizeDownloadFilename(string $filename): string
-	{
-		$filename = str_replace('\\', '/', $filename);
-		$filename = basename($filename);
-
-		$filename = preg_replace(
-			'/[\x00-\x1F\x7F]/',
-			'',
-			$filename
-		) ?? '';
-
-		$filename = trim($filename);
-
-		return $filename !== '' ? $filename : 'download';
 	}
 }

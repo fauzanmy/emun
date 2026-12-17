@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries\Thumbnails;
 
+use App\Libraries\Files\MimeDetector;
 use App\Libraries\Storage\StorageInterface;
 use App\Libraries\Storage\StorageManager;
 use App\Models\ItemFileModel;
@@ -305,7 +306,7 @@ class ThumbnailService
 	): int {
 		$this->assertAccess($access);
 
-		if (! in_array($this->detectMime($localPath), self::IMAGE_MIME_TYPES, true)) {
+		if (! in_array(MimeDetector::detect($localPath), self::IMAGE_MIME_TYPES, true)) {
 			throw new RuntimeException('Thumbnails must be JPEG, PNG, or WebP.');
 		}
 
@@ -468,13 +469,6 @@ class ThumbnailService
 	private function variants(): ThumbnailVariantService
 	{
 		return $this->variants ??= new ThumbnailVariantService($this->storage);
-	}
-
-	private function detectMime(string $path): string
-	{
-		$mime = is_file($path) ? finfo_file(finfo_open(FILEINFO_MIME_TYPE), $path) : false;
-
-		return is_string($mime) ? $mime : '';
 	}
 
 	/**
