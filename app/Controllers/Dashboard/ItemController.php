@@ -18,6 +18,8 @@ use App\Libraries\ItemThumbnailManager;
 use App\Libraries\ItemFileUploader;
 use App\Libraries\ItemPolicy;
 use App\Libraries\ItemPurger;
+use App\Libraries\Items\ItemListFilters;
+use App\Libraries\Items\ItemListQuery;
 
 use App\Libraries\Metadata\MetadataSchemaManager;
 use App\Libraries\Metadata\MetadataService;
@@ -262,153 +264,23 @@ class ItemController extends BaseController
 	// Index
 	public function index(): string
 	{
-		$getString = static function (mixed $value): string {
-			return is_string($value) ? trim($value) : '';
-		};
+		$filters = ItemListFilters::fromRequest($this->request);
+		$query   = new ItemListQuery();
 
-		$keyword      = $getString($this->request->getGet('q'));
-		$collectionId = (int) $getString($this->request->getGet('collection'));
-		$status       = $getString($this->request->getGet('status'));
-		$sort         = $getString($this->request->getGet('sort'));
-		$view         = $getString($this->request->getGet('view'));
-
-		$isTrashView  = $view === 'trash';
-
-		/*
-		|--------------------------------------------------------------------------
-		| Main Query — instance sendiri, tidak di-share
-		|--------------------------------------------------------------------------
-		*/
-
-		$model = new ItemModel();
-
-		$user      = auth()->user();
-		$canViewAll = $user->can('items.view.all');
-
-		if (! $canViewAll) {
-			if (! $user->can('items.view.own')) {
-				throw \CodeIgniter\Exceptions\PageNotFoundException::forPageNotFound();
-			}
-
-			$model->where('items.owner_id', auth()->id());
-		}
-
-		if ($isTrashView) {
-			$model->onlyDeleted();
-		}
-
-		$builder = $model
-			->select('items.*, collections.name AS collection_name')
-			->join(
-				'collections',
-				'collections.id = items.collection_id',
-				'left'
-			);
-
-		/*
-		|--------------------------------------------------------------------------
-		| Collection Filter
-		|--------------------------------------------------------------------------
-		*/
-
-		if ($collectionId > 0) {
-			$builder->where('items.collection_id', $collectionId);
-		}
-
-		/*
-		|--------------------------------------------------------------------------
-		| Status Filter
-		|--------------------------------------------------------------------------
-		*/
-
-		if (in_array($status, ['draft', 'published', 'archived'], true)) {
-			$builder->where('items.status', $status);
-		}
-
-		/*
-		|--------------------------------------------------------------------------
-		| Search
-		|--------------------------------------------------------------------------
-		*/
-
-		if ($keyword !== '') {
-			$builder
-				->groupStart()
-					->like('items.title', $keyword)
-					->orLike('collections.name', $keyword)
-					->orLike('items.metadata', $keyword)
-				->groupEnd();
-		}
-
-		/*
-		|--------------------------------------------------------------------------
-		| Sorting
-		|--------------------------------------------------------------------------
-		*/
-
-		switch ($sort) {
-			case 'oldest':
-				$builder->orderBy('items.created_at', 'ASC');
-				break;
-
-			case 'title_asc':
-				$builder->orderBy('items.title', 'ASC');
-				break;
-
-			case 'title_desc':
-				$builder->orderBy('items.title', 'DESC');
-				break;
-
-			default:
-				$builder->orderBy(
-					$isTrashView ? 'items.deleted_at' : 'items.created_at',
-					'DESC'
-				);
-				break;
-		}
-
-		/*
-		|--------------------------------------------------------------------------
-		| Counters — new ItemModel() baru, TIDAK shared, TIDAK kena reset
-		|--------------------------------------------------------------------------
-		*/
-
-		$allModel   = new ItemModel();
-		$trashModel = new ItemModel();
-
-		if (! $canViewAll) {
-			$ownerId = (int) auth()->id();
-
-			$allModel->where('owner_id', $ownerId);
-			$trashModel->where('owner_id', $ownerId);
-		}
-
-		$allCount = $allModel->countAllResults();
-
-		$trashCount = $trashModel
-			->onlyDeleted()
-			->countAllResults();
-
-		/*
-		|--------------------------------------------------------------------------
-		| Paginate — $builder === $model, builder state masih utuh
-		|--------------------------------------------------------------------------
-		*/
-
-		$items = $builder->paginate(20);
-		$pager = $model->pager;
+		$list   = $query->paginate($filters);
+		$counts = $query->counts();
 
 		return view('dashboard/items/index', [
-			'items'        => $items,
-			'pager'        => $pager,
-			'keyword'      => $keyword,
-			'collectionId' => $collectionId,
-			'status'       => $status,
-			'sort'         => $sort,
-			'view'         => $view,
-			'isTrashView'  => $isTrashView,
-			'allCount'     => $allCount,
-			'trashCount'   => $trashCount,
+			'items'        => $list['items'],
+			'pager'        => $list['pager'],
+			'keyword'      => $filters->keyword,
+			'collectionId' => $filters->collectionId,
+			'status'       => $filters->status,
+			'sort'         => $filters->sort,
+			'view'         => $filters->view,
+			'isTrashView'  => $filters->isTrashView(),
+			'allCount'     => $counts['all'],
+			'trashCount'   => $counts['trash'],
 			'collections'  => $this->collectionModel->findAll(),
 		]);
 	}
@@ -1218,14 +1090,8 @@ class ItemController extends BaseController
 			$model->onlyDeleted();
 		}
 
-		$user = auth()->user();
-
-		if (! $user->can('items.view.all')) {
-			if (! $user->can('items.view.own')) {
-				throw PageNotFoundException::forPageNotFound();
-			}
-
-			$model->where('owner_id', auth()->id());
+		if (! (new ItemPolicy())->scopeViewable($model)) {
+			throw PageNotFoundException::forPageNotFound();
 		}
 
 		$items = $model

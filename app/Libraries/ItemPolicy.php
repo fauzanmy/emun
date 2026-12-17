@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace App\Libraries;
 
+use CodeIgniter\BaseModel;
+use CodeIgniter\Database\BaseBuilder;
+
 /**
  * Central authorization for dashboard item operations.
  *
@@ -26,6 +29,33 @@ class ItemPolicy
 		}
 
 		return $user->can('items.view.own') && $this->isOwner($item);
+	}
+
+	/**
+	 * Limit an item query to the items the current user may view.
+	 *
+	 * Returns false, leaving the query untouched, when the user may view
+	 * no items at all; the caller decides how to refuse.
+	 *
+	 * @param BaseModel|BaseBuilder $query
+	 */
+	public function scopeViewable(
+		BaseModel|BaseBuilder $query,
+		string $ownerColumn = 'owner_id'
+	): bool {
+		$user = auth()->user();
+
+		if ($user->can('items.view.all')) {
+			return true;
+		}
+
+		if (! $user->can('items.view.own')) {
+			return false;
+		}
+
+		$query->where($ownerColumn, auth()->id());
+
+		return true;
 	}
 
 	/**

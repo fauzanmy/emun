@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit\Libraries;
 
 use App\Libraries\ItemPolicy;
+use CodeIgniter\Database\BaseBuilder;
 use CodeIgniter\Test\CIUnitTestCase;
 use Config\Services;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -189,5 +190,44 @@ final class ItemPolicyTest extends CIUnitTestCase
 	public function testIsLockedDefaultsToFalseWhenKeyMissing(): void
 	{
 		$this->assertFalse($this->policy->isLocked([]));
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| scopeViewable
+	|--------------------------------------------------------------------------
+	*/
+
+	public function testScopeViewableLeavesQueryOpenForViewAll(): void
+	{
+		$this->actAs(['items.view.all', 'items.view.own'], 99);
+
+		$builder = $this->createMock(BaseBuilder::class);
+		$builder->expects($this->never())->method('where');
+
+		$this->assertTrue($this->policy->scopeViewable($builder));
+	}
+
+	public function testScopeViewableLimitsViewOwnToOwner(): void
+	{
+		$this->actAs(['items.view.own'], 10);
+
+		$builder = $this->createMock(BaseBuilder::class);
+		$builder->expects($this->once())
+			->method('where')
+			->with('items.owner_id', 10)
+			->willReturnSelf();
+
+		$this->assertTrue($this->policy->scopeViewable($builder, 'items.owner_id'));
+	}
+
+	public function testScopeViewableRefusesWithoutViewPermission(): void
+	{
+		$this->actAs([], 10);
+
+		$builder = $this->createMock(BaseBuilder::class);
+		$builder->expects($this->never())->method('where');
+
+		$this->assertFalse($this->policy->scopeViewable($builder));
 	}
 }
