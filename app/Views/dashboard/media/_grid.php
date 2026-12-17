@@ -6,8 +6,6 @@
  * @var array<int, array<string, mixed>> $media
  * @var bool $selectable
  */
-
-helper('number');
 ?>
 
 <?php if ($media === []) : ?>
@@ -17,53 +15,49 @@ helper('number');
 <?php else : ?>
 
 	<ul style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:1rem;list-style:none;padding:0;">
-		<?php foreach ($media as $item) : ?>
-			<?php
-			$src = url_to('dashboard.items.thumbnail', $item['item_id'])
-				. '?v=' . $item['id'];
-			?>
+		<?php foreach ($media as $asset) : ?>
 			<li>
 				<?php if ($selectable) : ?>
 					<button
 						type="button"
-						data-media-id="<?= (int) $item['id'] ?>"
-						data-media-name="<?= esc($item['name']) ?>"
-						data-media-src="<?= esc($src) ?>"
+						data-media-id="<?= (int) $asset['id'] ?>"
+						data-media-name="<?= esc($asset['name']) ?>"
+						data-media-src="<?= esc($asset['url']) ?>"
 						style="all:unset;cursor:pointer;display:block;">
+				<?php else : ?>
+					<a href="<?= url_to('dashboard.media.show', $asset['id']) ?>" style="display:block;">
 				<?php endif ?>
 
 				<img
-					src="<?= esc($src) ?>"
-					alt="<?= esc($item['name']) ?>"
+					src="<?= esc($asset['url']) ?>"
+					alt="<?= esc($asset['name']) ?>"
 					loading="lazy"
 					style="width:100%;height:140px;object-fit:cover;">
 
 				<br>
 
-				<strong><?= esc($item['name']) ?></strong>
+				<strong><?= esc($asset['name']) ?></strong>
 
 				<br>
 
 				<small>
-					<?= esc(number_to_size($item['file_size'], 1)) ?>
-					<?php if ($item['width'] && $item['height']) : ?>
-						&middot; <?= (int) $item['width'] ?>&times;<?= (int) $item['height'] ?>
+					<?= esc(ucfirst($asset['access'])) ?>
+					<?php if ($asset['width'] && $asset['height']) : ?>
+						&middot; <?= (int) $asset['width'] ?>&times;<?= (int) $asset['height'] ?>
 					<?php endif ?>
 				</small>
 
 				<br>
 
 				<small>
-					Used by <?= (int) $item['usage_count'] ?>
-					item<?= (int) $item['usage_count'] === 1 ? '' : 's' ?>
+					Used by <?= (int) $asset['usage_count'] ?>
+					item<?= (int) $asset['usage_count'] === 1 ? '' : 's' ?>
 				</small>
-
-				<br>
-
-				<small>From: <?= esc($item['source_item_title']) ?></small>
 
 				<?php if ($selectable) : ?>
 					</button>
+				<?php else : ?>
+					</a>
 				<?php endif ?>
 			</li>
 		<?php endforeach ?>

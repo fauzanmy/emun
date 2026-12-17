@@ -56,6 +56,11 @@ $routes->get('download/(:num)', 'Emun\DownloadController::download/$1', [
 	'as' => 'emun.download',
 ]);
 
+// Thumbnails without a direct public URL (Public endpoint, checks access)
+$routes->get('media/(:num)/(:segment)', 'Emun\MediaDeliveryController::show/$1/$2', [
+	'as' => 'emun.media.thumbnail',
+]);
+
 // Search page (Public)
 $routes->get('search', 'Emun\SearchController::index', [
 	'as' => 'emun.search',
@@ -271,12 +276,6 @@ $routes->group('dash', ['filter' => 'auth'], static function ($routes) {
 		'filter' => 'permission:items.edit.all,items.edit.own',
 	]);
 
-	// Dashboard Item Thumbnail
-	$routes->get('items/(:num)/thumbnail', 'Dashboard\ItemController::thumbnail/$1', [
-		'as'     => 'dashboard.items.thumbnail',
-		'filter' => 'permission:items.view.all,items.view.own',
-	]);
-
 	// Update
 	$routes->post('items/(:num)', 'Dashboard\ItemController::update/$1', [
 		'as'     => 'dashboard.items.update',
@@ -362,19 +361,37 @@ $routes->group('dash', ['filter' => 'auth'], static function ($routes) {
 
 
 	// ------------------------------------------------------------
-	// Media Library
+	// Media Gallery
 	// ------------------------------------------------------------
 
 	// Index
 	$routes->get('media', 'Dashboard\\MediaController::index', [
 		'as'     => 'dashboard.media.index',
-		'filter' => 'permission:files.manage.all,files.manage.own',
+		'filter' => 'permission:media.view',
 	]);
 
 	// Picker (HTML fragment for the item edit page)
 	$routes->get('media/picker', 'Dashboard\\MediaController::picker', [
 		'as'     => 'dashboard.media.picker',
-		'filter' => 'permission:files.manage.all,files.manage.own',
+		'filter' => 'permission:media.use',
+	]);
+
+	// Detail
+	$routes->get('media/(:num)', 'Dashboard\\MediaController::show/$1', [
+		'as'     => 'dashboard.media.show',
+		'filter' => 'permission:media.view',
+	]);
+
+	// Change visibility (owner or media.manage.all, checked in the controller)
+	$routes->post('media/(:num)/access', 'Dashboard\\MediaController::updateAccess/$1', [
+		'as'     => 'dashboard.media.access',
+		'filter' => 'permission:media.view',
+	]);
+
+	// Delete (owner or media.manage.all, checked in the controller)
+	$routes->post('media/(:num)/delete', 'Dashboard\\MediaController::delete/$1', [
+		'as'     => 'dashboard.media.delete',
+		'filter' => 'permission:media.view',
 	]);
 
 

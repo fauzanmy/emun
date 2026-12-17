@@ -8,7 +8,6 @@ use App\Libraries\Storage\StorageManager;
 use App\Models\ItemCounterModel;
 use App\Models\ItemFileModel;
 use App\Models\ItemModel;
-use League\Flysystem\Visibility;
 use RuntimeException;
 use Throwable;
 
@@ -48,12 +47,27 @@ class ItemPurger
 
 		// Collect storage metadata before deleting database records.
 		$storedFiles = $this->collectStoredFiles($id, $fileModel);
+		$thumbnails  = $fileModel
+			->where('item_id', $id)
+			->where('kind', ThumbnailService::KIND)
+			->findAll();
 
 		if (! $this->deleteRecords($id, $itemModel, $fileModel)) {
 			return false;
 		}
 
 		$this->deletePhysicalFiles($id, $storedFiles, $fileModel);
+
+		// Thumbnail assets are shared: their files go only when no other
+		// item (trashed ones included) still uses them.
+		try {
+			(new ThumbnailService($this->storage))->releaseUnused($thumbnails);
+		} catch (Throwable $e) {
+			log_message('error', 'Thumbnail cleanup failed while purging item {itemId}: {message}', [
+				'itemId'  => $id,
+				'message' => $e->getMessage(),
+			]);
+		}
 
 		return true;
 	}
@@ -70,6 +84,11 @@ class ItemPurger
 		$storedFiles = [];
 
 		foreach ($files as $file) {
+			// Thumbnail assets are handled by ThumbnailService.
+			if (($file['kind'] ?? '') === ThumbnailService::KIND) {
+				continue;
+			}
+
 			$path = $file['path'] ?? null;
 
 			if (! is_string($path) || trim($path) === '') {
@@ -160,18 +179,6 @@ class ItemPurger
 		array $storedFiles,
 		ItemFileModel $fileModel
 	): void {
-		$previewService = new ItemImagePreviewService($this->storage);
-		foreach ($storedFiles as $file) {
-			try {
-				$previewService->deleteForSource($file['id'], $file['disk']);
-			} catch (Throwable $e) {
-				log_message('warning', 'Failed to delete preview cache while purging item {itemId}: {message}', [
-					'itemId' => $id,
-					'message' => $e->getMessage(),
-				]);
-			}
-		}
-
 		try {
 			$stillReferenced = $fileModel
 				->findReferencedObjects($storedFiles);
@@ -187,36 +194,6 @@ class ItemPurger
 			);
 
 			return;
-		}
-
-		// Reconcile S3 ACLs for thumbnail objects still shared by other items.
-		foreach ($storedFiles as $file) {
-			if (($file['kind'] ?? '') !== 'thumbnail' || $file['disk'] !== 's3') {
-				continue;
-			}
-
-			$key = ItemFileModel::objectKey($file['disk'], $file['path']);
-			if (! isset($stillReferenced[$key])) {
-				continue;
-			}
-
-			try {
-				$disk = $this->storage->disk('s3');
-				if ($disk->publicUrl($file['path']) === null) {
-					throw new RuntimeException('S3_PUBLIC_URL is required for public S3 thumbnails.');
-				}
-				$disk->setVisibility(
-					$file['path'],
-					$fileModel->hasPublicThumbnailReference('s3', $file['path'])
-						? Visibility::PUBLIC
-						: Visibility::PRIVATE
-				);
-			} catch (Throwable $e) {
-				log_message('error', 'Failed to reconcile shared thumbnail visibility while purging item {itemId}: {message}', [
-					'itemId' => $id,
-					'message' => $e->getMessage(),
-				]);
-			}
 		}
 
 		$handled = [];

@@ -362,12 +362,11 @@ Privacy rules:
 - `site_item_og()` must only be called after the item passed the public checks
   (published item in a public collection). Private and draft items return 404
   and expose no metadata.
-- An item thumbnail is used only when the file really exists in
-  `public/uploads/thumbnails/` (the same URL pattern as the item cards). Nothing
-  else is exposed.
+- An item thumbnail is used only when it is public (`access = public`), and its
+  `large` variant is used. No file is read while the page renders. Authenticated
+  and private thumbnails are never used.
 - Original files are never made public for Open Graph. They follow the Media
   Library access rules.
-- The stored thumbnail name is reduced with `basename()` before use.
 
 Collections currently have no image field, so `CollectionController` does not
 pass `seo.image` and the Site OG image is used. When a representative image
@@ -427,7 +426,7 @@ Only paste code from providers you trust.
   user (for example the PHP-FPM user), and must survive deployments. Do not
   delete it when syncing a new release.
 - **Backups.** `public/uploads/site/` holds master files. Unlike
-  `public/uploads/thumbnails/`, it cannot be rebuilt by a command, so include it
+  generated thumbnails, it cannot be rebuilt by a command, so include it
   in every backup. See [Deployment](deployment.md) and
   [Backup and Restore](backup-restore.md).
 - **Requirements.** PHP GD with PNG, JPEG and WebP support, and the `fileinfo`

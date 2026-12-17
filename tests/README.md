@@ -32,7 +32,7 @@ composer test:unit && composer test:integration
 
 # By directory or file
 vendor/bin/phpunit tests/unit/Libraries/Storage
-vendor/bin/phpunit tests/integration/ItemFiles/ItemFileUploaderAttachmentTest.php
+vendor/bin/phpunit tests/integration/ItemFiles/ThumbnailServiceWriteTest.php
 
 # By class or method name
 vendor/bin/phpunit --filter ItemFileUploader

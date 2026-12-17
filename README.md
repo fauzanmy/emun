@@ -524,20 +524,20 @@ Emun generates three image variants for uploaded images:
 
 The width and height of each variant can be changed in **Dashboard → Settings → Images**. The variant names and filename suffixes are fixed. Each variant can also be enabled or disabled independently.
 
-Generated public image files are stored by upload year and month under `public/uploads/thumbnails/`:
+Thumbnail files are stored by upload year and month. On the local disk public thumbnails go under `public/uploads/thumbnails/`; other thumbnails stay under `writable/uploads/thumbnails/`:
 
 ```text
 public/uploads/thumbnails/
 └── 2026/
     └── 12/
-        ├── item-2-{hash}-s.webp
-        ├── item-2-{hash}-m.webp
-        └── item-2-{hash}-l.webp
+        ├── {hash}-s.webp
+        ├── {hash}-m.webp
+        └── {hash}-l.webp
 ```
 
-The item identifier and unique hash distinguish generated files. The suffix identifies the image size: `s` for Small, `m` for Medium, and `l` for Large. The file extension reflects the generated image format.
+A random hash distinguishes each asset; file names carry no item identifier. The suffix identifies the image size: `s` for Small, `m` for Medium, and `l` for Large. The file extension reflects the generated image format.
 
-Changes to image dimensions apply to newly uploaded images. Existing generated files are not automatically regenerated when settings change.
+Changes to image dimensions apply to newly created thumbnails. Existing thumbnails are not regenerated when settings change.
 
 See [Storage and File Management](docs/storage.md) for configuration, thumbnail behavior, and backup considerations.
 

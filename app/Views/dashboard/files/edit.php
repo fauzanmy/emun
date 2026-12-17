@@ -39,13 +39,6 @@
 				</option>
 
 				<option
-					value="thumbnail"
-					<?= $file['kind'] === 'thumbnail' ? 'selected' : '' ?>
-				>
-					Thumbnail
-				</option>
-
-				<option
 					value="attachment"
 					<?= $file['kind'] === 'attachment' ? 'selected' : '' ?>
 				>
@@ -93,9 +86,6 @@
 
 			function updatePrimaryAvailability() {
 				const isOriginal = kindSelect.value === 'original';
-
-				// Thumbnails are decorative and have no access policy.
-				accessSelect.disabled = kindSelect.value === 'thumbnail';
 
 				primaryCheckbox.disabled = !isOriginal;
 

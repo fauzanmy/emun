@@ -456,10 +456,8 @@ Variables passed:
 | `$metadataForms` | `array<string,string>` | Rendered metadata form HTML for the schemas supplied to the view. |
 | `$schemaUnavailable` | `bool` | Whether the item's current metadata schema cannot be found. |
 | `$selectedSchema` | `string` | Schema key currently selected for editing. |
-| `$manualCover` | `array\|null` | Manual cover file record, if one exists. |
-| `$coverImage` | `array\|null` | Preferred cover image for display, including generated thumbnails. |
-| `$canUseLibrary` | `bool` | Whether the current user can select a file from Media Library. |
-| `$coverUsageCount` | `int` | Number of active item references to the selected manual cover's physical file object. |
+| `$thumbnail` | `array\|null` | The item's thumbnail (`id`, `name`, `url`, `source`, `access`, `usage_count`), or `null` when it has none or the user may not see it. |
+| `$canUseLibrary` | `bool` | Whether the current user has `media.use` and can pick a thumbnail from the Media Gallery. |
 | `$canLock` | `bool` | Whether the current user can change the item's lock state. |
 | `$isLocked` | `bool` | Current item lock state. |
 | `$owners` | `array<int,array{id:int,username:string}>` | Active user accounts available for owner assignment; empty when the current user lacks `items.assign_owner`. |
@@ -492,7 +490,7 @@ The update process:
 - Preserves existing metadata keys that are not submitted.
 - Updates `metadata_schema` and `metadata_version` with the selected schema information.
 
-The update also handles item cover changes, Media Library selection, and cover removal through the cover manager.
+The update also handles thumbnail changes, Media Gallery selection, and thumbnail removal through the cover manager.
 
 ## Item Show
 
@@ -513,8 +511,7 @@ Variables passed:
 - `$item` — Item row, including collection name.
 - `$files` — associated item file rows.
 - `$counter` — item view, download, and like counters.
-- `$manualCover` — manual cover record, if available.
-- `$coverImage` — preferred cover image for display.
+- `$thumbnail` — the item's thumbnail for display, or `null`.
 
 ---
 
@@ -552,7 +549,7 @@ FileController::create(int $itemId)
 
 Variables: `title` (string) and `item` (Item row).
 
-The form submits an `UploadedFile` as `file`, with `kind`, optional `is_primary`, and `access` for original/attachment files. The allowed access values are `public`, `authenticated`, and `private`; thumbnail uploads are always public.
+The form submits an `UploadedFile` as `file`, with `kind` (`original`, `attachment`, or `thumbnail`), optional `is_primary`, and `access`. The allowed access values are `public`, `authenticated`, and `private`. With `kind = thumbnail` the file is passed to `ThumbnailService::createFromUpload()` with the chosen access and replaces the item's current thumbnail; `FileController::updateFileKind()` never accepts `thumbnail`.
 
 ## Batch Upload
 

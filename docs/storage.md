@@ -25,6 +25,48 @@ New uploads use the disk selected by `STORAGE_DEFAULT`. Every `item_files` row s
 
 Changing `STORAGE_DEFAULT` does not migrate existing files. Existing records continue to refer to their original disk and path. A migration between storage providers must copy the objects and update the corresponding records using a controlled migration procedure; do not move or rename stored objects manually.
 
+Use `emun:media-migrate` for that procedure (see "Migrating between disks" below).
+
+### Migrating between disks
+
+`php spark emun:media-migrate --from local --to s3` copies every object that a row of `item_files` refers to on the source disk (originals, attachments, thumbnail variants, including soft-deleted items) to the target disk. It works in both directions (`--from s3 --to local` too).
+
+| Option | Effect |
+|---|---|
+| (none) | Dry run. Lists what would be copied; nothing is written. |
+| `--execute` | Copies each object, reads it back from the target and compares size and SHA-256. The source checksum is also compared with `item_files.checksum`. |
+| `--switch` | Only with `--execute`. Sets `item_files.disk` to the target for every row whose objects are all verified. |
+| `--list` | Prints one line per object. |
+
+Properties:
+
+- **Resumable.** An object that is already on the target with the same SHA-256 is skipped, so an interrupted run is simply started again.
+- **Nothing is deleted.** The source objects stay in place. A manifest of verified objects is written to `writable/media-migrate/manifest-<date>.jsonl` (one JSON line per object: `from`, `to`, `path`, `size`, `sha256`) for the later cleanup.
+- **A bad object blocks only its own rows.** A missing source object, a checksum or size that differs from the database, or a copy that cannot be verified is reported and the command exits with an error; the rows that depend on that object keep pointing at the source disk.
+- **Paths never change**, so no URL or path rewriting is needed. Public thumbnails land in the public area of the target disk (S3: `<prefix>/thumbnails/…`, with the ACL when `S3_USE_ACL=true`); other thumbnails land in the protected area.
+- Objects that no row refers to are not migrated.
+
+Recommended order:
+
+1. Configure the target disk in `.env` (for S3: bucket, region, credentials, `S3_PUBLIC_URL`).
+2. `php spark emun:media-migrate --from local --to s3` and read the report.
+3. `php spark emun:media-migrate --from local --to s3 --execute` (repeat until nothing fails). Visitors are not affected: the rows still point at the source.
+4. Set `STORAGE_DEFAULT=s3` so new uploads and all thumbnails use the target disk (thumbnails are always read from the default disk).
+5. `php spark emun:media-migrate --from local --to s3 --execute --switch` copies what was uploaded in the meantime and points the rows at the new disk.
+6. Check the site and downloads. Remove the old objects only after that, using the manifest.
+
+
+### Removing old objects
+
+`emun:media-import` (v0.7.4 upgrade) and `emun:media-migrate` never delete anything; they write manifests of the objects they replaced or verified. When the site has been checked, remove the old objects:
+
+```bash
+php spark emun:media-cleanup             # dry run
+php spark emun:media-cleanup --execute
+```
+
+Without `--manifest FILE` it reads every `.jsonl` file in `writable/media-import/` and `writable/media-migrate/`. An object is deleted only when no `item_files` row refers to it (by path or as a thumbnail variant) and, for a migration, when the copy on the target disk still has the SHA-256 recorded in the manifest. Everything else is kept and reported. The command can be repeated safely. Preview caches from v0.7.4 under `images/previews/` are not listed in any manifest; they are unused and can be removed from the storage by hand.
+
 ## 2. Environment configuration
 
 ### Local disk
@@ -65,8 +107,26 @@ Replace example values with those supplied by the storage provider. Do not commi
 | `S3_ENDPOINT` | Optional | Custom endpoint URL for an S3-compatible provider. Must use HTTP or HTTPS. Leave empty for the standard AWS endpoint resolution. |
 | `S3_USE_PATH_STYLE_ENDPOINT` | Optional | Boolean setting for providers that require path-style addressing. Defaults to `false`. |
 | `S3_PREFIX` | Optional | Relative object-key prefix within the bucket. Defaults to an empty prefix. |
+| `S3_PUBLIC_URL` | Optional | Base URL that serves the public thumbnail folder (bucket website, CDN). Leave empty to serve thumbnails through the application. |
+| `S3_PUBLIC_PREFIX` | Optional | Extra folder for public thumbnails. Empty by default: public thumbnails live at `<S3_PREFIX>/thumbnails/...`. |
+| `S3_USE_ACL` | Optional | `true` gives each public thumbnail the `public-read` ACL, for providers that publish single objects that way and have no bucket policy. Default `false`: no ACL is ever sent. Only public thumbnails get an ACL; originals and protected thumbnails never do. |
+| `S3_PROTECTED_PREFIX` | Optional | Folder for authenticated and private thumbnails. Defaults to `protected`, so they never sit inside the public folder. |
 
 If explicit credentials are used, both access key and secret key must be present. If both are empty, the AWS SDK credential provider chain is used. A partially configured credential pair is rejected.
+
+### Public and protected thumbnails on S3
+
+No ACL is ever sent. Visibility is the key area:
+
+| Object | Key |
+|---|---|
+| Public thumbnail | `<S3_PREFIX>/thumbnails/YYYY/MM/<name>` |
+| Authenticated or private thumbnail | `<S3_PREFIX>/protected/thumbnails/YYYY/MM/<name>` |
+| Originals, attachments and everything else | `<S3_PREFIX>/<category>/YYYY/MM/<name>` |
+
+To publish thumbnails, either set `S3_USE_ACL=true` (per-object `public-read`, if your provider supports ACLs) or allow anonymous `s3:GetObject` on `<S3_PREFIX>/thumbnails/*` only (bucket policy or CDN origin rule). With `S3_USE_ACL`, run `php spark emun:media-realign --execute` once after enabling it, so objects written earlier get the ACL. Nothing else must be public. Setting the policy on a wider prefix would expose files that must stay private.
+
+If you upgraded from a development build that used `<S3_PREFIX>/public/thumbnails/...`, run `php spark emun:media-realign` (dry run), then `--execute`, **before** opening the bucket policy. It copies each object to the right key, verifies it, and removes the old one.
 
 The S3 disk uses the bucket and prefix configured by the application. The application does not create a public object ACL for repository files; file access remains controlled by Emun's application routes and public thumbnail delivery process.
 
@@ -151,88 +211,49 @@ The `metadata` column is nullable JSON. For supported image content, Emun extrac
 - `height` — image height in pixels.
 - `format` — detected image format, such as `jpeg`, `png`, or `webp`.
 
-Thumbnail records also use:
+Thumbnail records (`kind = thumbnail`) keep their own metadata, described in section 5.
 
-- `source = generated` for a thumbnail generated from an original image.
-- `source = manual` for an image uploaded as a manual cover/thumbnail.
+Non-image files do not currently receive equivalent format-specific metadata from the image metadata extractor; their `metadata` value may be `NULL`.
 
-Example generated thumbnail metadata:
+## 5. Thumbnail assets
 
-```json
-{
-  "width": 480,
-  "height": 320,
-  "format": "webp",
-  "source": "generated"
-}
-```
+A thumbnail is an *asset*: image variants stored under `thumbnails/YYYY/MM/<random>-<s|m|l>.<ext>` on the default disk, described by one or more `item_files` rows with `kind = thumbnail`. The path is random and never contains an item ID, a URL, or the name of the original. Originals are never modified and never become assets.
 
-Example manual thumbnail metadata:
+Row fields used by a thumbnail:
 
-```json
-{
-  "width": 1200,
-  "height": 800,
-  "format": "jpeg",
-  "source": "manual"
-}
-```
+| Field | Meaning |
+|---|---|
+| `path` | Representative variant. Rows that share a path share the asset. |
+| `access` | Visibility of the asset: `public`, `authenticated`, or `private`. Independent of the item's own status or visibility. |
+| `metadata.source` | `manual` or `generated`. |
+| `metadata.owner_id` | User who owns the asset (decides who may manage a `private` one). |
+| `metadata.source_file_id` | The original it was generated from, for generated thumbnails. |
+| `metadata.variants` | `small`, `medium`, `large`: `{path, width, height, size}`. |
 
-The dimensions above are illustrative examples. Non-image files do not currently receive equivalent format-specific metadata from the image metadata extractor; their `metadata` value may be `NULL`.
+An item has one thumbnail. It comes from:
 
-## 5. Thumbnail generation and selection
+- **Automatic generation.** Uploading a *primary* JPEG, PNG, or WebP original generates it (a non-primary original does not). The asset inherits the access of its source file. A manual thumbnail is never replaced by a generated one.
+- **Manual upload.** "Upload Thumbnail" on the item form, or Kind `Thumbnail` in the item's Files upload form (for items whose files are not images: PDF, documents, archives). JPEG, PNG, or WebP only. It replaces the item's current thumbnail.
+- **Media Gallery.** "Choose from Media Gallery" reuses an existing asset without copying it. The Gallery cannot upload.
 
-When an original image is uploaded, Emun attempts to generate a thumbnail from the primary original image. The original file is never replaced or modified by thumbnail generation.
+The variants (sizes, quality, format) follow the image processing settings, which need PHP GD or Imagick. A failed generation never invalidates the original upload.
 
-The current thumbnail generator:
+Removing a thumbnail from an item only removes that row. The files are deleted only when no other row, including rows of soft-deleted items, uses the same path. Deleting an asset in the Media Gallery shows its usage count first and never deletes an original.
 
-- Requires PHP GD and supported GD image functions.
-- Supports JPEG, PNG, and WebP input for thumbnail generation.
-- Does not generate thumbnails from GIF files in this MVP.
-- Preserves the source aspect ratio and does not upscale.
-- Limits the longest edge to 480 pixels.
-- Prefers WebP output and falls back to JPEG if WebP encoding is unavailable or fails.
-- Uses temporary local staging when a source object is remote (for example, on S3), then writes the generated thumbnail back to the same storage disk.
+## 6. Thumbnail delivery and visibility
 
-A thumbnail generation failure does not invalidate the original upload.
+Thumbnails are written to the *public area* of the disk when `access = public`, and to the protected area otherwise:
 
-### Manual thumbnail priority
+| Disk | Public thumbnails | Other thumbnails |
+|---|---|---|
+| Local | `public/uploads/thumbnails/…` (served by the web server) | `writable/uploads/thumbnails/…` |
+| S3 | `<S3_PREFIX>/<S3_PUBLIC_PREFIX>/thumbnails/…` (see the S3 section) | `<S3_PREFIX>/<S3_PROTECTED_PREFIX>/thumbnails/…` |
 
-A manually uploaded cover is also stored with `kind = thumbnail` and `metadata.source = manual`. It takes priority over an automatically generated thumbnail.
+Pages use direct URLs only for `public` rows, built from the row without touching storage. `authenticated` and `private` thumbnails are served by the application endpoint `media/{id}/{variant}`, which checks permission and returns 404 for what the user may not see. A public item never publishes a private thumbnail: if its thumbnail is not public, the item has no thumbnail on public pages.
 
-When a manual thumbnail is uploaded, previous thumbnail records for the Item are replaced. When the manual thumbnail is removed, Emun attempts to regenerate a thumbnail from the primary original image if one is available.
+Changing the access of an asset moves its objects between the areas. A copy already cached by a CDN or browser can stay reachable until its cache expires; purge the CDN when you make a public thumbnail private.
 
-Generated thumbnails are stored under a `thumbnails/` subdirectory alongside the original file's category/year/month path. Manually uploaded thumbnail masters use the normal category/year/month path for their detected MIME type.
-
-## 6. Public thumbnail delivery and visibility
-
-Master thumbnails remain on their configured storage disk. Emun creates a separate delivery copy beneath:
-
-```text
-public/uploads/thumbnails/
-```
-
-A public copy is synchronized only when all of these conditions are met:
-
-- The Item exists and is not soft-deleted.
-- The Item status is `published`.
-- The Item belongs to a Collection.
-- That Collection has `visibility = public`.
-- A preferred thumbnail exists and uses an allowed public thumbnail MIME type.
-
-The synchronizer removes public copies when those conditions are no longer met or when no valid thumbnail is available. When a new public copy is ready, older copies for the same Item are removed.
-
-The public copy is a delivery artifact, not the master file. Do not edit or back up it as the only copy of a thumbnail. The master is the file record in `item_files` and the object on the disk named by that record.
-
-The directory is created automatically by the synchronizer. The PHP process needs permission to create and update files there; the web server needs read access. The directory should contain only generated thumbnail copies, not arbitrary uploads.
-
-To rebuild or synchronize public thumbnail copies for all Items:
-
-```bash
-php spark thumbnails:sync
-```
-
-Review the command output and application log if any synchronization fails.
+There is no fallback: when a thumbnail object is missing the page shows no thumbnail, and the application logs it. `public/uploads/thumbnails/` now holds the thumbnail objects themselves (not generated copies); the old `php spark thumbnails:sync` command no longer exists.
 
 ## 7. Backup and restore considerations
 
@@ -245,7 +266,7 @@ A complete backup must include:
 3. The production `.env` file, stored securely because it contains credentials and other secrets.
 4. `public/uploads/site/`, which holds the site logo, favicon, and Open Graph image (see section 8).
 
-The directory `public/uploads/thumbnails/` contains generated delivery copies and can be rebuilt with `php spark thumbnails:sync` after the database and master files have been restored.
+`public/uploads/thumbnails/` holds the public thumbnail objects of the local disk and is part of the backup, like `writable/uploads/`.
 
 When restoring, preserve the relative paths/object keys and the disk names recorded in `item_files`. Restoring only the database or only one of several configured storage disks can leave file records pointing to unavailable objects.
 
@@ -258,7 +279,7 @@ The logo, favicon, and Open Graph image configured in [Site Settings](site-setti
 - They are written directly to `public/uploads/site/`, regardless of `STORAGE_DEFAULT`.
 - They are not recorded in `item_files` and are not served through a PHP route.
 - Changing the default storage disk does not move them.
-- They are master files and must be included in backups. Unlike the public thumbnail copies, they cannot be rebuilt by `php spark thumbnails:sync`.
+- They are master files and must be included in backups.
 
 ## Related documentation
 

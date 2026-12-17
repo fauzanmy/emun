@@ -79,43 +79,41 @@ $counter = array_merge(
 
 	</table>
 
-	<h2>Cover Image</h2>
+	<h2>Thumbnail</h2>
 
-	<?php if (! empty($coverImage)) : ?>
+	<?php if (! empty($thumbnail)) : ?>
 
 		<img
-			src="<?= esc(
-				url_to('dashboard.items.thumbnail', $item['id'])
-				. '?v=' . $coverImage['id']
-			) ?>"
+			src="<?= esc($thumbnail['url']) ?>"
 			alt="<?= esc($item['title']) ?>"
 			style="max-width: 320px; height: auto;"
 		>
 
 		<p>
 			<strong>File:</strong>
-			<?= esc($coverImage['original_name']) ?>
+			<?= esc($thumbnail['name']) ?>
 		</p>
 
 		<p>
 			<strong>Type:</strong>
-			<?= ! empty($manualCover)
-				? 'Manual Cover'
+			<?= $thumbnail['source'] === 'manual'
+				? 'Uploaded Thumbnail'
 				: 'Generated Thumbnail' ?>
+			&middot; <?= esc(ucfirst($thumbnail['access'])) ?>
 		</p>
 
 		<p>
 			<a href="<?= url_to('dashboard.items.edit', $item['id']) ?>">
-				Change Cover
+				Change Thumbnail
 			</a>
 		</p>
 
 	<?php else : ?>
 
-		<p>No cover image available.</p>
+		<p>No thumbnail.</p>
 
 		<a href="<?= url_to('dashboard.items.edit', $item['id']) ?>">
-			Upload Cover
+			Upload Thumbnail
 		</a>
 
 	<?php endif ?>

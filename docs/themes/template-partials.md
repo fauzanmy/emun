@@ -292,13 +292,14 @@ Each card contains:
   url_to('emun.items.show', $item['slug'] ?: $item['ulid'])
   ```
 
-- The item thumbnail, when the item has one. The default theme builds the public thumbnail URL like this:
+- The item thumbnail, when the item has one. Use the helpers; they return `''` when there is nothing public to show:
 
   ```php
-  base_url('uploads/thumbnails/item-' . (int) $item['id'] . '-' . $item['thumbnail']['stored_name'])
+  site_thumbnail_url($item['thumbnail'] ?? null)     // '' when none
+  site_thumbnail_srcset($item['thumbnail'] ?? null)
   ```
 
-  Public thumbnail copies exist only for published items in public collections. See [Storage](../storage.md).
+  Only public thumbnails are shown. See [Storage](../storage.md).
 
 - An icon from the theme's SVG sprite when there is no thumbnail. The default theme picks the symbol by the lower-case collection name.
 

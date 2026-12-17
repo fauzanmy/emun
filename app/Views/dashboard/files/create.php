@@ -30,9 +30,11 @@
 
 			<select name="kind" id="kind" required>
 				<option value="original">Original</option>
-				<option value="thumbnail">Thumbnail</option>
 				<option value="attachment">Attachment</option>
+				<option value="thumbnail">Thumbnail</option>
 			</select>
+			<br>
+			<small id="kind-help"></small>
 		</p>
 
 		<p>
@@ -68,6 +70,8 @@
 				>
 				Primary File
 			</label>
+			<br>
+			<small>A primary image original creates the item's thumbnail automatically.</small>
 		</p>
 
 		<script>
@@ -75,11 +79,16 @@
 			const primaryCheckbox = document.getElementById('is_primary');
 			const accessSelect = document.getElementById('access');
 
+			const kindHelp = document.getElementById('kind-help');
+			const helpTexts = {
+				original: '',
+				attachment: '',
+				thumbnail: 'Image (JPEG, PNG or WebP) shown as this item\'s thumbnail. It replaces the current thumbnail and also appears in the Media Gallery.'
+			};
+
 			function updatePrimaryAvailability() {
 				const isOriginal = kindSelect.value === 'original';
-
-				// Thumbnails are decorative and have no access policy.
-				accessSelect.disabled = kindSelect.value === 'thumbnail';
+				kindHelp.textContent = helpTexts[kindSelect.value] || '';
 
 				primaryCheckbox.disabled = !isOriginal;
 

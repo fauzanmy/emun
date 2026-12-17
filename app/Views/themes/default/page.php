@@ -22,16 +22,7 @@
 
 
 <?php
-	$thumbnailMetadata = [];
-
-	if ($thumbnail !== null) {
-		$thumbnailMetadata = \App\Models\ItemFileModel::decodeMetadata(
-			$thumbnail['metadata'] ?? null
-		);
-	}
-
-	$thumbnailWidth = (int) ($thumbnailMetadata['width'] ?? 0);
-	$thumbnailHeight = (int) ($thumbnailMetadata['height'] ?? 0);
+	$thumbnailSrc = site_thumbnail_url($thumbnail ?? null, 'large');
 ?>
 
 <main class="site-main">
@@ -62,17 +53,17 @@
 							rounded-2xl border border-blaga-500/25 bg-blaga-50 dark:bg-blaga-950"
 					data-item-type="">
 
-					<?php if ($thumbnail !== null) : ?>
+					<?php if ($thumbnailSrc !== '') : ?>
 
 						<figure>
 									<img
 										class="block w-auto h-auto max-w-full max-h-[70vh] object-contain"
-										src="<?= esc(site_thumbnail_url((int) $item['id'], $thumbnail)) ?>"
-										srcset="<?= esc(site_thumbnail_srcset((int) $item['id'], $thumbnail)) ?>"
+										src="<?= esc($thumbnailSrc) ?>"
+										srcset="<?= esc(site_thumbnail_srcset($thumbnail)) ?>"
 										sizes="(max-width: 768px) 100vw, 720px"
 										alt="<?= esc($item['title']) ?>"
-										width="<?= $thumbnailWidth > 0 ? $thumbnailWidth : '' ?>"
-										height="<?= $thumbnailHeight > 0 ? $thumbnailHeight : '' ?>"
+										width="<?= site_thumbnail_dimension($thumbnail, 'width', 'large') ?>"
+										height="<?= site_thumbnail_dimension($thumbnail, 'height', 'large') ?>"
 										fetchpriority="high"
 										decoding="async"
 									>

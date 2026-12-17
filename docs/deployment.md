@@ -189,7 +189,7 @@ max_input_time = 300
 
 These are example PHP values, not a universal requirement. The host may impose lower request-body, storage, execution-time, or account quota limits. Confirm the effective limits with the hosting provider and test realistic uploads.
 
-The `gd` extension is recommended for automatic thumbnail generation for supported raster images. Thumbnail generation failure does not invalidate the original upload. Public thumbnail delivery copies are written beneath `public/uploads/thumbnails/`; PHP must be able to create, update, and remove files in that directory when thumbnail synchronization is used.
+The `gd` extension is recommended for automatic thumbnail generation for supported raster images. Thumbnail generation failure does not invalidate the original upload. Public thumbnails of the local disk are written beneath `public/uploads/thumbnails/`; PHP must be able to create, update, and remove files in that directory.
 
 ### Site assets
 
@@ -203,7 +203,7 @@ Grant the PHP process only the access it needs:
 |---|---|
 | `writable/` | Read/write; create directories and files |
 | `writable/uploads/` | Read/write when the local storage disk is enabled |
-| `public/uploads/thumbnails/` | Read by the web server; PHP needs write access for synchronized public thumbnail copies |
+| `public/uploads/thumbnails/` | Read by the web server; PHP needs write access for public thumbnails |
 | `public/uploads/site/` | Read by the web server; PHP needs write access for assets uploaded in Site Settings. Must persist across deployments |
 | `writable/logs/` | Write application logs |
 | `.env` | Read at runtime; write only when installation or controlled configuration changes require it |
@@ -249,7 +249,7 @@ Recommended practice:
 5. Test restoration periodically on a separate environment.
 6. Back up before deploying code changes or running migrations.
 
-The public thumbnail copies under `public/uploads/thumbnails/` are delivery files and can be regenerated from the master thumbnails in the configured storage disks with `php spark thumbnails:sync`. They are not a replacement for backing up the master objects. In contrast, `public/uploads/site/` contains master files that no command can regenerate, so it must always be part of the backup. The current application documentation does not describe a built-in automated backup/restore workflow. Use your hosting provider's backup facility or a separately managed backup process.
+`public/uploads/thumbnails/` holds the public thumbnail objects of the local disk and must be backed up together with `writable/uploads/`. `public/uploads/site/` also contains master files that no command can regenerate, so it must always be part of the backup. The current application documentation does not describe a built-in automated backup/restore workflow. Use your hosting provider's backup facility or a separately managed backup process.
 
 ## 10. Deployment and Update Checklist
 

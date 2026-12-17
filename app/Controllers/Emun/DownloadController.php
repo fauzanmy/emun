@@ -3,6 +3,7 @@
 namespace App\Controllers\Emun;
 
 use App\Controllers\BaseController;
+use App\Libraries\ContentDisposition;
 use App\Libraries\FileAccessService;
 use App\Models\CollectionModel;
 use App\Models\ItemCounterModel;
@@ -108,6 +109,7 @@ class DownloadController extends BaseController
 					->setHeader('X-Content-Type-Options', 'nosniff');
 
 				if ($noStore) {
+					$response->removeHeader('Cache-Control');
 					$response->setHeader('Cache-Control', 'private, no-store');
 				}
 
@@ -115,23 +117,7 @@ class DownloadController extends BaseController
 			}
 
 			// Remote storage.
-			$asciiFilename = preg_replace(
-				'/[^\x20-\x7E]/',
-				'_',
-				$filename
-			) ?? 'download';
-
-			$asciiFilename = str_replace(
-				['\\', '"'],
-				'_',
-				$asciiFilename
-			);
-
-			$contentDisposition = sprintf(
-				'attachment; filename="%s"; filename*=UTF-8\'\'%s',
-				$asciiFilename,
-				rawurlencode($filename)
-			);
+			$contentDisposition = ContentDisposition::header($filename);
 
 			$url = $disk->temporaryUrl(
 				$path,
@@ -160,6 +146,7 @@ class DownloadController extends BaseController
 			$redirect = redirect()->to($url);
 
 			if ($noStore) {
+				$redirect->removeHeader('Cache-Control');
 				$redirect->setHeader('Cache-Control', 'private, no-store');
 			}
 

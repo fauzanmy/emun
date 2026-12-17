@@ -51,7 +51,7 @@ class TagController extends BaseController
             throw PageNotFoundException::forPageNotFound();
         }
 
-        $thumbnails = (new ItemFileModel())->findPreferredThumbnails(
+        $thumbnails = (new ItemFileModel())->findPublicThumbnails(
             array_column($items, 'id')
         );
 

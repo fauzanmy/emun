@@ -6,8 +6,6 @@ namespace App\Controllers\Dashboard;
 
 use App\Controllers\BaseController;
 use App\Models\CollectionModel;
-use App\Libraries\ItemFileUploader;
-use App\Models\ItemModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\RedirectResponse;
 
@@ -250,48 +248,11 @@ class CollectionsController extends BaseController
 			'sort_order'  => $this->request->getPost('sort_order') ?? 0,
 		];
 
-		$thumbnailVisibilityChanged = (
-			$collection['visibility'] === 'public'
-		) !== (
-			$data['visibility'] === 'public'
-		);
-
 		if (! $this->model->update($id, $data)) {
 			return redirect()
 				->back()
 				->withInput()
 				->with('errors', $this->model->errors());
-		}
-
-		$syncFailed = 0;
-
-		if ($thumbnailVisibilityChanged) {
-			// Only published items can be affected by collection visibility.
-			// Parent collection visibility is not inherited.
-			$itemRows = (new ItemModel())
-				->select('id')
-				->where('collection_id', $id)
-				->where('status', 'published')
-				->findAll();
-
-			$uploader = new ItemFileUploader();
-
-			foreach ($itemRows as $itemRow) {
-				if (! $uploader->refreshThumbnail((int) $itemRow['id'])) {
-					$syncFailed++;
-				}
-			}
-		}
-
-		if ($syncFailed > 0) {
-			return redirect()
-				->route('dashboard.collections.index')
-				->with(
-					'warning',
-					'Collection updated, but thumbnail synchronization failed for '
-					. $syncFailed
-					. ' item(s). Please check the application log.'
-				);
 		}
 
 		return redirect()

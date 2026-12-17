@@ -69,13 +69,10 @@
 		</li>
 	<?php endif ?>
 
-	<?php if (
-		$user?->can('files.manage.all')
-		|| $user?->can('files.manage.own')
-	) : ?>
+	<?php if ($user?->can('media.view')) : ?>
 		<li class="menu-item hidden">
 			<a href="<?= url_to('dashboard.media.index') ?>">
-				Media Library
+				Media Gallery
 			</a>
 		</li>
 	<?php endif ?>

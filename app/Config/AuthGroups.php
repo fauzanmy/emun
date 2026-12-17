@@ -107,6 +107,11 @@ class AuthGroups extends ShieldAuthGroups
 		'files.upload.batch' => 'Upload multiple files in a batch',
 		'files.access.private' => 'Access private files',
 
+		// Media (thumbnail assets)
+		'media.view'       => 'View the media gallery',
+		'media.use'        => 'Use gallery media as item thumbnails',
+		'media.manage.all' => 'Manage all media regardless of owner',
+
 		// Collections
 		'collections.view'   => 'View collection management list',
 		'collections.create' => 'Create collections',
@@ -179,6 +184,11 @@ class AuthGroups extends ShieldAuthGroups
 			'files.upload.batch',
 			'files.access.private',
 
+			// Media
+			'media.view',
+			'media.use',
+			'media.manage.all',
+
 			// Collections
 			'collections.view',
 			'collections.create',
@@ -235,6 +245,11 @@ class AuthGroups extends ShieldAuthGroups
 			'files.upload.batch',
 			'files.access.private',
 
+			// Media
+			'media.view',
+			'media.use',
+			'media.manage.all',
+
 			// Collections
 			'collections.view',
 			'collections.create',
@@ -285,6 +300,11 @@ class AuthGroups extends ShieldAuthGroups
 			'files.manage.all',
 			'files.upload.batch',
 
+			// Media
+			'media.view',
+			'media.use',
+			'media.manage.all',
+
 			// Collections
 			'collections.view',
 			'collections.create',
@@ -309,6 +329,10 @@ class AuthGroups extends ShieldAuthGroups
 			// Files
 			'files.manage.own',
 			'files.access.private',
+
+			// Media
+			'media.view',
+			'media.use',
 		],
 
 		'user' => [

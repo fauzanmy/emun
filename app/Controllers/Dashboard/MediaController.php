@@ -5,20 +5,26 @@ declare(strict_types=1);
 namespace App\Controllers\Dashboard;
 
 use App\Controllers\BaseController;
-use App\Models\ItemFileModel;
+use App\Libraries\MediaGallery;
+use App\Libraries\ThumbnailService;
+use CodeIgniter\Exceptions\PageNotFoundException;
+use CodeIgniter\HTTP\RedirectResponse;
+use Throwable;
 
+/**
+ * Media Gallery: the thumbnail assets the user may see.
+ *
+ * The Gallery has no upload of its own. Thumbnails are uploaded from an
+ * item; this page lists, inspects, changes the visibility of and deletes
+ * them.
+ */
 class MediaController extends BaseController
 {
 	private const PER_PAGE = 30;
 
-	/**
-	 * Media Library catalog page.
-	 */
 	public function index(): string
 	{
-		return view('dashboard/media/index', $this->catalog() + [
-			'selectable' => false,
-		]);
+		return view('dashboard/media/index', $this->catalog() + ['selectable' => false]);
 	}
 
 	/**
@@ -26,103 +32,85 @@ class MediaController extends BaseController
 	 */
 	public function picker(): string
 	{
-		return view('dashboard/media/picker', $this->catalog() + [
-			'selectable' => true,
-		]);
+		return view('dashboard/media/picker', $this->catalog() + ['selectable' => true]);
+	}
+
+	public function show(int $id): string
+	{
+		return view('dashboard/media/show', ['asset' => $this->visibleAsset($id)]);
+	}
+
+	public function updateAccess(int $id): RedirectResponse
+	{
+		$asset  = $this->manageableAsset($id);
+		$access = $this->request->getPost('access');
+
+		if (! is_string($access) || ! in_array($access, ['public', 'authenticated', 'private'], true)) {
+			return redirect()->back()->with('error', 'Choose a valid visibility.');
+		}
+
+		try {
+			(new ThumbnailService())->setAccess($asset['path'], $access);
+		} catch (Throwable $e) {
+			log_message('error', 'Thumbnail visibility change failed: {message}', ['message' => $e->getMessage()]);
+
+			return redirect()->back()->with('error', 'The visibility could not be changed. Nothing was changed.');
+		}
+
+		return redirect()->route('dashboard.media.show', [$id])->with('success', 'Visibility updated.');
+	}
+
+	public function delete(int $id): RedirectResponse
+	{
+		$asset = $this->manageableAsset($id);
+
+		try {
+			(new ThumbnailService())->deleteAsset($asset['path']);
+		} catch (Throwable $e) {
+			log_message('error', 'Thumbnail delete failed: {message}', ['message' => $e->getMessage()]);
+
+			return redirect()->back()->with('error', 'The thumbnail could not be deleted.');
+		}
+
+		return redirect()->route('dashboard.media.index')->with('success', 'Thumbnail deleted. Original files were not touched.');
 	}
 
 	/**
-	 * One entry per physical object, scoped to what the user may manage.
-	 *
-	 * @return array{
-	 *     media: array<int, array<string, mixed>>,
-	 *     pager: \CodeIgniter\Pager\Pager,
-	 *     keyword: string
-	 * }
+	 * @return array{media: list<array<string, mixed>>, pager: \CodeIgniter\Pager\Pager, keyword: string}
 	 */
 	private function catalog(): array
 	{
-		$user    = auth()->user();
 		$keyword = $this->request->getGet('q');
 		$keyword = is_string($keyword) ? trim($keyword) : '';
 
-		$model = new ItemFileModel();
+		return (new MediaGallery())->page(auth()->user(), $keyword, self::PER_PAGE) + ['keyword' => $keyword];
+	}
 
-		// One row per (disk, path); MIN(id) is the original uploader's record.
-		$model
-			->select(
-				'MIN(item_files.id) AS id, '
-				. 'item_files.disk AS disk, item_files.path AS path',
-				false
-			)
-			->join('items', 'items.id = item_files.item_id')
-			->manualThumbnailsOnly()
-			->where('items.deleted_at', null);
+	/**
+	 * @return array<string, mixed>
+	 */
+	private function visibleAsset(int $id): array
+	{
+		$asset = (new MediaGallery())->find($id, auth()->user());
 
-		if (! $user->can('files.manage.all')) {
-			$model->where('items.owner_id', auth()->id());
+		if ($asset === null) {
+			throw PageNotFoundException::forPageNotFound();
 		}
 
-		if ($keyword !== '') {
-			$model->like('item_files.original_name', $keyword);
+		return $asset;
+	}
+
+	/**
+	 * @return array<string, mixed>
+	 */
+	private function manageableAsset(int $id): array
+	{
+		$asset = $this->visibleAsset($id);
+
+		if (! $asset['can_manage']) {
+			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$groups = $model
-			->groupBy('item_files.disk, item_files.path')
-			->orderBy('MIN(item_files.id)', 'DESC', false)
-			->paginate(self::PER_PAGE);
-
-		$pager = $model->pager;
-
-		$ids = array_map(
-			static fn (array $row): int => (int) $row['id'],
-			$groups
-		);
-
-		$files = [];
-		$usage = [];
-
-		if ($ids !== []) {
-			$files = (new ItemFileModel())
-				->select('item_files.*, items.title AS source_item_title')
-				->join('items', 'items.id = item_files.item_id')
-				->whereIn('item_files.id', $ids)
-				->findAll();
-
-			$usage = (new ItemFileModel())->countObjectReferences($groups);
-		}
-
-		$byId  = array_column($files, null, 'id');
-		$media = [];
-
-		foreach ($ids as $id) {
-			if (! isset($byId[$id])) {
-				continue;
-			}
-
-			$file     = $byId[$id];
-			$metadata = ItemFileModel::decodeMetadata($file['metadata'] ?? null);
-
-			$media[] = [
-				'id'                => (int) $file['id'],
-				'item_id'           => (int) $file['item_id'],
-				'name'              => (string) $file['original_name'],
-				'mime_type'         => (string) $file['mime_type'],
-				'file_size'         => (int) $file['file_size'],
-				'width'             => $metadata['width'] ?? null,
-				'height'            => $metadata['height'] ?? null,
-				'source_item_title' => (string) $file['source_item_title'],
-				'usage_count'       => $usage[ItemFileModel::objectKey(
-					(string) $file['disk'],
-					(string) $file['path']
-				)] ?? 1,
-			];
-		}
-
-		return [
-			'media'   => $media,
-			'pager'   => $pager,
-			'keyword' => $keyword,
-		];
+		return $asset;
 	}
 }

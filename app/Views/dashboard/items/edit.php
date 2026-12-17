@@ -12,7 +12,7 @@
  * @var array<int, array<string, mixed>> $tags
  * @var array<int, array<string, mixed>> $canAssignTags
  * @var bool $canUseLibrary
- * @var int $coverUsageCount
+ * @var array<string, mixed>|null $thumbnail
  * @var array<int, array<string, mixed>> $owners
  * @var string $selectedSchema
  */
@@ -165,15 +165,12 @@ $selectedTagIds = array_map('strval', $selectedTags);
 		<?php endif ?>
 
 		<p>
-			<label>Cover Image</label><br>
+			<label>Thumbnail</label><br>
 
-			<?php if (! empty($coverImage)) : ?>
+			<?php if (! empty($thumbnail)) : ?>
 
 				<img
-					src="<?= esc(
-						url_to('dashboard.items.thumbnail', $item['id'])
-						. '?v=' . $coverImage['id']
-					) ?>"
+					src="<?= esc($thumbnail['url']) ?>"
 					alt="<?= esc($item['title']) ?>"
 					style="max-width: 240px; height: auto;"
 				>
@@ -181,56 +178,48 @@ $selectedTagIds = array_map('strval', $selectedTags);
 				<br>
 
 				<small>
-					<?= esc($coverImage['original_name']) ?>
+					<?= esc($thumbnail['name']) ?>
+					&middot; <?= esc(ucfirst($thumbnail['access'])) ?>
 				</small>
 
-				<?php if (! empty($manualCover)) : ?>
+				<br>
 
-					<br>
+				<label>
+					<input
+						type="checkbox"
+						name="remove_cover"
+						value="1"
+					>
+					Remove Thumbnail
+				</label>
 
-					<label>
-						<input
-							type="checkbox"
-							name="remove_cover"
-							value="1"
-						>
-						Remove manual cover from this item
-					</label>
+				<br>
 
-					<br>
-
-					<small>
-						<?php if ((int) $coverUsageCount > 1) : ?>
-							Also used by <?= (int) $coverUsageCount - 1 ?>
-							other item(s). Removing it here keeps the file for them.
-						<?php else : ?>
-							No other active item uses this image. Removing it may
-							delete the file from storage.
-						<?php endif ?>
-					</small>
-
-				<?php else : ?>
-
-					<br>
-
-					<small>
-						Automatically generated from the original image.
-					</small>
-
-				<?php endif ?>
+				<small>
+					<?php if ((int) $thumbnail['usage_count'] > 1) : ?>
+						Also used by <?= (int) $thumbnail['usage_count'] - 1 ?>
+						other item(s). Removing it here keeps it for them.
+					<?php else : ?>
+						No other item uses this thumbnail. Removing it deletes
+						its files from storage.
+					<?php endif ?>
+					<?php if ($thumbnail['source'] !== 'manual') : ?>
+						Generated automatically from the original image.
+					<?php endif ?>
+				</small>
 
 			<?php else : ?>
 
-				<p>No cover image available.</p>
+				<p>No thumbnail.</p>
 
 			<?php endif ?>
 
 			<br>
 
 			<label for="cover-upload">
-				<?= ! empty($manualCover)
-					? 'Replace Cover'
-					: 'Upload Cover' ?>
+				<?= ! empty($thumbnail)
+					? 'Change Thumbnail'
+					: 'Upload Thumbnail' ?>
 			</label>
 
 			<br>
@@ -246,14 +235,14 @@ $selectedTagIds = array_map('strval', $selectedTags);
 
 			<small>
 				JPEG, PNG, or WebP. Maximum size: 100 MB.
-				Upload a new image to replace the current cover.
+				Upload a new image to replace the current thumbnail.
 			</small>
 		</p>
 
 				<?php if ($canUseLibrary) : ?>
 		<p>
 			<button type="button" data-media-open>
-				Choose from Media Library
+				Choose from Media Gallery
 			</button>
 
 			<input type="hidden" name="library_file_id" id="library_file_id" value="">
@@ -274,9 +263,9 @@ $selectedTagIds = array_map('strval', $selectedTags);
 			<br>
 
 			<small>
-				Reuse an existing manual thumbnail without copying the file.
+				Reuse an existing thumbnail without copying any file.
 				The selection is applied when you press Update. Uploading a
-				new cover takes priority over this selection.
+				new thumbnail takes priority over this selection.
 			</small>
 		</p>
 		<?php endif ?>
@@ -424,7 +413,7 @@ $selectedTagIds = array_map('strval', $selectedTags);
 		<?php // Outside the main form: the dialog contains its own search form. ?>
 		<dialog data-media-dialog style="width:min(960px, 95vw);">
 			<p>
-				<strong>Media Library</strong>
+				<strong>Media Gallery</strong>
 				<button type="button" data-media-close style="float:right;">
 					Close
 				</button>
@@ -496,7 +485,7 @@ $selectedTagIds = array_map('strval', $selectedTags);
 					content.innerHTML = html;
 				})
 				.catch(function () {
-					content.textContent = 'Unable to load the media library.';
+					content.textContent = 'Unable to load the Media Gallery.';
 				});
 		}
 

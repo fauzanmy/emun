@@ -214,17 +214,17 @@ $sort         = $sort ?? '';
 
 						<a class="stretched-link" href="<?= url_to('emun.items.show', $item['slug'] ?: $item['ulid']) ?>"></a>
 
-						<?php if (! empty($item['thumbnail'])) : ?>
+						<?php if (site_thumbnail_url($item['thumbnail'] ?? null) !== '') : ?>
 
 							<div class="card-item-thumbnail p-6 flex items-center overflow-hidden justify-center bg-blaga-100/50 dark:bg-blaga-800/25 rounded-t-2xl">
 									<img
 										class="w-auto h-48 object-cover"
-										src="<?= esc(site_thumbnail_url((int) $item['id'], $item['thumbnail'])) ?>"
-										srcset="<?= esc(site_thumbnail_srcset((int) $item['id'], $item['thumbnail'])) ?>"
+										src="<?= esc(site_thumbnail_url($item['thumbnail'] ?? null)) ?>"
+										srcset="<?= esc(site_thumbnail_srcset($item['thumbnail'] ?? null)) ?>"
 										sizes="(max-width: 640px) 50vw, 300px"
 										alt="<?= esc($item['title']) ?>"
-										width="<?= site_thumbnail_dimension($item['thumbnail'], 'width') ?>"
-										height="<?= site_thumbnail_dimension($item['thumbnail'], 'height') ?>"
+										width="<?= site_thumbnail_dimension($item['thumbnail'] ?? null, 'width') ?>"
+										height="<?= site_thumbnail_dimension($item['thumbnail'] ?? null, 'height') ?>"
 										loading="<?= $index === 0 ? 'eager' : 'lazy' ?>"
 										fetchpriority="<?= $index === 0 ? 'high' : 'auto' ?>"
 										decoding="async"

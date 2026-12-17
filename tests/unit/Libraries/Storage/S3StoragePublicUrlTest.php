@@ -29,8 +29,8 @@ final class S3StoragePublicUrlTest extends TestCase
         $storage = new S3Storage($this->config());
 
         self::assertSame(
-            'https://cdn.example.com/emun/images/2026/12/example%20file.webp',
-            $storage->publicUrl('images/2026/12/example file.webp')
+            'https://cdn.example.com/emun/thumbnails/2026/12/example%20file.webp',
+            $storage->publicUrl('thumbnails/2026/12/example file.webp')
         );
     }
 
@@ -40,6 +40,6 @@ final class S3StoragePublicUrlTest extends TestCase
         $config['public_url'] = '';
         $storage = new S3Storage($config);
 
-        self::assertNull($storage->publicUrl('images/example.webp'));
+        self::assertNull($storage->publicUrl('thumbnails/example.webp'));
     }
 }

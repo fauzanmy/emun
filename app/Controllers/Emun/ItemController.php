@@ -57,8 +57,8 @@ class ItemController extends BaseController
 			)->setStatusCode(301);
 		}
 
-		// A manual thumbnail remains the source/master for generated variants.
-		$thumbnail = $fileModel->findPreferredThumbnail(
+		// Public thumbnail only; private and authenticated ones are never shown here.
+		$thumbnail = $fileModel->findPublicThumbnail(
 			(int) $item['id']
 		);
 

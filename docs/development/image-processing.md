@@ -1,5 +1,7 @@
 # Kontrak Pengembangan Image Processing dan Responsive Image Variants
 
+> **Catatan:** dokumen ini adalah kontrak desain awal untuk pemrosesan gambar. Penyimpanan thumbnail kini mengikuti model asset di [Storage](../storage.md#5-thumbnail-assets): path acak tanpa ID item, tanpa fallback/migrasi file lama, dan visibilitas per asset.
+
 **Proyek:** Emun – Simple Cloud Repository  
 **Target versi:** v0.7.3  
 **Status:** Kontrak implementasi  
@@ -22,7 +24,7 @@ Pengembangan mempertahankan arsitektur penyimpanan Emun dan tidak mengubah file 
 - GD merupakan engine dasar; Imagick bersifat opsional.
 - Kegagalan image processing tidak boleh menggagalkan penyimpanan Item atau file original.
 - Pemrosesan gambar dilakukan saat upload, bukan saat halaman frontend dibuka.
-- Frontend menyajikan file statis dari `public/uploads/thumbnails/`.
+- Thumbnail publik disajikan sebagai file statis (disk lokal: `public/uploads/thumbnails/`; S3: URL publik); thumbnail non-publik lewat `media/{id}/{variant}`.
 - Tidak menambahkan queue, worker, atau cron sebagai dependency.
 - Tidak membuat migrasi atau fallback untuk generated thumbnail lama.
 
@@ -119,16 +121,16 @@ public/uploads/thumbnails/YYYY/MM/
 Pola nama file:
 
 ```text
-item-{itemId}-{hash}-{suffix}.{extension}
+{hash}-{suffix}.{extension}
 ```
 
 Contoh:
 
 ```text
 public/uploads/thumbnails/2026/12/
-├── item-1-hashxxxx-s.webp
-├── item-1-hashxxxx-m.webp
-└── item-1-hashxxxx-l.webp
+├── hashxxxx-s.webp
+├── hashxxxx-m.webp
+└── hashxxxx-l.webp
 ```
 
 Suffix `s` untuk Small, `m` untuk Medium, dan `l` untuk Large. Hash merupakan identitas unik file hasil pemrosesan. Ekstensi mengikuti format keluaran aktual, misalnya `.webp` atau `.jpg`.
