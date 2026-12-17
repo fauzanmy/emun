@@ -9,7 +9,7 @@ use CodeIgniter\Shield\Authentication\Authenticators\Session;
 use CodeIgniter\Shield\Models\UserModel;
 use CodeIgniter\HTTP\RedirectResponse;
 use CodeIgniter\Shield\Validation\ValidationRules;
-use App\Libraries\AccountActivation;
+use App\Libraries\Accounts\AccountActivation;
 
 class UsersController extends BaseController
 {

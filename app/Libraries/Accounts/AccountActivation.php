@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace App\Libraries;
+namespace App\Libraries\Accounts;
 
 use CodeIgniter\I18n\Time;
 use CodeIgniter\Shield\Entities\User;
