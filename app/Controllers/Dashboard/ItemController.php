@@ -18,6 +18,7 @@ use App\Libraries\ItemThumbnailManager;
 use App\Libraries\ItemFileUploader;
 use App\Libraries\ItemPolicy;
 use App\Libraries\ItemPurger;
+use App\Libraries\Items\ItemBulkActionService;
 use App\Libraries\Items\ItemListFilters;
 use App\Libraries\Items\ItemListQuery;
 
@@ -44,7 +45,7 @@ class ItemController extends BaseController
 
 	protected MetadataService $metadataService;
 
-	protected ItemPurger $itemPurger;
+	protected ItemBulkActionService $bulkActions;
 
 	protected ItemThumbnailManager $thumbnailManager;
 
@@ -59,7 +60,10 @@ class ItemController extends BaseController
 		$this->schemaManager  = service('metadataSchemas');
 		$this->metadataService = service('metadata');
 
-		$this->itemPurger = new ItemPurger($this->storageManager);
+		$this->bulkActions = new ItemBulkActionService(
+			new ItemPurger($this->storageManager),
+			$this->metadataService
+		);
 
 		$this->thumbnailManager = new ItemThumbnailManager(
 			new ThumbnailService($this->storageManager)
@@ -202,28 +206,6 @@ class ItemController extends BaseController
 		return [
 			'owner_id' => $ownerId,
 		];
-	}
-
-	/**
-	 * Permanently delete a trashed item after permission and scope checks.
-	 */
-	private function purgeItem(int $id): bool
-	{
-		if (! auth()->user()->can('items.force_delete')) {
-			return false;
-		}
-
-		$item = (new ItemModel())
-			->withDeleted()
-			->find($id);
-
-		if ($item === null || $item['deleted_at'] === null) {
-			return false;
-		}
-
-		$this->assertItemAccess($item);
-
-		return $this->itemPurger->purge($id);
 	}
 
 	/**
@@ -1026,228 +1008,14 @@ class ItemController extends BaseController
 	{
 		$this->requirePermission('items.bulk');
 
-		$action = $this->postString('action');
-		$submittedIds = $this->request->getPost('items');
-
-		if (! is_array($submittedIds) || $submittedIds === []) {
-			return redirect()
-				->back()
-				->with('error', 'No items selected.');
-		}
-
-		// Map each bulk action to its required permission.
-		$permissions = [
-			'restore'     => 'items.restore',
-			'publish'     => 'items.publish',
-			'archive'     => 'items.unpublish',
-			'delete'      => 'items.delete',
-			'force_delete' => 'items.force_delete',
-		];
-
-		if (! isset($permissions[$action])) {
-			return redirect()
-				->back()
-				->with('error', 'Invalid bulk action.');
-		}
-
-		$this->requirePermission($permissions[$action]);
-
-		// Validate and normalize submitted IDs.
-		$itemIds = [];
-
-		foreach ($submittedIds as $value) {
-			if (
-				! is_scalar($value)
-				|| filter_var($value, FILTER_VALIDATE_INT) === false
-				|| (int) $value < 1
-			) {
-				return redirect()
-					->back()
-					->with('error', 'Invalid item selection.');
-			}
-
-			$itemIds[] = (int) $value;
-		}
-
-		$itemIds = array_values(array_unique($itemIds));
-
-		if ($itemIds === []) {
-			return redirect()
-				->back()
-				->with('error', 'No valid items selected.');
-		}
-
-		// Load only items in the appropriate state and access scope.
-		$model = new ItemModel();
-
-		$isTrashAction = in_array(
-			$action,
-			['restore', 'force_delete'],
-			true
+		$outcome = $this->bulkActions->run(
+			$this->postString('action'),
+			$this->request->getPost('items')
 		);
-
-		if ($isTrashAction) {
-			$model->onlyDeleted();
-		}
-
-		if (! (new ItemPolicy())->scopeViewable($model)) {
-			throw PageNotFoundException::forPageNotFound();
-		}
-
-		$items = $model
-			->whereIn('id', $itemIds)
-			->findAll();
-
-		// Reject the entire request if any selected item is unavailable.
-		if (count($items) !== count($itemIds)) {
-			return redirect()
-				->back()
-				->with(
-					'error',
-					'One or more selected items are unavailable.'
-				);
-		}
-
-		// Validate publication requirements before starting the transaction.
-		if ($action === 'publish') {
-			foreach ($items as $row) {
-				$itemId = (int) $row['id'];
-
-				// A published item must belong to an existing collection.
-				$collectionId = (int) ($row['collection_id'] ?? 0);
-
-				if (
-					$collectionId < 1
-					|| $this->collectionModel->find($collectionId) === null
-				) {
-					return redirect()
-						->back()
-						->with(
-							'error',
-							'Item #' . $itemId . ' has no valid collection and cannot be published.'
-						);
-				}
-
-				// Validate existing metadata against its current schema.
-				$schemaKey = (string) ($row['metadata_schema'] ?? 'general');
-
-				$existingMetadata = $this->metadataService->decode(
-					$row['metadata'] ?? null
-				);
-
-				$preparedMetadata = $this->metadataService->prepare(
-					$schemaKey,
-					[],
-					$existingMetadata,
-					true,
-					true
-				);
-
-				if ($preparedMetadata['errors'] !== []) {
-					return redirect()
-						->back()
-						->with(
-							'error',
-							'Item #' . $itemId . ' cannot be published: '
-							. implode(' ', $preparedMetadata['errors'])
-						);
-				}
-			}
-		}
-
-		// Permanently delete selected trashed items.
-		if ($action === 'force_delete') {
-			$deleted = 0;
-			$failed  = 0;
-
-			foreach ($itemIds as $id) {
-				if (! $this->purgeItem($id)) {
-					$failed++;
-					continue;
-				}
-
-				$deleted++;
-			}
-
-			if ($failed > 0) {
-				$message = $deleted . ' item(s) permanently deleted; '
-					. $failed . ' deletion(s) failed.';
-
-				return redirect()
-					->back()
-					->with('warning', $message);
-			}
-
-			return redirect()
-				->back()
-				->with(
-					'success',
-					$deleted . ' item(s) permanently deleted.'
-				);
-		}
-
-		// Process other bulk actions in one database transaction.
-		$db = \Config\Database::connect();
-		$db->transBegin();
-
-		foreach ($itemIds as $id) {
-			$itemModel = new ItemModel();
-
-			$result = match ($action) {
-				'restore' => $itemModel
-					->protect(false)
-					->update($id, [
-						'deleted_at' => null,
-					]),
-
-				'publish' => $itemModel->update($id, [
-					'status' => 'published',
-				]),
-
-				'archive' => $itemModel->update($id, [
-					'status' => 'archived',
-				]),
-
-				'delete' => $itemModel->delete($id),
-
-				default => false,
-			};
-
-			if (! $result) {
-				$db->transRollback();
-
-				return redirect()
-					->back()
-					->with('error', 'Bulk action failed.');
-			}
-		}
-
-		if ($db->transStatus() === false) {
-			$db->transRollback();
-
-			return redirect()
-				->back()
-				->with('error', 'Bulk action transaction failed.');
-		}
-
-		if ($db->transCommit() === false) {
-			$db->transRollback();
-
-			return redirect()
-				->back()
-				->with('error', 'Bulk action transaction failed.');
-		}
-
-		$messages = [
-			'restore' => 'Items restored.',
-			'publish' => 'Items published.',
-			'archive' => 'Items archived.',
-			'delete'  => 'Items deleted.',
-		];
 
 		return redirect()
 			->back()
-			->with('success', $messages[$action]);
+			->with($outcome['level'], $outcome['message']);
 	}
 
 	// Force Delete
@@ -1255,7 +1023,7 @@ class ItemController extends BaseController
 	{
 		$this->requirePermission('items.force_delete');
 
-		if (! $this->purgeItem($id)) {
+		if (! $this->bulkActions->purgeTrashed($id)) {
 			return redirect()
 				->back()
 				->with('error', 'Item not found in trash or deletion failed.');
