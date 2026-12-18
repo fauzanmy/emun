@@ -47,25 +47,26 @@ final class StoredFileResponder
 	 */
 	public function view(array $file, ResponseInterface $response): ResponseInterface
 	{
-		return $this->send($file, $response, true);
+		return $this->send($file, $response, true, 'file');
 	}
 
 	/**
 	 * Always download the file.
 	 *
-	 * @param array<string, mixed> $file An item_files row.
+	 * @param array<string, mixed> $file         An item_files row.
+	 * @param string               $fallbackName Name sent when the stored one is empty.
 	 *
 	 * @throws PageNotFoundException When the stored object is missing.
 	 */
-	public function download(array $file, ResponseInterface $response): ResponseInterface
+	public function download(array $file, ResponseInterface $response, string $fallbackName = 'file'): ResponseInterface
 	{
-		return $this->send($file, $response, false);
+		return $this->send($file, $response, false, $fallbackName);
 	}
 
 	/**
 	 * @param array<string, mixed> $file
 	 */
-	private function send(array $file, ResponseInterface $response, bool $inlineAllowed): ResponseInterface
+	private function send(array $file, ResponseInterface $response, bool $inlineAllowed, string $fallbackName): ResponseInterface
 	{
 		$action = $inlineAllowed ? 'view' : 'download';
 
@@ -77,7 +78,7 @@ final class StoredFileResponder
 				throw PageNotFoundException::forPageNotFound();
 			}
 
-			$filename  = FileNames::sanitize($file['original_name']);
+			$filename  = FileNames::sanitize((string) ($file['original_name'] ?? ''), $fallbackName);
 			$localPath = $disk->localPath($path);
 
 			if ($localPath !== null) {
