@@ -3,16 +3,13 @@
 namespace App\Controllers\Emun;
 
 use App\Controllers\BaseController;
-use App\Libraries\Files\ContentDisposition;
 use App\Libraries\Files\FileAccessService;
-use App\Libraries\Files\FileNames;
+use App\Libraries\Files\StoredFileResponder;
 use App\Models\CollectionModel;
 use App\Models\ItemCounterModel;
 use App\Models\ItemFileModel;
 use App\Models\ItemModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
-use DateTimeImmutable;
-use League\Flysystem\FilesystemException;
 
 class DownloadController extends BaseController
 {
@@ -73,94 +70,21 @@ class DownloadController extends BaseController
 				->setBody('You do not have permission to download this file.');
 		}
 
-		$noStore = ($file['access'] ?? FileAccessService::ACCESS_PUBLIC)
-			!== FileAccessService::ACCESS_PUBLIC;
+		$response = (new StoredFileResponder())->download($file, $this->response, 'download');
 
-		try {
-			$diskName = ! empty($file['disk'])
-				? $file['disk']
-				: 'local';
-
-			$disk = service('storage')->disk($diskName);
-			$path = $file['path'];
-
-			if (! $disk->exists($path)) {
-				throw PageNotFoundException::forPageNotFound();
-			}
-
-			$filename = FileNames::sanitize($file['original_name'] ?? 'download', 'download');
-
-			$localPath = $disk->localPath($path);
-
-			// Local storage.
-			if ($localPath !== null) {
-				if (! is_file($localPath) || ! is_readable($localPath)) {
-					throw PageNotFoundException::forPageNotFound();
-				}
-
-				(new ItemCounterModel())->incrementDownload(
-					(int) $item['id']
-				);
-
-				$response = $this->response
-					->download($localPath, null)
-					->setFileName($filename)
-					->setHeader('X-Content-Type-Options', 'nosniff');
-
-				if ($noStore) {
-					$response->removeHeader('Cache-Control');
-					$response->setHeader('Cache-Control', 'private, no-store');
-				}
-
-				return $response;
-			}
-
-			// Remote storage.
-			$contentDisposition = ContentDisposition::header($filename);
-
-			$url = $disk->temporaryUrl(
-				$path,
-				new DateTimeImmutable('+5 minutes'),
-				[
-					'ResponseContentDisposition' => $contentDisposition,
-					'ResponseContentType' => $file['mime_type']
-						?? 'application/octet-stream',
-				]
-			);
-
-			if ($url === null) {
-				log_message(
-					'error',
-					'Unable to generate temporary download URL for file {fileId}.',
-					['fileId' => $fileId]
-				);
-
-				return $this->response->setStatusCode(503);
-			}
-
-			(new ItemCounterModel())->incrementDownload(
-				(int) $item['id']
-			);
-
-			$redirect = redirect()->to($url);
-
-			if ($noStore) {
-				$redirect->removeHeader('Cache-Control');
-				$redirect->setHeader('Cache-Control', 'private, no-store');
-			}
-
-			return $redirect;
-		} catch (FilesystemException $e) {
-			log_message(
-				'error',
-				'Unable to access stored file {fileId}: {message}',
-				[
-					'fileId'  => $fileId,
-					'message' => $e->getMessage(),
-				]
-			);
-
-			return $this->response->setStatusCode(503);
+		// Only a file that is actually sent or redirected to counts.
+		if ($response->getStatusCode() >= 400) {
+			return $response;
 		}
+
+		(new ItemCounterModel())->incrementDownload((int) $item['id']);
+
+		// A non-public file must not stay in a shared or browser cache.
+		if (($file['access'] ?? FileAccessService::ACCESS_PUBLIC) !== FileAccessService::ACCESS_PUBLIC) {
+			$response->removeHeader('Cache-Control');
+			$response->setHeader('Cache-Control', 'private, no-store');
+		}
+
+		return $response;
 	}
 }

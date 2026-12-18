@@ -145,6 +145,17 @@ final class StoredFileResponderTest extends CIUnitTestCase
 		$this->assertStringStartsWith('attachment', $this->urlOptions['ResponseContentDisposition']);
 	}
 
+	public function testAnEmptyNameFallsBackToFileOrTheGivenName(): void
+	{
+		$this->remoteObject();
+
+		$this->responder()->download($this->file(['original_name' => '']), $this->response());
+		$this->assertStringContainsString('filename="file"', $this->urlOptions['ResponseContentDisposition']);
+
+		$this->responder()->download($this->file(['original_name' => null]), $this->response(), 'download');
+		$this->assertStringContainsString('filename="download"', $this->urlOptions['ResponseContentDisposition']);
+	}
+
 	public function testNoTemporaryUrlIsAServiceUnavailable(): void
 	{
 		$this->remoteObject(null);
