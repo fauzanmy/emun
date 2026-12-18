@@ -32,7 +32,7 @@ class TagModel extends Model
         string $name,
         ?int $ignoreId = null
     ): string {
-        $original = url_title(trim($name), '-', true);
+        $original = make_slug($name);
 
         if ($original === '') {
             $original = 'tag';

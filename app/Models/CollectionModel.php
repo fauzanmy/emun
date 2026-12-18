@@ -107,7 +107,7 @@ class CollectionModel extends Model
 
 	public function generateUniqueSlug(string $name): string
 	{
-		$original = url_title($name, '-', true);
+		$original = make_slug($name);
 		$original = $original !== '' ? $original : 'collection';
 
 		$slug    = $original;

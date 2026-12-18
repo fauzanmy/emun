@@ -130,7 +130,7 @@ class ItemModel extends Model
 		string $title,
 		?int $ignoreId = null
 	): string {
-		$original = url_title($title, '-', true);
+		$original = make_slug($title);
 
 		if (mb_strlen($original) > self::SLUG_MAX_LENGTH) {
 			$original = rtrim(mb_substr($original, 0, self::SLUG_MAX_LENGTH), '-');

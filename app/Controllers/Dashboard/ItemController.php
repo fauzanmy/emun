@@ -236,7 +236,7 @@ class ItemController extends BaseController
 
 			$keepCurrent = $current !== '' && (
 				$posted === null
-				|| ($requested !== '' && url_title($requested, '-', true) === $current)
+				|| ($requested !== '' && make_slug($requested) === $current)
 			);
 
 			if ($keepCurrent) {
