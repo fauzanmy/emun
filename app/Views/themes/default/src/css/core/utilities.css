@@ -53,6 +53,21 @@
 		;
 	}
 
+	/* Keyboard focus outlines the whole card, not only the link text. */
+	.stretched-link:focus-visible {
+		outline: none;
+	}
+
+	.stretched-link:focus-visible::before {
+		border-radius: var(--radius-2xl);
+		outline: 2px solid var(--color-blawu);
+		outline-offset: 2px;
+	}
+
+	[data-theme=dark] .stretched-link:focus-visible::before {
+		outline-color: var(--color-blaga-200);
+	}
+
 	/* --------------------------------------------------------------------------
 	 * Visibility
 	 * ----------------------------------------------------------------------- */

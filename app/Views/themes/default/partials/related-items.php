@@ -21,11 +21,6 @@
 
 			<article class="related-item card-item flex flex-col rounded-2xl group relative bg-blaga-50 dark:bg-blaga-800/25 transition-transform duration-200 hover:-translate-y-1">
 
-				<a
-					class="stretched-link"
-					href="<?= url_to('emun.items.show', $related['slug'] ?: $related['ulid']) ?>"
-					aria-label="<?= esc($related['title'], 'attr') ?>"
-				></a>
 
 				<?php if ($relatedThumb !== '') : ?>
 
@@ -52,7 +47,7 @@
 				<?php endif ?>
 
 				<div class="card-item-content p-4">
-					<h3 class="line-clamp-3 leading-tight"><?= esc($related['title']) ?></h3>
+					<h3 class="line-clamp-3 leading-tight"><a class="stretched-link link-plain" href="<?= url_to('emun.items.show', $related['slug'] ?: $related['ulid']) ?>"><?= esc($related['title']) ?></a></h3>
 				</div>
 
 			</article>

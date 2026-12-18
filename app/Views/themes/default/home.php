@@ -17,13 +17,13 @@
 <?= $this->section('content') ?>
 
 	<!-- Main Content -->
-	<main class="site-main space-y-8">
+	<main id="main-content" tabindex="-1" class="site-main space-y-8">
 
 		<!-- Browse Header -->
 		<header class="browse-header max-w-7xl mx-auto flex flex-col space-y-6 py-4">
 
 			<div class="space-y-2">
-				<h2 class="text-2xl text-center">Welcome to <?= esc(setting('Site.siteTitle')) ?></h2>
+				<h1 class="text-2xl text-center">Welcome to <?= esc(setting('Site.siteTitle')) ?></h1>
 				<p class="text-center"><?= esc(setting('Site.siteTagline')) ?></p>
 			</div>
 			
@@ -56,7 +56,8 @@
 
 					<!-- Search Input -->
 					<input
-						class="min-w-0 w-full border-0 bg-transparent px-1 py-2 text-sm text-blaga-900 outline-none placeholder:text-blaga-400 focus:ring-0 dark:text-white"
+						aria-label="Search in <?= esc(setting('Site.siteTitle'), 'attr') ?>"
+						class="min-w-0 w-full border-0 bg-transparent px-1 py-2 text-sm text-blaga-900 outline-none placeholder:text-blaga-500 focus:ring-0 dark:text-white dark:placeholder:text-blaga-400"
 						type="search"
 						name="q"
 						placeholder="Search in <?= esc(setting('Site.siteTitle')) ?>..."
@@ -97,11 +98,11 @@
 			<section class="collections-section max-w-7xl mx-auto">
 				
 				<h2 class="heading flex items-center space-x-2 text-xl">
-					<div class="flex items-center justify-center p-2 rounded-xl bg-blawu/10 dark:bg-blaga-800/50">					
+					<span class="flex items-center justify-center p-2 rounded-xl bg-blawu/10 dark:bg-blaga-800/50">
 						<svg class="size-5" aria-hidden="true">
 							<use href="<?= theme_asset('icons/sprite.svg#archive') ?>"></use>
 						</svg>
-					</div>
+					</span>
 					<span>Collections</span>
 				</h2>
 
@@ -121,8 +122,6 @@
 
 								<li class="flex shrink-0 rounded-3xl p-4 group relative w-48 bg-blaga-50 dark:bg-blaga-800/25 transition-transform duration-200 hover:-translate-y-1">
 
-									<a class="stretched-link" href="<?= url_to('emun.collections.show', $collection['slug']) ?>"></a>
-
 									<div class="flex flex-col">
 
 										<div class="size-12 flex items-center justify-center rounded-2xl bg-blawu/10 dark:bg-blaga-800/50 mb-4">
@@ -133,7 +132,7 @@
 
 										</div>
 
-										<h3 class="text-lg font-semibold leading-relaxed"><?= esc($collection['name']) ?> <span class="text-sm text-blaga-500/50">(<?= (int) $collection['item_count'] ?> items)</span></h3>
+										<h3 class="text-lg font-semibold leading-relaxed"><a class="stretched-link link-plain" href="<?= url_to('emun.collections.show', $collection['slug']) ?>"><?= esc($collection['name']) ?></a> <span class="text-sm font-normal text-blaga-600 dark:text-blaga-400">(<?= (int) $collection['item_count'] ?> items)</span></h3>
 										
 										<?php if (! empty($collection['description'])) : ?>
 											

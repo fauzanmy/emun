@@ -29,7 +29,7 @@ $sort         = $sort ?? '';
 
 <?= $this->section('content') ?>
 
-<main class="site-main space-y-6">
+<main id="main-content" tabindex="-1" class="site-main space-y-6">
 
 	<div class="back-to-home">
 		<a href="<?= url_to('emun.home') ?>">&larr; Collections</a>
@@ -69,7 +69,8 @@ $sort         = $sort ?? '';
 				</svg>
 
 				<input
-					class="w-full border-0 bg-transparent px-1 py-3 text-sm text-blaga-900 outline-none placeholder:text-blaga-400 focus:ring-0 dark:text-white"
+					aria-label="Search keywords"
+					class="w-full border-0 bg-transparent px-1 py-3 text-sm text-blaga-900 outline-none placeholder:text-blaga-500 focus:ring-0 dark:text-white dark:placeholder:text-blaga-400"
 					type="search"
 					name="q"
 					value="<?= esc($keyword) ?>"
@@ -78,7 +79,7 @@ $sort         = $sort ?? '';
 
 				<?php if ($keyword !== '' || $collectionId || $sort !== '') : ?>
 					<a
-						class="shrink-0 rounded-lg px-2 py-1.5 text-xs font-medium text-blaga-500 transition hover:bg-blaga-200 hover:text-blaga-900 dark:hover:bg-blaga-700 dark:hover:text-white"
+						class="shrink-0 rounded-lg px-2 py-1.5 text-xs font-medium text-blaga-600 transition hover:bg-blaga-200 dark:text-blaga-300 hover:text-blaga-900 dark:hover:bg-blaga-700 dark:hover:text-white"
 						href="<?= url_to('emun.search') ?>"
 					>
 						Reset
@@ -94,7 +95,7 @@ $sort         = $sort ?? '';
 				<div class="flex-1">
 					<label
 						for="search-collection"
-						class="mb-1.5 block text-xs font-medium text-blaga-500 dark:text-blaga-400"
+						class="mb-1.5 block text-xs font-medium text-blaga-600 dark:text-blaga-400"
 					>
 						Collection
 					</label>
@@ -121,7 +122,7 @@ $sort         = $sort ?? '';
 				<div class="flex-1">
 					<label
 						for="search-sort"
-						class="mb-1.5 block text-xs font-medium text-blaga-500 dark:text-blaga-400"
+						class="mb-1.5 block text-xs font-medium text-blaga-600 dark:text-blaga-400"
 					>
 						Sort By
 					</label>
@@ -192,13 +193,13 @@ $sort         = $sort ?? '';
 	<!-- Search Results -->
 	<section class="search-results">
 
-		<?php if ($keyword !== '') : ?>
-			<div class="max-w-7xl mx-auto">
-
+		<div class="max-w-7xl mx-auto">
+			<?php if ($keyword !== '') : ?>
 				<h2 class="text-xl">Search results for: <span><?= esc($keyword) ?></span></h2>
-			
-			</div>
-		<?php endif ?>
+			<?php else : ?>
+				<h2 class="sr-only">Results</h2>
+			<?php endif ?>
+		</div>
 
 		<?php if ($items !== []) : ?>
 
@@ -212,7 +213,6 @@ $sort         = $sort ?? '';
 
 					<div class="search-result card-item flex flex-col rounded-2xl group relative bg-blaga-50 dark:bg-blaga-800/25 transition-transform duration-200 hover:-translate-y-1">
 
-						<a class="stretched-link" href="<?= url_to('emun.items.show', $item['slug'] ?: $item['ulid']) ?>"></a>
 
 						<?php if (site_thumbnail_url($item['thumbnail'] ?? null) !== '') : ?>
 
@@ -234,14 +234,14 @@ $sort         = $sort ?? '';
 						<?php else : ?>
 
 							<div class="card-item-skeleton h-60 flex items-center overflow-hidden justify-center bg-blaga-100/50 dark:bg-blaga-800/25 rounded-t-2xl">
-								<img src="<?= esc(site_logo_url()) ?>" alt="<?= esc(setting('Site.siteTitle') ?? 'Emun Repository') ?>" class="w-auto h-24 opacity-20">
+								<img src="<?= esc(site_logo_url()) ?>" alt="" class="w-auto h-24 opacity-20">
 							</div>
 
 						<?php endif ?>
 
 						<div class="card-item-conten space-y-2 p-4">
 
-							<h3 class="font-semibold line-clamp-2 leading-tight"><?= esc($item['title']) ?></h3>
+							<h3 class="font-semibold line-clamp-2 leading-tight"><a class="stretched-link link-plain" href="<?= url_to('emun.items.show', $item['slug'] ?: $item['ulid']) ?>"><?= esc($item['title']) ?></a></h3>
 
 							<ul class="text-sm">
 

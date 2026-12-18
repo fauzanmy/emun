@@ -33,8 +33,7 @@ $hasAbout = $siteTitle !== ''
 			<div class="text-sm space-y-1.5">
 
 				<?php if ($siteTitle !== '') : ?>
-					<h3 class="site-title font-semibold text-lg"><a href="<?= url_to('emun.home') ?>"><?= esc($siteTitle) ?></a>
-					</h3>
+					<p class="site-title font-semibold text-lg"><a href="<?= url_to('emun.home') ?>"><?= esc($siteTitle) ?></a></p>
 				<?php endif ?>
 
 				<?php if ($siteTagline !== '') : ?>

@@ -19,7 +19,7 @@
 
 <?= $this->section('content') ?>
 
-<main class="site-main space-y-6">
+<main id="main-content" tabindex="-1" class="site-main space-y-6">
 
     <!-- Tag Header -->
     <section class="tag-header space-y-4">
@@ -51,10 +51,6 @@
 
                     <article class="tag-item card-item flex flex-col rounded-2xl group relative bg-blaga-50 dark:bg-blaga-800/25 transition-transform duration-200 hover:-translate-y-1">
 
-                        <a
-                            class="stretched-link"
-                            href="<?= url_to('emun.items.show', $item['slug'] ?: $item['ulid']) ?>"
-                        ></a>
 
                         <?php if (site_thumbnail_url($item['thumbnail'] ?? null) !== '') : ?>
 
@@ -78,16 +74,14 @@
                         <?php else : ?>
 
                             <div class="card-item-skeleton h-60 flex items-center overflow-hidden justify-center bg-blaga-100/50 dark:bg-blaga-800/25 rounded-t-2xl">
-                                <img src="<?= esc(site_logo_url()) ?>" alt="<?= esc(setting('Site.siteTitle') ?? 'Emun Repository') ?>" class="w-auto h-24 opacity-20">
+                                <img src="<?= esc(site_logo_url()) ?>" alt="" class="w-auto h-24 opacity-20">
                             </div>
 
                         <?php endif ?>
 
                         <div class="card-item-content space-y-2 p-4">
 
-                            <h2 class="font-semibold line-clamp-2 leading-tight">
-                                <?= esc($item['title']) ?>
-                            </h2>
+                            <h2 class="font-semibold line-clamp-2 leading-tight"><a class="stretched-link link-plain" href="<?= url_to('emun.items.show', $item['slug'] ?: $item['ulid']) ?>"><?= esc($item['title']) ?></a></h2>
 
                             <?php if (! empty($item['description'])) : ?>
                                 <p class="text-sm line-clamp-3">

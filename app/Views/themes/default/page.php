@@ -26,25 +26,25 @@
 	$thumbnailSrc = site_thumbnail_url($thumbnail ?? null, 'large');
 ?>
 
-<main class="site-main">
+<main id="main-content" tabindex="-1" class="site-main">
 	
 	<div class=" max-w-7xl mx-auto space-y-8">
 
-		<section class="breadcrumb mb-6" aria-label="Breadcrumb">
+		<nav class="breadcrumb mb-6" aria-label="Breadcrumb">
 
-			<ul class="flex items-center gap-2 text-sm overflow-hidden">
+			<ol class="flex items-center gap-2 text-sm overflow-hidden">
 				<li class="flex items-center gap-2">
 					<a href="<?= url_to('emun.home') ?>">Home</a>
-					<span class="separator text-gray-400" aria-hidden="true">/</span>
+					<span class="separator text-blaga-600 dark:text-blaga-400" aria-hidden="true">/</span>
 				</li>
 				<li class="flex items-center gap-2">
 					<a href="<?= url_to('emun.collections.show',$collection['slug']) ?>"><?= esc($collection['name']) ?></a>
-					<span class="separator text-gray-400" aria-hidden="true">/</span>
+					<span class="separator text-blaga-600 dark:text-blaga-400" aria-hidden="true">/</span>
 				</li>
-				<li class="flex items-center gap-2"><span class="block truncate text-blaga-500" aria-current="page"><?= esc($item['title']) ?></span></li>
-			</ul>
+				<li class="flex items-center gap-2 min-w-0"><span class="block truncate text-blaga-600 dark:text-blaga-400" aria-current="page"><?= esc($item['title']) ?></span></li>
+			</ol>
 
-		</section>
+		</nav>
 
 		<div class="page-item">
 
@@ -72,8 +72,8 @@
 
 					<?php else : ?>
 
-						<div class="item-preview-placeholder flex items-center justify-center flex-col text-center" role="img" aria-label="Preview not available">
-							<img src="<?= esc(site_logo_url()) ?>" alt="<?= esc(setting('Site.siteTitle') ?? 'Emun Repository') ?>" class="w-auto h-24 opacity-20 dark:opacity-33">
+						<div class="item-preview-placeholder flex items-center justify-center flex-col text-center">
+							<img src="<?= esc(site_logo_url()) ?>" alt="" class="w-auto h-24 opacity-20 dark:opacity-33">
 							<p class="mt-2 text-sm">Preview not available</p>
 						</div>
 
@@ -165,11 +165,11 @@
 
 							<?php if ($state === 'allow') : ?>
 								<a class="btn hover:text-primary" href="<?= url_to('emun.download', $file['id']) ?>">
-									Download
+									Download<span class="sr-only"> <?= esc($file['original_name']) ?></span>
 								</a>
 							<?php elseif ($state === 'login') : ?>
 								<a class="btn hover:text-primary" href="<?= url_to('emun.download', $file['id']) ?>">
-									Log in to download
+									Log in to download<span class="sr-only"> <?= esc($file['original_name']) ?></span>
 								</a>
 							<?php else : ?>
 								<span class="text-sm">Restricted</span>

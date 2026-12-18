@@ -9,11 +9,11 @@
 
 	<h2 class="heading flex items-center space-x-2 text-xl">
 
-		<div class="flex items-center justify-center p-2 rounded-xl bg-blawu/10 dark:bg-blaga-800/50">					
+		<span class="flex items-center justify-center p-2 rounded-xl bg-blawu/10 dark:bg-blaga-800/50">
 			<svg class="size-5" aria-hidden="true">
 				<use href="<?= theme_asset('icons/sprite.svg#file') ?>"></use>
 			</svg>
-		</div>
+		</span>
 		<span>Recent Items</span>
 	</h2>
 
@@ -29,7 +29,6 @@
 
 				<div class="card-item flex flex-col rounded-2xl group relative bg-blaga-50 dark:bg-blaga-800/25 transition-transform duration-200 hover:-translate-y-1">
 
-					<a class="stretched-link" href="<?= url_to('emun.items.show', $item['slug'] ?: $item['ulid']) ?>"></a>
 
 					<?php if (site_thumbnail_url($item['thumbnail'] ?? null) !== '') : ?>
 
@@ -51,20 +50,20 @@
 					<?php else : ?>
 
 						<div class="card-item-skeleton h-56 flex items-center overflow-hidden justify-center bg-blaga-100/50 dark:bg-blaga-800/25 rounded-t-2xl">
-							<img src="<?= esc(site_logo_url()) ?>" alt="<?= esc(setting('Site.siteTitle') ?? 'Emun Repository') ?>" class="w-auto h-24 opacity-20">
+							<img src="<?= esc(site_logo_url()) ?>" alt="" class="w-auto h-24 opacity-20">
 						</div>
 
 					<?php endif ?>
 
 					<div class="card-item-conten space-y-2 p-4">
 				
-						<h3 class="line-clamp-3 leading-tight"><?= esc($item['title']) ?></h3>
+						<h3 class="line-clamp-3 leading-tight"><a class="stretched-link link-plain" href="<?= url_to('emun.items.show', $item['slug'] ?: $item['ulid']) ?>"><?= esc($item['title']) ?></a></h3>
 
 						<ul class="text-xs space-y-0.5">						
 
-							<li class="text-">
+							<li>
 								Collection:
-								<a href="<?= url_to(
+								<a class="relative z-20" href="<?= url_to(
 									'emun.collections.show',
 									$item['collection_slug']
 								) ?>">
