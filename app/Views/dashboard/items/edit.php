@@ -92,6 +92,29 @@ $selectedTagIds = array_map('strval', $selectedTags);
 		</p>
 
 		<p>
+			<label for="slug">Slug</label><br>
+
+			<input
+				type="text"
+				id="slug"
+				name="slug"
+				value="<?= esc(old('slug', $item['slug'] ?? '')) ?>"
+				maxlength="200">
+
+			<br>
+
+			<small>
+				Public URL:
+				<code><?= ($item['slug'] ?? '') !== ''
+					? esc(url_to('emun.items.show', $item['slug']))
+					: '&mdash;' ?></code><br>
+				Changing the title does not change the slug. Edit this field to
+				change the URL, or clear it to rebuild it from the title.
+				Old links stop working once the slug changes.
+			</small>
+		</p>
+
+		<p>
 			<label>Description</label><br>
 
 			<textarea

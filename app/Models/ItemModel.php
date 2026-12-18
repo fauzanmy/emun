@@ -119,13 +119,22 @@ class ItemModel extends Model
 	}
 
 	/**
-	 * Generate a unique item slug.
+	 * Longest base slug; leaves room for a "-N" suffix in the 255-char column.
+	 */
+	private const SLUG_MAX_LENGTH = 200;
+
+	/**
+	 * Generate a unique item slug from a title or a user-typed slug.
 	 */
 	public function generateUniqueSlug(
 		string $title,
 		?int $ignoreId = null
 	): string {
 		$original = url_title($title, '-', true);
+
+		if (mb_strlen($original) > self::SLUG_MAX_LENGTH) {
+			$original = rtrim(mb_substr($original, 0, self::SLUG_MAX_LENGTH), '-');
+		}
 
 		if ($original === '') {
 			$original = 'item';

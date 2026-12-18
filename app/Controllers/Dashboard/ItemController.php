@@ -201,10 +201,7 @@ class ItemController extends BaseController
 			'owner_id'         => $ownerId,
 			'title'            => $title,
 			'description'      => $description !== '' ? $description : null,
-			'slug'             => $this->itemModel->generateUniqueSlug(
-				$title,
-				$item === null ? null : (int) $item['id']
-			),
+			'slug'             => $this->resolveSlug($title, $item),
 			'item_type'        => config(ItemTypes::class)->resolve(
 				$this->request->getPost('item_type'),
 				$item === null ? 'document' : (string) $item['item_type']
@@ -214,6 +211,43 @@ class ItemController extends BaseController
 			'metadata_version' => (int) $preparedMetadata['schema']['version'],
 			'metadata'         => $this->metadataService->encode($preparedMetadata['metadata']),
 		];
+	}
+
+	/**
+	 * The slug to save, WordPress style: once an item has a slug it stays
+	 * put when the title changes, so public links and search-engine
+	 * indexes keep working.
+	 *
+	 * - New item: the posted slug, or one made from the title when empty.
+	 * - Existing item: the current slug, unless the user typed a different
+	 *   one. Clearing the field on purpose rebuilds it from the title.
+	 *   A form that does not post the field at all keeps the slug.
+	 *
+	 * @param array<string, mixed>|null $item The item being updated, or null for a new one.
+	 */
+	private function resolveSlug(string $title, ?array $item): string
+	{
+		$posted    = $this->request->getPost('slug');
+		$requested = is_string($posted) ? trim($posted) : '';
+		$ignoreId  = $item === null ? null : (int) $item['id'];
+
+		if ($item !== null) {
+			$current = (string) ($item['slug'] ?? '');
+
+			$keepCurrent = $current !== '' && (
+				$posted === null
+				|| ($requested !== '' && url_title($requested, '-', true) === $current)
+			);
+
+			if ($keepCurrent) {
+				return $current;
+			}
+		}
+
+		return $this->itemModel->generateUniqueSlug(
+			$requested !== '' ? $requested : $title,
+			$ignoreId
+		);
 	}
 
 	/**

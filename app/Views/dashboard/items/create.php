@@ -84,6 +84,24 @@ $selectedTags = is_array($selectedTags) ? $selectedTags : [];
 		</p>
 
 		<p>
+			<label for="slug">Slug</label><br>
+
+			<input
+				type="text"
+				id="slug"
+				name="slug"
+				value="<?= esc(old('slug') ?? '') ?>"
+				maxlength="200"
+				placeholder="Leave empty to create it from the title">
+
+			<br>
+
+			<small>
+				Used in the public URL. It stays the same when you later edit the title.
+			</small>
+		</p>
+
+		<p>
 			<label>Description</label><br>
 
 			<textarea

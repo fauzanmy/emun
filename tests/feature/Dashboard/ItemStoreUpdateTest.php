@@ -284,6 +284,7 @@ final class ItemStoreUpdateTest extends CIUnitTestCase
 		$collectionId = $this->createCollection((int) $editor->id);
 		$tagId        = $this->createTag('Gamma');
 		$itemId       = $this->createItem((int) $owner->id);
+		$slugBefore   = $this->fetchItem($itemId)['slug'];
 
 		$response = $this->postAs($editor, 'dash/items/' . $itemId, $this->updatePayload([
 			'collection_id' => (string) $collectionId,
@@ -298,7 +299,7 @@ final class ItemStoreUpdateTest extends CIUnitTestCase
 		$item = $this->fetchItem($itemId);
 
 		$this->assertSame('Updated title', $item['title']);
-		$this->assertSame('updated-title', $item['slug']);
+		$this->assertSame($slugBefore, $item['slug'], 'A title change must not change the slug.');
 		$this->assertSame('published', $item['status']);
 		$this->assertSame($collectionId, (int) $item['collection_id']);
 		$this->assertSame('id', json_decode((string) $item['metadata'], true)['language'] ?? null);
@@ -477,5 +478,100 @@ final class ItemStoreUpdateTest extends CIUnitTestCase
 	public function testUpdateOfMissingItemIsNotFound(): void
 	{
 		$this->assertPostNotFound($this->createUser('editor'), 'dash/items/999999', $this->updatePayload());
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| Slug
+	|--------------------------------------------------------------------------
+	*/
+
+	public function testStoreUsesPostedSlug(): void
+	{
+		$admin        = $this->createUser('admin');
+		$collectionId = $this->createCollection((int) $admin->id);
+
+		$this->postAs($admin, 'dash/items', $this->storePayload($collectionId, [
+			'owner_id' => (string) $admin->id,
+			'slug'     => '  My Custom Slug!  ',
+		]));
+
+		$this->assertSame('my-custom-slug', $this->latestItem()['slug']);
+	}
+
+	public function testStoreBuildsSlugFromTitleWhenSlugEmpty(): void
+	{
+		$admin        = $this->createUser('admin');
+		$collectionId = $this->createCollection((int) $admin->id);
+
+		$this->postAs($admin, 'dash/items', $this->storePayload($collectionId, [
+			'owner_id' => (string) $admin->id,
+			'slug'     => '',
+		]));
+
+		$this->assertSame('stored-item', $this->latestItem()['slug']);
+	}
+
+	public function testUpdateKeepsSlugWhenTitleChanges(): void
+	{
+		$author = $this->createUser('author');
+		$itemId = $this->createItem((int) $author->id, ['slug' => 'original-slug']);
+
+		$this->postAs($author, 'dash/items/' . $itemId, $this->updatePayload([
+			'title' => 'A completely new title',
+			'slug'  => 'original-slug',
+		]));
+
+		$item = $this->fetchItem($itemId);
+
+		$this->assertSame('A completely new title', $item['title']);
+		$this->assertSame('original-slug', $item['slug']);
+	}
+
+	public function testUpdateChangesSlugWhenUserEditsIt(): void
+	{
+		$author = $this->createUser('author');
+		$itemId = $this->createItem((int) $author->id, ['slug' => 'original-slug']);
+
+		$this->postAs($author, 'dash/items/' . $itemId, $this->updatePayload([
+			'slug' => 'New Manual Slug',
+		]));
+
+		$this->assertSame('new-manual-slug', $this->fetchItem($itemId)['slug']);
+	}
+
+	public function testUpdateRebuildsSlugFromTitleWhenFieldCleared(): void
+	{
+		$author = $this->createUser('author');
+		$itemId = $this->createItem((int) $author->id, ['slug' => 'original-slug']);
+
+		$this->postAs($author, 'dash/items/' . $itemId, $this->updatePayload([
+			'slug' => '',
+		]));
+
+		$this->assertSame('updated-title', $this->fetchItem($itemId)['slug']);
+	}
+
+	public function testUpdateMakesManualSlugUniqueAgainstOtherItems(): void
+	{
+		$author = $this->createUser('author');
+		$this->createItem((int) $author->id, ['slug' => 'taken-slug']);
+		$itemId = $this->createItem((int) $author->id, ['slug' => 'original-slug']);
+
+		$this->postAs($author, 'dash/items/' . $itemId, $this->updatePayload([
+			'slug' => 'taken-slug',
+		]));
+
+		$this->assertSame('taken-slug-1', $this->fetchItem($itemId)['slug']);
+	}
+
+	public function testUpdateFillsMissingSlugFromTitle(): void
+	{
+		$author = $this->createUser('author');
+		$itemId = $this->createItem((int) $author->id, ['slug' => '']);
+
+		$this->postAs($author, 'dash/items/' . $itemId, $this->updatePayload());
+
+		$this->assertSame('updated-title', $this->fetchItem($itemId)['slug']);
 	}
 }
