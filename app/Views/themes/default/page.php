@@ -9,6 +9,7 @@
  * @var array<int, array<string, mixed>> $files
  * @var array<string, mixed>|null $thumbnail
  * @var array<string, mixed> $counter
+ * @var array<int, array<string, mixed>> $relatedItems
  */
 ?>
 
@@ -224,6 +225,8 @@
 
 			</div>
 		</div>
+
+		<?= $this->include(theme_view('partials/related-items')) ?>
 	</div>
 </main>
 <?= $this->endSection() ?>

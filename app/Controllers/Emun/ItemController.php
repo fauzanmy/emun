@@ -4,6 +4,7 @@ namespace App\Controllers\Emun;
 
 use App\Controllers\BaseController;
 use App\Libraries\Files\FileAccessService;
+use App\Libraries\Items\RelatedItemsFinder;
 use App\Models\CollectionModel;
 use App\Models\ItemFileModel;
 use App\Models\ItemModel;
@@ -97,6 +98,13 @@ class ItemController extends BaseController
 		// Load tags only after public item and collection access checks.
 		$tags = service('tags')->getItemTags((int) $item['id']);
 
+		// Reuse the loaded tags: no extra query for the tag IDs.
+		$relatedItems = (new RelatedItemsFinder())->find(
+			$item,
+			array_map('intval', array_column($tags, 'id')),
+			config('Emun')->relatedItemsLimit
+		);
+
 		helper(['theme', 'site']);
 
 		return view(theme_view('page'), [
@@ -107,7 +115,8 @@ class ItemController extends BaseController
 			'thumbnail'  => $thumbnail,
 			'files'      => $files,
 			'counter'    => $counter,
-			'tags'       => $tags,
+			'tags'         => $tags,
+			'relatedItems' => $relatedItems,
 		]);
 	}
 }

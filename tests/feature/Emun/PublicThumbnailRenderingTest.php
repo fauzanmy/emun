@@ -111,6 +111,31 @@ final class PublicThumbnailRenderingTest extends CIUnitTestCase
 		}
 	}
 
+	public function testItemPageListsRelatedItemsFromTheSameCollection(): void
+	{
+		$collectionId = (int) $this->db->table('items')
+			->where('id', $this->itemId)
+			->get()
+			->getRow()
+			->collection_id;
+
+		$this->db->table('items')->insert([
+			'ulid'          => strtoupper(bin2hex(random_bytes(13))),
+			'created_by'    => $this->userId,
+			'owner_id'      => $this->userId,
+			'collection_id' => $collectionId,
+			'title'         => 'Sibling related item',
+			'slug'          => 'sibling-' . bin2hex(random_bytes(3)),
+			'item_type'     => 'image',
+			'status'        => 'published',
+		]);
+
+		$body = $this->get('items/' . $this->slug)->getBody();
+
+		$this->assertStringContainsString('Related Items', $body);
+		$this->assertStringContainsString('Sibling related item', $body);
+	}
+
 	public function testItemPageUsesTheLargeVariantForOpenGraph(): void
 	{
 		$this->addThumbnail('public');

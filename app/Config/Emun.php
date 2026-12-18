@@ -20,4 +20,9 @@ class Emun extends BaseConfig
 	 * Number of items per page on public listing pages.
 	 */
 	public int $publicItemsPerPage = 12;
+
+	/**
+	 * Number of related items shown below an item page (0 disables them).
+	 */
+	public int $relatedItemsLimit = 6;
 }
