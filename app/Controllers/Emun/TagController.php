@@ -3,6 +3,7 @@
 namespace App\Controllers\Emun;
 
 use App\Controllers\BaseController;
+use App\Libraries\Cache\GuestPageCache;
 use App\Models\ItemModel;
 use App\Models\ItemFileModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
@@ -62,6 +63,8 @@ class TagController extends BaseController
         unset($item);
 
         helper('theme');
+
+        GuestPageCache::allow();
 
         return view(theme_view('tag'), [
             'pageTitle' => $tag['name'],

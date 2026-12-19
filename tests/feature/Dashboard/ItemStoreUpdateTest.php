@@ -90,7 +90,8 @@ final class ItemStoreUpdateTest extends CIUnitTestCase
 		$response = $this->postAs($admin, 'dash/items', $this->storePayload($collectionId, [
 			'status'   => 'published',
 			'owner_id' => (string) $owner->id,
-			'tags'     => [(string) $tagA, (string) $tagB],
+			// Names match existing tags without regard to letter case.
+			'tags'     => 'alpha,  BETA , Alpha',
 		]));
 
 		$this->assertRedirectWithFlash($response, 'success', 'Item created.');
@@ -221,20 +222,55 @@ final class ItemStoreUpdateTest extends CIUnitTestCase
 		]);
 	}
 
-	public function testStoreWithUnknownTagRollsBackTheItem(): void
+	public function testStoreCreatesMissingTagsForUserWhoMayCreateTags(): void
+	{
+		$admin        = $this->createUser('admin');
+		$collectionId = $this->createCollection((int) $admin->id);
+		$existing     = $this->createTag('Alpha');
+
+		$this->postAs($admin, 'dash/items', $this->storePayload($collectionId, [
+			'owner_id' => (string) $admin->id,
+			'tags'     => 'Alpha, Brand   New',
+		]));
+
+		$newTag = $this->db->table('tags')->where('name', 'Brand New')->get()->getRowArray();
+
+		$this->assertNotNull($newTag);
+		$this->assertSame('brand-new', $newTag['slug']);
+		$this->assertSame(
+			[$existing, (int) $newTag['id']],
+			$this->fetchItemTagIds((int) $this->latestItem()['id'])
+		);
+	}
+
+	public function testStoreWithUnknownTagForAuthorRollsBackTheItem(): void
+	{
+		$author       = $this->createUser('author');
+		$collectionId = $this->createCollection((int) $author->id);
+
+		$response = $this->postAs($author, 'dash/items', $this->storePayload($collectionId, [
+			'tags' => 'Nope',
+		]));
+
+		$this->assertRedirectWithFlash($response, 'errors', [
+			'tags' => 'These tags do not exist yet: Nope. Ask an editor to create them, or remove them.',
+		]);
+		$this->assertSame(0, $this->countItems(), 'The item insert must be rolled back.');
+		$this->assertSame(0, $this->db->table('tags')->countAllResults(), 'No tag may be created.');
+	}
+
+	public function testStoreRollsBackNewTagsWhenTheItemFails(): void
 	{
 		$admin        = $this->createUser('admin');
 		$collectionId = $this->createCollection((int) $admin->id);
 
-		$response = $this->postAs($admin, 'dash/items', $this->storePayload($collectionId, [
+		$this->postAs($admin, 'dash/items', $this->storePayload($collectionId, [
 			'owner_id' => (string) $admin->id,
-			'tags'     => ['999999'],
+			'tags'     => 'Fresh, ' . str_repeat('x', 101),
 		]));
 
-		$this->assertRedirectWithFlash($response, 'errors', [
-			'tags' => 'One or more selected tags do not exist.',
-		]);
-		$this->assertSame(0, $this->countItems(), 'The item insert must be rolled back.');
+		$this->assertSame(0, $this->countItems());
+		$this->assertSame(0, $this->db->table('tags')->countAllResults());
 	}
 
 	public function testStoreGeneratesUniqueSlugForDuplicateTitle(): void
@@ -290,7 +326,7 @@ final class ItemStoreUpdateTest extends CIUnitTestCase
 			'collection_id' => (string) $collectionId,
 			'status'        => 'published',
 			'owner_id'      => (string) $owner->id,
-			'tags'          => [(string) $tagId],
+			'tags'          => 'gamma',
 		]));
 
 		$this->assertRedirectWithFlash($response, 'success', 'Item updated.');
@@ -398,11 +434,11 @@ final class ItemStoreUpdateTest extends CIUnitTestCase
 		$itemId = $this->createItem((int) $author->id);
 
 		$response = $this->postAs($author, 'dash/items/' . $itemId, $this->updatePayload([
-			'tags' => ['999999'],
+			'tags' => 'Nope',
 		]));
 
 		$this->assertRedirectWithFlash($response, 'errors', [
-			'tags' => 'One or more selected tags do not exist.',
+			'tags' => 'These tags do not exist yet: Nope. Ask an editor to create them, or remove them.',
 		]);
 		$this->assertSame('Fixture item', $this->fetchItem($itemId)['title']);
 	}

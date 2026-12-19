@@ -842,3 +842,94 @@ hr {
     margin: 2rem 0; /* Memberikan ruang vertikal yang seimbang */
     opacity: 0.7; /* Membuat warnanya semakin membaur dengan background */
 }
+/* Tag input (items form): chips + suggestions, see dashboard/js/tag-input.js */
+.tag-input {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 6px;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background: #fff;
+    cursor: text;
+}
+
+.tag-input:focus-within {
+    border-color: #007bff;
+}
+
+.tag-input__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.tag-input__chips:empty {
+    display: none;
+}
+
+.tag-input__chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 4px 2px 8px;
+    border-radius: 12px;
+    background: #e7f1ff;
+    color: #0b3d75;
+    font-size: 13px;
+}
+
+.tag-input__remove {
+    padding: 0 4px;
+    border: 0;
+    border-radius: 50%;
+    background: transparent;
+    color: inherit;
+    font-size: 15px;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.tag-input__remove:hover,
+.tag-input__remove:focus-visible {
+    background: #c7ddff;
+}
+
+.tag-input input.tag-input__text {
+    flex: 1 1 120px;
+    width: auto;
+    min-width: 120px;
+    padding: 4px;
+    border: 0;
+}
+
+.tag-input__suggestions {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    margin: 2px 0 0;
+    padding: 4px 0;
+    list-style: none;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    background: #fff;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
+}
+
+.tag-input__option {
+    padding: 6px 10px;
+    font-size: 14px;
+    cursor: pointer;
+}
+
+.tag-input__option:hover,
+.tag-input__option[aria-selected="true"] {
+    background: #e7f1ff;
+}

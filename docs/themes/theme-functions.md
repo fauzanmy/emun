@@ -318,12 +318,12 @@ See [Site Settings](../site-settings.md) for how each value is configured.
 
 Emun uses CodeIgniter Shield for authentication.
 
-The `auth()` function can be used to check the current authentication state and retrieve the authenticated user.
+In public theme templates, use `emun_logged_in()` and `emun_user()`. They give the same answer as `auth()->loggedIn()` and `auth()->user()`, but they never start a session for a guest. A guest page that starts a session sends a cookie, and Emun does not cache it in the guest page cache.
 
 ### Check authentication
 
 ```php
-<?php if (auth()->loggedIn()) : ?>
+<?php if (emun_logged_in()) : ?>
 
     <a href="<?= url_to('logout') ?>">
         Logout
@@ -341,7 +341,7 @@ The `auth()` function can be used to check the current authentication state and 
 ### Check user group
 
 ```php
-<?php if (auth()->user()?->inGroup('admin')) : ?>
+<?php if (emun_user()?->inGroup('admin')) : ?>
 
     <a href="<?= url_to('dashboard') ?>">
         Dashboard
@@ -488,7 +488,8 @@ Use the route names rather than hardcoding application URLs.
 | `url_to()` | CodeIgniter 4 | Generate named route URLs |
 | `base_url()` | CodeIgniter 4 | Generate application asset URLs |
 | `setting()` | Settings package | Retrieve application settings |
-| `auth()` | CodeIgniter Shield | Access authentication state and user |
+| `emun_logged_in()`, `emun_user()` | Emun | Authentication state and user, without starting a guest session |
+| `auth()` | CodeIgniter Shield | Full authentication API (starts a session) |
 | `$this->extend()` | CodeIgniter View Renderer | Extend a layout |
 | `$this->section()` | CodeIgniter View Renderer | Start a section |
 | `$this->endSection()` | CodeIgniter View Renderer | End a section |
@@ -508,7 +509,7 @@ Use the route names rather than hardcoding application URLs.
 - Use `setting()` to retrieve application settings.
 - Use the `site_*` helpers for the logo, favicon, social links, tracking code, and Open Graph tags instead of reading and formatting those settings yourself.
 - Print only `site_tracking_code()` without `esc()`. Escape every other dynamic value.
-- Use `auth()` only when the presentation needs authentication information.
+- Use `emun_logged_in()` and `emun_user()` when the presentation needs authentication information. Avoid `auth()` and `session()` in public templates: they start a session and keep the page out of the guest page cache.
 - Use CodeIgniter's native View Renderer for layouts, sections, and partials.
 - Do not query the database directly from theme templates.
 - Do not create duplicate helper functions when an existing framework or Emun function already provides the required functionality.

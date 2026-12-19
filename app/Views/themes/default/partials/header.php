@@ -38,7 +38,7 @@
 				</svg>
 			</button>
 
-			<?php if (auth()->user()?->can('dashboard.access')) : ?>
+			<?php if (emun_user()?->can('dashboard.access')) : ?>
 				<a href="<?= url_to('dashboard') ?>" aria-label="Dashboard" title="Dashboard" class="btn flex items-center justify-center cursor-pointer size-10 hover:bg-blaga-100/69 active:bg-primary rounded-full transition-colors dark:hover:bg-blaga-800/69">
 					<svg class="size-6.5" aria-hidden="true">
 						<use href="<?= theme_asset('icons/sprite.svg#speedometer') ?>"></use>
@@ -46,7 +46,7 @@
 				</a>
 			<?php endif ?>
 
-			<?php if (auth()->loggedIn()) : ?>
+			<?php if (emun_logged_in()) : ?>
 				<a href="<?= url_to('logout') ?>" aria-label="Log out" title="Log out" class="btn flex items-center justify-center cursor-pointer size-10 hover:bg-blaga-100/69 active:bg-primary rounded-full transition-colors dark:hover:bg-blaga-800/69">
 					<svg class="size-6.5" aria-hidden="true">
 						<use href="<?= theme_asset('icons/sprite.svg#power') ?>"></use>

@@ -9,8 +9,8 @@
  * @var array<string, array<string, mixed>> $schemas
  * @var array<string, string> $metadataForms
  * @var bool $schemaUnavailable
- * @var array<int, array<string, mixed>> $tags
- * @var array<int, array<string, mixed>> $canAssignTags
+ * @var list<string> $tagNames
+ * @var bool $canAssignTags
  * @var bool $canUseLibrary
  * @var array<string, mixed>|null $thumbnail
  * @var array<int, array<string, mixed>> $owners
@@ -32,14 +32,12 @@ if (! array_key_exists($selectedType, $itemTypes)) {
 
 $canAssignOwner = auth()->user()->can('items.assign_owner');
 
-// old() cannot tell "nothing selected" from "absent": use the previous
-// submission only when one exists.
-$selectedTags = old('title') !== null
-    ? (old('tags') ?? [])
-    : ($selectedTags ?? []);
-$selectedTags = is_array($selectedTags) ? $selectedTags : [];
-
-$selectedTagIds = array_map('strval', $selectedTags);
+// old() cannot tell "cleared" from "absent": use the previous submission
+// only when one exists.
+$tagsValue = old('title') !== null
+    ? old('tags')
+    : implode(', ', $tagNames ?? []);
+$tagsValue = is_string($tagsValue) ? $tagsValue : '';
 ?>
 
 <?= $this->extend('dashboard/baseof') ?>
@@ -131,29 +129,8 @@ $selectedTagIds = array_map('strval', $selectedTags);
 		</p>
 
 		<?php if ($canAssignTags): ?>
-			<p>
-				<label for="tags">Tags</label><br>
-
-				<select name="tags[]" id="tags" multiple size="5">
-					<?php foreach ($tags as $tag): ?>
-						<option
-							value="<?= esc($tag['id']) ?>"
-							<?= in_array(
-								(string) $tag['id'],
-								$selectedTagIds,
-								true
-							) ? 'selected' : '' ?>>
-							<?= esc($tag['name']) ?>
-						</option>
-					<?php endforeach ?>
-				</select>
-
-				<br>
-
-				<small>
-					Hold Ctrl (Windows/Linux) or Command (macOS) to select multiple tags.
-				</small>
-			</p>
+			<?php $this->setVar('tagsValue', $tagsValue) ?>
+			<?= $this->include('dashboard/items/partials/tags_field') ?>
 		<?php endif ?>
 
 		<?php if ($canAssignOwner): ?>

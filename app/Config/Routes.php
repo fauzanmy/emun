@@ -51,6 +51,11 @@ $routes->get('items/(:segment)', 'Emun\ItemController::show/$1', [
 	'as' => 'emun.items.show',
 ]);
 
+// Item view counter beacon (Public, throttled, CSRF-exempt: sent from cached pages)
+$routes->post('items/(:num)/view', 'Emun\ItemViewController::store/$1', [
+	'as' => 'emun.items.view',
+]);
+
 // Render download page (Public)
 $routes->get('download/(:num)', 'Emun\DownloadController::download/$1', [
 	'as' => 'emun.download',
@@ -198,6 +203,12 @@ $routes->group('dash', ['filter' => 'auth'], static function ($routes) {
 	$routes->get('tags', 'Dashboard\TagsController::index', [
 		'as'     => 'dashboard.tags.index',
 		'filter' => 'permission:tags.view',
+	]);
+
+	// Search (JSON suggestions for the item form's tag input)
+	$routes->get('tags/search', 'Dashboard\TagsController::search', [
+		'as'     => 'dashboard.tags.search',
+		'filter' => 'permission:tags.assign',
 	]);
 
 	// Create

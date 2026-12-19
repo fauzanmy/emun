@@ -3,6 +3,7 @@
 namespace App\Controllers\Emun;
 
 use App\Controllers\BaseController;
+use App\Libraries\Cache\GuestPageCache;
 use App\Libraries\Files\FileAccessService;
 use App\Libraries\Items\RelatedItemsFinder;
 use App\Models\CollectionModel;
@@ -83,17 +84,9 @@ class ItemController extends BaseController
 
 		unset($publicFile);
 
-		$counterModel = new ItemCounterModel();
-
-		$sessionKey = 'viewed_item_' . $item['id'];
-
-		if (! session($sessionKey)) {
-			$counterModel->incrementView((int) $item['id']);
-
-			session()->setTempdata($sessionKey, 1, DAY);
-		}
-
-		$counter = $counterModel->find((int) $item['id']);
+		// Views are counted by the page's beacon (ItemViewController),
+		// so the page itself stays cacheable and session-free.
+		$counter = (new ItemCounterModel())->find((int) $item['id']);
 
 		// Load tags only after public item and collection access checks.
 		$tags = service('tags')->getItemTags((int) $item['id']);
@@ -106,6 +99,8 @@ class ItemController extends BaseController
 		);
 
 		helper(['theme', 'site']);
+
+		GuestPageCache::allow();
 
 		return view(theme_view('page'), [
 			'pageTitle'  => $item['title'],

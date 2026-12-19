@@ -3,6 +3,7 @@
 namespace App\Controllers\Emun;
 
 use App\Controllers\BaseController;
+use App\Libraries\Cache\GuestPageCache;
 use App\Models\CollectionModel;
 use App\Models\ItemFileModel;
 use App\Models\ItemModel;
@@ -16,6 +17,8 @@ class HomeController extends BaseController
 		$showSearchForm  = (bool) setting('Site.showSearchForm');
 
 		helper('theme');
+
+		GuestPageCache::allow();
 
 		// A section that is switched off runs no query at all.
 		return view(theme_view('home'), [

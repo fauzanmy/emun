@@ -104,7 +104,7 @@ final class ItemWriterTest extends CIUnitTestCase
 	{
 		$tag = $this->createTag('Alpha');
 
-		$result = $this->writer()->create($this->itemData(), [(string) $tag]);
+		$result = $this->writer()->create($this->itemData(), ['alpha']);
 
 		$this->assertArrayHasKey('id', $result);
 		$this->assertSame('Written item', $this->db->table('items')->where('id', $result['id'])->get()->getRowArray()['title']);
@@ -114,7 +114,7 @@ final class ItemWriterTest extends CIUnitTestCase
 	public function testCreateWithNullTagsDoesNotTouchTags(): void
 	{
 		$tags = $this->createMock(TagService::class);
-		$tags->expects($this->never())->method('syncItemTags');
+		$tags->expects($this->never())->method('syncItemTagNames');
 
 		$result = $this->writer($tags)->create($this->itemData(), null);
 
@@ -132,16 +132,28 @@ final class ItemWriterTest extends CIUnitTestCase
 
 	public function testCreateWithUnknownTagRollsBack(): void
 	{
-		$result = $this->writer()->create($this->itemData(), ['999999']);
+		$result = $this->writer()->create($this->itemData(), ['Missing']);
 
-		$this->assertSame(['errors' => ['tags' => 'One or more selected tags do not exist.']], $result);
+		$this->assertSame(
+			['errors' => ['tags' => 'These tags do not exist yet: Missing. Ask an editor to create them, or remove them.']],
+			$result
+		);
 		$this->assertSame(0, $this->countItems());
+	}
+
+	public function testCreateMakesMissingTagsWhenAllowed(): void
+	{
+		$result = $this->writer()->create($this->itemData(), ['Brand New'], true);
+
+		$tagId = (int) $this->db->table('tags')->where('name', 'Brand New')->get()->getRowArray()['id'];
+
+		$this->assertSame([$tagId], $this->tagIdsOf($result['id']));
 	}
 
 	public function testCreateRollsBackWhenTagSyncFails(): void
 	{
 		$tags = $this->createMock(TagService::class);
-		$tags->method('syncItemTags')->willReturn(false);
+		$tags->method('syncItemTagNames')->willReturn(false);
 
 		$result = $this->writer($tags)->create($this->itemData(), []);
 
@@ -152,7 +164,7 @@ final class ItemWriterTest extends CIUnitTestCase
 	public function testCreateRollsBackAndReportsUnexpectedFailure(): void
 	{
 		$tags = $this->createMock(TagService::class);
-		$tags->method('syncItemTags')->willThrowException(new RuntimeException('Database went away'));
+		$tags->method('syncItemTagNames')->willThrowException(new RuntimeException('Database went away'));
 
 		$result = $this->writer($tags)->create($this->itemData(), []);
 
@@ -181,7 +193,7 @@ final class ItemWriterTest extends CIUnitTestCase
 		$new    = $this->createTag('New');
 		$this->db->table('item_tags')->insert(['item_id' => $itemId, 'tag_id' => $old]);
 
-		$result = $this->writer()->update($itemId, ['title' => 'After'], [(string) $new]);
+		$result = $this->writer()->update($itemId, ['title' => 'After'], ['New']);
 
 		$this->assertSame(['id' => $itemId], $result);
 		$this->assertSame('After', $this->db->table('items')->where('id', $itemId)->get()->getRowArray()['title']);
@@ -204,7 +216,7 @@ final class ItemWriterTest extends CIUnitTestCase
 		$itemId = $this->existingItem();
 
 		$tags = $this->createMock(TagService::class);
-		$tags->method('syncItemTags')->willThrowException(new RuntimeException('Lock timeout'));
+		$tags->method('syncItemTagNames')->willThrowException(new RuntimeException('Lock timeout'));
 
 		$result = $this->writer($tags)->update($itemId, ['title' => 'After'], []);
 

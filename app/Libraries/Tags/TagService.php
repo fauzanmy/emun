@@ -197,6 +197,147 @@ class TagService
     }
 
     /**
+     * Tags whose name contains $query, names starting with it first,
+     * for the item form's tag suggestions.
+     *
+     * @return list<string>
+     */
+    public function suggestTagNames(string $query, int $limit = 10): array
+    {
+        $query = trim($query);
+
+        if ($query === '') {
+            return [];
+        }
+
+        $names = array_column(
+            $this->tagModel
+                ->builder()
+                ->select('name')
+                ->like('name', $query, 'both', null, true)
+                ->orderBy('name', 'ASC')
+                ->limit(50)
+                ->get()
+                ->getResultArray(),
+            'name'
+        );
+
+        $lowerQuery = mb_strtolower($query);
+
+        // Stable sort: prefix matches first, alphabetical within each group.
+        usort(
+            $names,
+            static fn (string $a, string $b): int =>
+                (int) ! str_starts_with(mb_strtolower($a), $lowerQuery)
+                <=> (int) ! str_starts_with(mb_strtolower($b), $lowerQuery)
+        );
+
+        return array_slice($names, 0, $limit);
+    }
+
+    /**
+     * Split a comma-separated tag string into clean, unique names.
+     *
+     * Whitespace is collapsed and names that differ only in letter case
+     * count as one (the first spelling wins).
+     *
+     * @return list<string>
+     */
+    public static function parseTagNames(string $input): array
+    {
+        $names = [];
+
+        foreach (explode(',', $input) as $part) {
+            $name = trim((string) preg_replace('/\s+/u', ' ', $part));
+
+            if ($name === '') {
+                continue;
+            }
+
+            $names[mb_strtolower($name)] ??= $name;
+        }
+
+        return array_values($names);
+    }
+
+    /**
+     * Replace an item's tags using tag names.
+     *
+     * Names match existing tags without regard to letter case. A name with
+     * no tag is created when $allowCreate is true and rejected otherwise.
+     * Call this inside the item's transaction so new tags roll back too.
+     *
+     * @param list<string> $names Names from parseTagNames().
+     */
+    public function syncItemTagNames(
+        int $itemId,
+        array $names,
+        bool $allowCreate
+    ): bool {
+        return $this->syncItemTags(
+            $itemId,
+            $this->resolveTagIds($names, $allowCreate)
+        );
+    }
+
+    /**
+     * Tag IDs for the given names, creating missing tags when allowed.
+     *
+     * @param list<string> $names
+     * @return list<int>
+     */
+    private function resolveTagIds(array $names, bool $allowCreate): array
+    {
+        if ($names === []) {
+            return [];
+        }
+
+        if (count($names) > self::MAX_TAGS_PER_ITEM) {
+            throw new InvalidArgumentException(
+                'An item cannot have more than '
+                . self::MAX_TAGS_PER_ITEM . ' tags.'
+            );
+        }
+
+        $names = array_map($this->normalizeName(...), $names);
+
+        $existing = [];
+
+        $rows = $this->tagModel
+            ->builder()
+            ->select('id, name')
+            ->whereIn('LOWER(name)', array_map('mb_strtolower', $names))
+            ->get()
+            ->getResultArray();
+
+        foreach ($rows as $row) {
+            $existing[mb_strtolower((string) $row['name'])] = (int) $row['id'];
+        }
+
+        $missing = array_values(array_filter(
+            $names,
+            static fn (string $name): bool =>
+                ! isset($existing[mb_strtolower($name)])
+        ));
+
+        if ($missing !== [] && ! $allowCreate) {
+            throw new InvalidArgumentException(
+                'These tags do not exist yet: ' . implode(', ', $missing)
+                . '. Ask an editor to create them, or remove them.'
+            );
+        }
+
+        $ids = [];
+
+        foreach ($names as $name) {
+            $ids[] = $existing[mb_strtolower($name)]
+                ?? $this->createTag($name);
+        }
+
+        return array_values(array_unique($ids));
+    }
+
+    /**
      * Normalize and validate a tag name.
      */
     private function normalizeName(string $name): string

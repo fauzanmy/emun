@@ -3,6 +3,7 @@
 namespace App\Controllers\Emun;
 
 use App\Controllers\BaseController;
+use App\Libraries\Cache\GuestPageCache;
 use App\Models\CollectionModel;
 use App\Models\ItemModel;
 use App\Models\ItemFileModel;
@@ -58,6 +59,8 @@ class CollectionController extends BaseController
 		}
 
 		helper('theme');
+
+		GuestPageCache::allow();
 
 		return view(theme_view('section'), [
 			'pageTitle'  => $collection['name'],

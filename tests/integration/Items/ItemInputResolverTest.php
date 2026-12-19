@@ -248,32 +248,51 @@ final class ItemInputResolverTest extends CIUnitTestCase
 
 	/*
 	|--------------------------------------------------------------------------
-	| tagIds
+	| tagNames
 	|--------------------------------------------------------------------------
 	*/
 
-	public function testTagIdsAreNullWithoutAssignPermission(): void
+	public function testTagNamesAreNullWithoutAssignPermission(): void
 	{
 		$this->actAs(['items.create'], 1);
 
-		$this->assertSame(['tag_ids' => null], $this->resolver(['tags' => ['1']])->tagIds());
+		$this->assertSame(
+			['tag_names' => null, 'allow_create' => false],
+			$this->resolver(['tags' => 'Alpha'])->tagNames()
+		);
 	}
 
-	public function testTagIdsReturnsPostedArrayOrEmpty(): void
-	{
-		$this->actAs(['tags.assign'], 1);
-
-		$this->assertSame(['tag_ids' => ['1', '2']], $this->resolver(['tags' => ['1', '2']])->tagIds());
-		$this->assertSame(['tag_ids' => []], $this->resolver([])->tagIds());
-	}
-
-	public function testTagIdsRejectsNonArray(): void
+	public function testTagNamesParsesCommaSeparatedString(): void
 	{
 		$this->actAs(['tags.assign'], 1);
 
 		$this->assertSame(
-			['errors' => ['tags' => 'Invalid tag selection.']],
-			$this->resolver(['tags' => '1'])->tagIds()
+			['tag_names' => ['Alpha', 'Beta Gamma'], 'allow_create' => false],
+			$this->resolver(['tags' => ' Alpha, ,Beta   Gamma, alpha '])->tagNames()
+		);
+		$this->assertSame(
+			['tag_names' => [], 'allow_create' => false],
+			$this->resolver([])->tagNames()
+		);
+	}
+
+	public function testTagNamesAllowCreateFollowsCreatePermission(): void
+	{
+		$this->actAs(['tags.assign', 'tags.create'], 1);
+
+		$this->assertSame(
+			['tag_names' => ['Alpha'], 'allow_create' => true],
+			$this->resolver(['tags' => 'Alpha'])->tagNames()
+		);
+	}
+
+	public function testTagNamesRejectsNonString(): void
+	{
+		$this->actAs(['tags.assign'], 1);
+
+		$this->assertSame(
+			['errors' => ['tags' => 'Invalid tag input.']],
+			$this->resolver(['tags' => ['1']])->tagNames()
 		);
 	}
 }

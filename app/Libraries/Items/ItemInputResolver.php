@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries\Items;
 
+use App\Libraries\Tags\TagService;
 use App\Models\CollectionModel;
 use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\HTTP\IncomingRequest;
@@ -124,28 +125,34 @@ final class ItemInputResolver
 	}
 
 	/**
-	 * The posted tag IDs, or null when the user may not assign tags (the
-	 * item's tags are then left alone). Tag existence is checked when the
-	 * tags are saved.
+	 * The posted tag names, or null when the user may not assign tags (the
+	 * item's tags are then left alone). The field is one comma-separated
+	 * string. allow_create says whether names with no tag may create one;
+	 * unknown names are rejected when the tags are saved.
 	 *
-	 * @return array{tag_ids: array<mixed>|null}|array{errors: array<string, string>}
+	 * @return array{tag_names: list<string>|null, allow_create: bool}|array{errors: array<string, string>}
 	 */
-	public function tagIds(): array
+	public function tagNames(): array
 	{
-		if (! auth()->user()->can('tags.assign')) {
-			return ['tag_ids' => null];
+		$user = auth()->user();
+
+		if (! $user->can('tags.assign')) {
+			return ['tag_names' => null, 'allow_create' => false];
 		}
 
-		$tagIds = $this->request->getPost('tags') ?? [];
+		$input = $this->request->getPost('tags') ?? '';
 
-		if (! is_array($tagIds)) {
+		if (! is_string($input)) {
 			return [
 				'errors' => [
-					'tags' => 'Invalid tag selection.',
+					'tags' => 'Invalid tag input.',
 				],
 			];
 		}
 
-		return ['tag_ids' => $tagIds];
+		return [
+			'tag_names'    => TagService::parseTagNames($input),
+			'allow_create' => $user->can('tags.create'),
+		];
 	}
 }

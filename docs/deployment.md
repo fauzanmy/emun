@@ -287,7 +287,18 @@ Use this checklist after a fresh installation or deployment:
 | Themes | Active theme and published assets load correctly |
 | Site Settings | Dashboard → Settings saves; uploaded logo and favicon appear; the `og:image` URL uses the canonical HTTPS address from `app.baseURL` |
 | HTTPS | HTTP redirects to the canonical HTTPS URL |
+| Page cache | As a guest, a second request to the homepage or an item returns `X-Emun-Cache: HIT` and no `Set-Cookie` header (`curl -s -D - -o /dev/null https://example.com/`; a HEAD request such as `curl -I` is never cached) |
 | Logs | No recurring PHP, database, mail, or file-system errors |
+
+### Guest page cache
+
+Public pages (home, collections, tags, items) are cached for guests for `guestPageCacheTtl` seconds (`app/Config/Emun.php`, default `300`; `0` disables it). Signed-in users always get a fresh page. Any change to items, collections, tags, files or settings clears the cache automatically. To clear it by hand, for example after editing data directly in the database, run:
+
+```bash
+php spark cache:clear
+```
+
+Item views are counted by a small script on the item page (`POST /items/{id}/view`), at most once per browser per day and throttled per IP address.
 
 ## 12. Troubleshooting
 

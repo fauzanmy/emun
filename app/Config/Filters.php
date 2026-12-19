@@ -4,12 +4,10 @@ namespace Config;
 
 use CodeIgniter\Config\Filters as BaseFilters;
 use CodeIgniter\Filters\Cors;
-use CodeIgniter\Filters\CSRF;
 use CodeIgniter\Filters\DebugToolbar;
 use CodeIgniter\Filters\ForceHTTPS;
 use CodeIgniter\Filters\Honeypot;
 use CodeIgniter\Filters\InvalidChars;
-use CodeIgniter\Filters\PageCache;
 use CodeIgniter\Filters\PerformanceMetrics;
 use CodeIgniter\Filters\SecureHeaders;
 
@@ -32,14 +30,14 @@ class Filters extends BaseFilters
 	 * or [filter_name => [classname1, classname2, ...]]
 	 */
 	public array $aliases = [
-		'csrf'          => CSRF::class,
+		'csrf'          => \App\Filters\CsrfFilter::class,
 		'toolbar'       => \App\Filters\InstallationAwareToolbar::class,
 		'honeypot'      => Honeypot::class,
 		'invalidchars'  => InvalidChars::class,
 		'secureheaders' => SecureHeaders::class,
 		'cors'          => Cors::class,
 		'forcehttps'    => ForceHTTPS::class,
-		'pagecache'     => PageCache::class,
+		'pagecache'     => \App\Filters\GuestPageCacheFilter::class,
 		'performance'   => PerformanceMetrics::class,
 		
 		// Shield filters
@@ -73,7 +71,7 @@ class Filters extends BaseFilters
 	public array $required = [
 		'before' => [
 			'forcehttps', // Force Global Secure Requests
-			'pagecache',  // Web Page Caching
+			'pagecache',  // Guest page cache (App\Filters\GuestPageCacheFilter)
 		],
 		'after' => [
 			'pagecache',   // Web Page Caching
@@ -94,7 +92,11 @@ class Filters extends BaseFilters
 	public array $globals = [
 		'before' => [
 			'install',
-			'csrf',
+			// Checks POST/PUT/PATCH/DELETE only; GET never starts a session.
+			'csrf' => ['except' => [
+				// View counter beacon: sent from cached pages, which carry no token.
+				'items/*/view',
+			]],
 			'invalidchars',
 		],
 		'after' => [

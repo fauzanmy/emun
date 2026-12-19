@@ -61,7 +61,7 @@ class FileAccessService
 			return self::ALLOW;
 		}
 
-		if (! auth()->loggedIn()) {
+		if (! emun_logged_in()) {
 			return self::LOGIN_REQUIRED;
 		}
 

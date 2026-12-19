@@ -125,7 +125,7 @@
 							<dd><?= esc(ucwords(str_replace('_', ' ', $item['item_type']))) ?></dd>
 						</div>
 						
-						<?php if (auth()->loggedIn()) : ?>
+						<?php if (emun_logged_in()) : ?>
 						<div class="description-list-item flex">
 							<dt class="w-32 font-bold">ULID</dt>
 							<dd><?= esc($item['ulid']) ?></dd>
@@ -133,7 +133,7 @@
 						<?php endif ?>
 						<div class="description-list-item flex">
 							<dt class=" w-32 font-bold">Views</dt>
-							<dd><?= number_format((int) ($counter['view_count'] ?? 0)) ?></dd>
+							<dd data-item-views><?= number_format((int) ($counter['view_count'] ?? 0)) ?></dd>
 						</div>
 
 					</dl>
@@ -229,4 +229,34 @@
 		<?= $this->include(theme_view('partials/related-items')) ?>
 	</div>
 </main>
+
+<?php /* View counter beacon: counts once per browser per day, works on cached pages. */ ?>
+<script>
+(() => {
+	const key = 'emun:viewed:<?= (int) $item['id'] ?>';
+	const day = 864e5;
+
+	try {
+		if (Date.now() - Number(localStorage.getItem(key)) < day) return;
+	} catch (e) {}
+
+	fetch(<?= json_encode(url_to('emun.items.view', (int) $item['id']), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, {
+		method: 'POST',
+		keepalive: true,
+		credentials: 'same-origin',
+		headers: { 'X-Requested-With': 'XMLHttpRequest' },
+	})
+		.then((response) => (response.ok ? response.json() : null))
+		.then((data) => {
+			if (! data) return;
+
+			try { localStorage.setItem(key, String(Date.now())); } catch (e) {}
+
+			const views = document.querySelector('[data-item-views]');
+
+			if (views) views.textContent = Number(data.views).toLocaleString('en-US');
+		})
+		.catch(() => {});
+})();
+</script>
 <?= $this->endSection() ?>

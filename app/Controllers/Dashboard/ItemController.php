@@ -351,9 +351,6 @@ class ItemController extends BaseController
 			'owners'         => $this->canAssignOwner()
 				? $this->getOwnerAccounts()
 				: [],
-			'tags'           => auth()->user()->can('tags.assign')
-				? service('tags')->getAllTags()
-				: [],
 		]);
 	}
 
@@ -413,7 +410,7 @@ class ItemController extends BaseController
 			return $this->backWithErrors($preparedMetadata['errors']);
 		}
 
-		$tags = $this->input->tagIds();
+		$tags = $this->input->tagNames();
 
 		if (isset($tags['errors'])) {
 			return $this->backWithErrors($tags['errors']);
@@ -430,7 +427,8 @@ class ItemController extends BaseController
 				$selectedSchema,
 				$preparedMetadata
 			),
-			$tags['tag_ids']
+			$tags['tag_names'],
+			$tags['allow_create']
 		);
 
 		$failure = $this->saveFailure($result);
@@ -500,12 +498,8 @@ class ItemController extends BaseController
 
 		$canAssignTags = $user->can('tags.assign');
 
-		$tags = $canAssignTags
-			? service('tags')->getAllTags()
-			: [];
-
-		$selectedTags = $canAssignTags
-			? service('tags')->getItemTagIds($id)
+		$tagNames = $canAssignTags
+			? array_column(service('tags')->getItemTags($id), 'name')
 			: [];
 
 		return view('dashboard/items/edit', [
@@ -516,9 +510,8 @@ class ItemController extends BaseController
 			'metadataForms'    => $forms['metadataForms'],
 			'schemaUnavailable' => $forms['schemaUnavailable'],
 			'selectedSchema'   => $forms['selectedSchema'],
-			'canAssignTags' 	=> $canAssignTags,
-			'tags'          	=> $tags,
-			'selectedTags'  	=> $selectedTags,
+			'canAssignTags'    => $canAssignTags,
+			'tagNames'         => $tagNames,
 			'thumbnail'        => $thumbnail,
 			'canUseLibrary'    => $canUseLibrary,
 			'canLock'          => $this->policy->canLock(),
@@ -650,7 +643,7 @@ class ItemController extends BaseController
 			return $this->backWithErrors($preparedMetadata['errors']);
 		}
 
-		$tags = $this->input->tagIds();
+		$tags = $this->input->tagNames();
 
 		if (isset($tags['errors'])) {
 			return $this->backWithErrors($tags['errors']);
@@ -671,7 +664,7 @@ class ItemController extends BaseController
 		}
 
 		$failure = $this->saveFailure(
-			$this->writer->update($id, $data, $tags['tag_ids'])
+			$this->writer->update($id, $data, $tags['tag_names'], $tags['allow_create'])
 		);
 
 		if ($failure !== null) {

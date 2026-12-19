@@ -306,6 +306,97 @@ final class TagServiceTest extends CIUnitTestCase
 
     /*
     |--------------------------------------------------------------------------
+    | Tag names (item form)
+    |--------------------------------------------------------------------------
+    */
+
+    public function testParseTagNamesTrimsCollapsesAndDedupes(): void
+    {
+        $this->assertSame(
+            ['Sejarah Indonesia', 'batik'],
+            TagService::parseTagNames(" Sejarah \t Indonesia ,, batik ,sejarah indonesia, Batik,")
+        );
+        $this->assertSame([], TagService::parseTagNames(' , '));
+    }
+
+    public function testSyncItemTagNamesMatchesExistingTagsIgnoringCase(): void
+    {
+        $tagId = $this->service->createTag('Sejarah');
+
+        $this->service->syncItemTagNames($this->itemA, ['SEJARAH'], false);
+
+        $this->assertSame([$tagId], $this->service->getItemTagIds($this->itemA));
+        $this->assertSame(1, $this->db->table('tags')->countAllResults());
+    }
+
+    public function testSyncItemTagNamesCreatesMissingTagsWhenAllowed(): void
+    {
+        $existing = $this->service->createTag('Sejarah');
+
+        $this->service->syncItemTagNames($this->itemA, ['Sejarah', 'Budaya Jawa'], true);
+
+        $created = $this->service->getTagBySlug('budaya-jawa');
+
+        $this->assertNotNull($created);
+        $this->assertSame('Budaya Jawa', $created['name']);
+        $this->assertSame(
+            [$existing, (int) $created['id']],
+            $this->service->getItemTagIds($this->itemA)
+        );
+    }
+
+    public function testSyncItemTagNamesRejectsMissingTagsWhenNotAllowed(): void
+    {
+        $this->service->createTag('Sejarah');
+
+        try {
+            $this->service->syncItemTagNames($this->itemA, ['Sejarah', 'Baru', 'Lain'], false);
+            $this->fail('Expected InvalidArgumentException.');
+        } catch (InvalidArgumentException $e) {
+            $this->assertSame(
+                'These tags do not exist yet: Baru, Lain. Ask an editor to create them, or remove them.',
+                $e->getMessage()
+            );
+        }
+
+        $this->assertSame(1, $this->db->table('tags')->countAllResults());
+        $this->assertSame([], $this->service->getItemTagIds($this->itemA));
+    }
+
+    public function testSyncItemTagNamesRejectsTooLongName(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('Tag name cannot exceed 100 characters.');
+
+        $this->service->syncItemTagNames($this->itemA, [str_repeat('a', 101)], true);
+    }
+
+    public function testSyncItemTagNamesWithEmptyListClearsTags(): void
+    {
+        $tagId = $this->service->createTag('Sejarah');
+        $this->service->syncItemTags($this->itemA, [$tagId]);
+
+        $this->service->syncItemTagNames($this->itemA, [], false);
+
+        $this->assertSame([], $this->service->getItemTagIds($this->itemA));
+    }
+
+    public function testSuggestTagNamesPutsPrefixMatchesFirst(): void
+    {
+        foreach (['Arsip Kota', 'Kota Lama', 'Kotagede', 'Desa'] as $name) {
+            $this->service->createTag($name);
+        }
+
+        $this->assertSame(
+            ['Kota Lama', 'Kotagede', 'Arsip Kota'],
+            $this->service->suggestTagNames('kota')
+        );
+        $this->assertSame(['Kota Lama'], $this->service->suggestTagNames('kota', 1));
+        $this->assertSame([], $this->service->suggestTagNames('  '));
+    }
+
+    /*
+    |--------------------------------------------------------------------------
     | Fixtures
     |--------------------------------------------------------------------------
     */

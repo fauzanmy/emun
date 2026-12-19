@@ -29,20 +29,22 @@ final class ItemWriter
 	}
 
 	/**
-	 * Insert a new item, then sync its tags unless $tagIds is null.
+	 * Insert a new item, then sync its tags unless $tagNames is null.
 	 *
 	 * @param array<string, mixed> $data
-	 * @param array<mixed>|null    $tagIds
+	 * @param list<string>|null    $tagNames     Tag names; null leaves the tags alone.
+	 * @param bool                 $allowTagCreate Create tags that do not exist yet.
 	 *
 	 * @return array{id: int}|array{errors: array<string, string>}|array{error: string}
 	 */
-	public function create(array $data, ?array $tagIds): array
+	public function create(array $data, ?array $tagNames, bool $allowTagCreate = false): array
 	{
 		return $this->persist(
 			fn (): ?int => $this->items->insert($data)
 				? (int) $this->items->getInsertID()
 				: null,
-			$tagIds,
+			$tagNames,
+			$allowTagCreate,
 			'Failed to save item. Please try again.',
 			static function (Throwable $e): void {
 				log_message(
@@ -55,18 +57,20 @@ final class ItemWriter
 	}
 
 	/**
-	 * Update an item, then sync its tags unless $tagIds is null.
+	 * Update an item, then sync its tags unless $tagNames is null.
 	 *
 	 * @param array<string, mixed> $data
-	 * @param array<mixed>|null    $tagIds
+	 * @param list<string>|null    $tagNames     Tag names; null leaves the tags alone.
+	 * @param bool                 $allowTagCreate Create tags that do not exist yet.
 	 *
 	 * @return array{id: int}|array{errors: array<string, string>}|array{error: string}
 	 */
-	public function update(int $id, array $data, ?array $tagIds): array
+	public function update(int $id, array $data, ?array $tagNames, bool $allowTagCreate = false): array
 	{
 		return $this->persist(
 			fn (): ?int => $this->items->update($id, $data) ? $id : null,
-			$tagIds,
+			$tagNames,
+			$allowTagCreate,
 			'Failed to update item. Please try again.',
 			static function (Throwable $e): void {
 				log_message(
@@ -79,14 +83,15 @@ final class ItemWriter
 
 	/**
 	 * @param callable(): ?int          $write     Returns the item ID, or null when the model rejected the data.
-	 * @param array<mixed>|null         $tagIds
+	 * @param list<string>|null         $tagNames
 	 * @param callable(Throwable): void $logFailure
 	 *
 	 * @return array{id: int}|array{errors: array<string, string>}|array{error: string}
 	 */
 	private function persist(
 		callable $write,
-		?array $tagIds,
+		?array $tagNames,
+		bool $allowTagCreate,
 		string $failureMessage,
 		callable $logFailure
 	): array {
@@ -104,7 +109,10 @@ final class ItemWriter
 				return ['errors' => $errors];
 			}
 
-			if ($tagIds !== null && ! $this->tags()->syncItemTags($id, $tagIds)) {
+			if (
+				$tagNames !== null
+				&& ! $this->tags()->syncItemTagNames($id, $tagNames, $allowTagCreate)
+			) {
 				$db->transRollback();
 
 				return [
@@ -122,7 +130,7 @@ final class ItemWriter
 
 			$db->transCommit();
 		} catch (InvalidArgumentException $e) {
-			// Invalid or deleted tag IDs: show the reason next to the tag field.
+			// Unknown, too many or too long tag names: show the reason next to the tag field.
 			$db->transRollback();
 
 			return [

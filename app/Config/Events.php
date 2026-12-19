@@ -53,3 +53,13 @@ Events::on('pre_system', static function (): void {
         }
     }
 });
+
+/*
+ * --------------------------------------------------------------------
+ * Guest page cache invalidation
+ * --------------------------------------------------------------------
+ * Any write to a content table clears the cached public pages once,
+ * at the end of the request.
+ */
+Events::on('DBQuery', [\App\Libraries\Cache\GuestPageCache::class, 'noteQuery']);
+Events::on('post_system', [\App\Libraries\Cache\GuestPageCache::class, 'flushIfDirty']);

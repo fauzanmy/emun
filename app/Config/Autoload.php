@@ -94,5 +94,6 @@ class Autoload extends AutoloadConfig
 		'installer',
 		'metadata',
 		'slug',
+		'visitor',
 	];
 }

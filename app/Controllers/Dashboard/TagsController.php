@@ -7,6 +7,7 @@ namespace App\Controllers\Dashboard;
 use App\Controllers\BaseController;
 use App\Libraries\Tags\TagService;
 use CodeIgniter\HTTP\RedirectResponse;
+use CodeIgniter\HTTP\ResponseInterface;
 use InvalidArgumentException;
 use Throwable;
 use CodeIgniter\Exceptions\PageNotFoundException;
@@ -35,6 +36,22 @@ class TagsController extends BaseController
 			'tags'    => $this->tagService->getAllTags($keyword),
 			'keyword' => $keyword,
 		]);
+	}
+
+	/**
+	 * Tag name suggestions for the item form, as a JSON list of strings.
+	 */
+	public function search(): ResponseInterface
+	{
+		$query = $this->request->getGet('q');
+
+		$names = is_string($query)
+			? $this->tagService->suggestTagNames(mb_substr($query, 0, 100))
+			: [];
+
+		return $this->response
+			->setHeader('Cache-Control', 'no-store')
+			->setJSON($names);
 	}
 
 	/**
