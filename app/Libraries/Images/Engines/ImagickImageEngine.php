@@ -85,10 +85,12 @@ class ImagickImageEngine implements ImageEngineInterface
 				$image = clone $source;
 
 				try {
-					$this->resize($image, $options);
+					$downscaled = $this->resize($image, $options);
 
+					// Sharpen only what was downscaled (see GdImageEngine).
 					if (
 						! empty($settings['sharpen'])
+						&& $downscaled
 						&& $image->getImageWidth() >= 3
 						&& $image->getImageHeight() >= 3
 					) {
@@ -187,7 +189,10 @@ class ImagickImageEngine implements ImageEngineInterface
 		}
 	}
 
-	private function resize(Imagick $image, array $options): void
+	/**
+	 * @return bool Whether the image was downscaled (never upscaled).
+	 */
+	private function resize(Imagick $image, array $options): bool
 	{
 		$sourceWidth  = $image->getImageWidth();
 		$sourceHeight = $image->getImageHeight();
@@ -248,10 +253,10 @@ class ImagickImageEngine implements ImageEngineInterface
 			(int) round($image->getImageHeight() * $scale)
 		);
 
-		if (
-			$width !== $image->getImageWidth()
-			|| $height !== $image->getImageHeight()
-		) {
+		$downscaled = $width !== $image->getImageWidth()
+			|| $height !== $image->getImageHeight();
+
+		if ($downscaled) {
 			$image->resizeImage(
 				$width,
 				$height,
@@ -262,6 +267,8 @@ class ImagickImageEngine implements ImageEngineInterface
 		}
 
 		$image->setImagePage(0, 0, 0, 0);
+
+		return $downscaled;
 	}
 
 	/** @return array<string, mixed>|null */

@@ -421,7 +421,7 @@ $social = [
 							: (! empty($imageSettings['sharpen']) ? 'checked' : '') ?>>
 					Mild sharpening
 				</label>
-				<p class="settings-hint">Applied after resizing to improve perceived sharpness.</p>
+				<p class="settings-hint">Applied only to variants scaled down from a larger image, to restore detail lost in resizing. Images kept at their original size are not sharpened.</p>
 			</div>
 
 			<button type="submit">Save Image Settings</button>

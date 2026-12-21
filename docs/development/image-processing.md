@@ -73,7 +73,8 @@ Ketentuan:
 - Jika WebP tidak dapat dibuat, gunakan JPEG apabila encoder tersedia.
 - Ekstensi dan MIME harus mengikuti format keluaran aktual.
 - Quality dapat diatur melalui Dashboard pada rentang 1–100.
-- Mild sharpening aktif secara default dan dapat dinonaktifkan.
+- Mild sharpening aktif secara default dan dapat dinonaktifkan. Sharpening hanya diterapkan pada variant yang benar-benar diperkecil; variant yang tetap berukuran asli (gambar sumber lebih kecil dari batas variant) tidak di-sharpen agar noise dan artefak JPEG tidak diperkuat.
+- Kekuatan sharpening setara di kedua engine: Imagick memakai `sharpenImage(0, 0.35)`, GD memakai kernel ringan `[[0,-1,0],[-1,20,-1],[0,-1,0]]` dengan pembagi 16.
 - Transparansi dipertahankan pada WebP. JPEG menggunakan latar putih untuk sumber transparan.
 
 ## 6. Engine Pemrosesan

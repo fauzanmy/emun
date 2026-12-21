@@ -14,6 +14,13 @@ class GdImageEngine implements ImageEngineInterface
 	private const MEMORY_BYTES_PER_PIXEL = 8;
 	private const MEMORY_RESERVE_BYTES = 8 * 1024 * 1024;
 
+	/**
+	 * Mild sharpening (unsharp amount 0.25), close to Imagick sharpenImage(0, 0.35).
+	 * The sum of the weights equals the divisor, so flat areas keep their colour.
+	 */
+	private const SHARPEN_KERNEL = [[0, -1, 0], [-1, 20, -1], [0, -1, 0]];
+	private const SHARPEN_DIVISOR = 16;
+
 	public function name(): string { return 'gd'; }
 
 	public function isAvailable(): bool
@@ -153,8 +160,19 @@ class GdImageEngine implements ImageEngineInterface
 			return null;
 		}
 
-		if (! empty($settings['sharpen']) && $width >= 3 && $height >= 3 && function_exists('imageconvolution')) {
-			@imageconvolution($output, [[0, -1, 0], [-1, 5, -1], [0, -1, 0]], 1, 0);
+		// Sharpen only what was downscaled: it restores detail lost in
+		// resampling. A variant kept at its source size would only get
+		// stronger noise and JPEG artifacts.
+		$downscaled = $width < $cropWidth || $height < $cropHeight;
+
+		if (
+			! empty($settings['sharpen'])
+			&& $downscaled
+			&& $width >= 3
+			&& $height >= 3
+			&& function_exists('imageconvolution')
+		) {
+			@imageconvolution($output, self::SHARPEN_KERNEL, self::SHARPEN_DIVISOR, 0);
 		}
 
 		return [$output, $width, $height];
