@@ -1,3 +1,9 @@
+<p align="center">
+  <a href="https://emun.web.id/">
+    <img src="docs/assets/emun-logo.svg" alt="Emun logo" width="96" height="96">
+  </a>
+</p>
+
 # Emun
 
 **Simple Cloud Repository**
@@ -18,6 +24,11 @@ Emun can be used for:
 - Government archives
 - Research collections
 - Document repositories
+
+## Website and Demo
+
+- **Website:** [emun.web.id](https://emun.web.id/) (Bahasa Indonesia) · [emun.web.id/en](https://emun.web.id/en/) (English)
+- **Demo:** [emun.gui.my.id](https://emun.gui.my.id/): a preview of the public repository pages. Logging in is not available.
 
 ---
 
