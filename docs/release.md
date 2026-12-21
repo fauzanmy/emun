@@ -42,7 +42,7 @@ git show --no-patch --decorate v0.7.2
 git status --short
 ```
 
-The build script requires the tag to exist locally. If the tag is not present, fetch it before building. Do not move or reuse a published release tag for a different commit.
+A release build requires the tag to exist locally. If the tag is not present, fetch it before building. Do not move or reuse a published release tag for a different commit.
 
 ## 3. Build the production ZIP
 
@@ -52,12 +52,27 @@ Run the build script from the repository root:
 ./build-zip.sh 0.7.2
 ```
 
+The script chooses its source automatically:
+
+| Situation | Source | Output |
+|---|---|---|
+| Tag `v0.7.2` exists locally | The tagged commit | `dist/emun-0.7.2.zip` |
+| Tag `v0.7.2` does not exist | The working directory (test build) | `dist/emun-0.7.2-dev.zip` |
+
+Force a source with an option:
+
+```bash
+./build-zip.sh 0.7.2 --tag            # fail if tag v0.7.2 does not exist
+./build-zip.sh 0.7.2 --working-tree   # test build even if the tag exists
+```
+
+Only a tag build is a release. A working-tree build is for testing code before it is tagged: it includes uncommitted and untracked files, its name ends in `-dev`, and it must not be published.
+
 The script requires the project directory to be named `emun` and checks for these commands:
 
 - `git`
 - `composer`
 - `rsync`
-- `tar`
 - `zip`
 - `sha256sum`
 - `grep`
@@ -65,15 +80,15 @@ The script requires the project directory to be named `emun` and checks for thes
 
 The build process:
 
-1. Exports the exact tagged commit with `git archive`.
-2. Confirms that `app/Config/Emun.php` exists in the snapshot and declares the requested version.
-3. Copies production source files into a temporary staging directory.
-4. Installs Composer production dependencies in that staging directory using `--no-dev`.
-5. Removes selected AWS SDK development files.
-6. Recreates clean `writable/` runtime directories and safe placeholders.
-7. Creates the ZIP archive, tests its integrity, and writes a SHA-256 checksum.
+1. Copies production source files into a temporary staging directory: from the tagged commit (exported through a temporary Git index, without touching the working directory) or from the working directory.
+2. Checks that `app/Config/Emun.php` declares the requested version. A mismatch fails a tag build and only warns in a working-tree build.
+3. Installs Composer production dependencies in that staging directory using `--no-dev`.
+4. Removes selected AWS SDK development files.
+5. Recreates clean `writable/` runtime directories and safe placeholders.
+6. Creates the ZIP archive and tests its integrity with `zip -T`.
+7. Writes a SHA-256 checksum.
 
-The build uses the tagged source snapshot. Uncommitted, ignored, and untracked local files are not included.
+A tag build uses the tagged source snapshot. Uncommitted, ignored, and untracked local files are not included.
 
 Do not run `composer install --no-dev` in the development working copy as a preparation step. The build script installs production dependencies inside its temporary staging directory, so the development `vendor/` directory is not changed to production-only dependencies.
 
