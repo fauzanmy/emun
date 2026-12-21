@@ -70,6 +70,32 @@ class ItemCounterModel extends Model
 			->update();
 	}
 
+	public function incrementLike(int $itemId): void
+	{
+		$this->ensureExists($itemId);
+
+		$this->builder()
+			->set('like_count', 'like_count + 1', false)
+			->set('updated_at', date('Y-m-d H:i:s'))
+			->where('item_id', $itemId)
+			->update();
+	}
+
+	/**
+	 * Lowers the like count by one, never below zero.
+	 */
+	public function decrementLike(int $itemId): void
+	{
+		$this->ensureExists($itemId);
+
+		$this->builder()
+			->set('like_count', 'like_count - 1', false)
+			->set('updated_at', date('Y-m-d H:i:s'))
+			->where('item_id', $itemId)
+			->where('like_count >', 0)
+			->update();
+	}
+
 	public function incrementDownload(int $itemId): void
 	{
 		$this->ensureExists($itemId);

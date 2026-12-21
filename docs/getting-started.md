@@ -206,10 +206,10 @@ Currently supported:
 
 * View Counter
 * Download Counter
+* Likes
 
 Future versions will include:
 
-* Like System
 * Activity Dashboard
 
 ---

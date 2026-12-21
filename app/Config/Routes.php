@@ -56,6 +56,15 @@ $routes->post('items/(:num)/view', 'Emun\ItemViewController::store/$1', [
 	'as' => 'emun.items.view',
 ]);
 
+// Item like / unlike (Public, throttled, CSRF-exempt: sent from cached pages, AJAX only)
+$routes->post('items/(:num)/like', 'Emun\ItemLikeController::like/$1', [
+	'as' => 'emun.items.like',
+]);
+
+$routes->post('items/(:num)/unlike', 'Emun\ItemLikeController::unlike/$1', [
+	'as' => 'emun.items.unlike',
+]);
+
 // Render download page (Public)
 $routes->get('download/(:num)', 'Emun\DownloadController::download/$1', [
 	'as' => 'emun.download',

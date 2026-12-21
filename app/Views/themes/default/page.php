@@ -9,6 +9,7 @@
  * @var array<int, array<string, mixed>> $files
  * @var array<string, mixed>|null $thumbnail
  * @var array<string, mixed> $counter
+ * @var bool|null $liked Signed-in user's like state; null for guests (kept in the browser)
  * @var array<int, array<string, mixed>> $relatedItems
  */
 ?>
@@ -136,6 +137,31 @@
 							<dd data-item-views><?= number_format((int) ($counter['view_count'] ?? 0)) ?></dd>
 						</div>
 
+						<div class="description-list-item flex items-center">
+							<dt class="w-32 font-bold">Likes</dt>
+							<dd class="flex items-center gap-3">
+								<span data-item-likes aria-live="polite"><?= number_format((int) ($counter['like_count'] ?? 0)) ?></span>
+								<button
+									type="button"
+									class="group inline-flex items-center gap-1.5 rounded-full border border-blaga-500/40 px-3 py-1 text-sm
+										hover:bg-blaga-100 dark:hover:bg-blaga-800
+										aria-pressed:border-primary aria-pressed:text-primary
+										dark:aria-pressed:border-secondary dark:aria-pressed:text-secondary
+										disabled:opacity-60"
+									aria-pressed="<?= $liked === true ? 'true' : 'false' ?>"
+									data-like-button
+									data-like-url="<?= esc(url_to('emun.items.like', (int) $item['id'])) ?>"
+									data-unlike-url="<?= esc(url_to('emun.items.unlike', (int) $item['id'])) ?>"
+									<?= $liked === null ? 'data-like-guest' : '' ?>
+								>
+									<svg class="size-4 fill-none group-aria-pressed:fill-current" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+										<path stroke-linejoin="round" d="M12 21s-7.5-4.6-9.6-9.3C.9 8.2 3.1 4 7 4c2.1 0 3.6 1.1 5 2.9C13.4 5.1 14.9 4 17 4c3.9 0 6.1 4.2 4.6 7.7C19.5 16.4 12 21 12 21z"/>
+									</svg>
+									Like<span class="sr-only"> this item</span>
+								</button>
+							</dd>
+						</div>
+
 					</dl>
 
 				</div>
@@ -257,6 +283,54 @@
 			if (views) views.textContent = Number(data.views).toLocaleString('en-US');
 		})
 		.catch(() => {});
+})();
+</script>
+<?php /* Like button: signed-in likes are stored per user; guest likes only move the counter and are remembered in this browser. */ ?>
+<script>
+(() => {
+	const button = document.querySelector('[data-like-button]');
+
+	if (! button) return;
+
+	const key = 'emun:liked:<?= (int) $item['id'] ?>';
+	const guest = 'likeGuest' in button.dataset;
+	const count = document.querySelector('[data-item-likes]');
+
+	const remembered = () => {
+		try { return localStorage.getItem(key) === '1'; } catch (e) { return false; }
+	};
+
+	const remember = (liked) => {
+		try {
+			if (liked) localStorage.setItem(key, '1');
+			else localStorage.removeItem(key);
+		} catch (e) {}
+	};
+
+	if (guest) button.setAttribute('aria-pressed', remembered() ? 'true' : 'false');
+
+	button.addEventListener('click', () => {
+		const like = button.getAttribute('aria-pressed') !== 'true';
+
+		button.disabled = true;
+
+		fetch(like ? button.dataset.likeUrl : button.dataset.unlikeUrl, {
+			method: 'POST',
+			credentials: 'same-origin',
+			headers: { 'X-Requested-With': 'XMLHttpRequest' },
+		})
+			.then((response) => (response.ok ? response.json() : null))
+			.then((data) => {
+				if (! data) return;
+
+				button.setAttribute('aria-pressed', data.liked ? 'true' : 'false');
+
+				if (guest) remember(data.liked);
+				if (count) count.textContent = Number(data.likes).toLocaleString('en-US');
+			})
+			.catch(() => {})
+			.finally(() => { button.disabled = false; });
+	});
 })();
 </script>
 <?= $this->endSection() ?>

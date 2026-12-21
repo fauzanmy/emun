@@ -96,6 +96,9 @@ class Filters extends BaseFilters
 			'csrf' => ['except' => [
 				// View counter beacon: sent from cached pages, which carry no token.
 				'items/*/view',
+				// Like / unlike: same reason; AJAX-only and SameSite=Lax instead.
+				'items/*/like',
+				'items/*/unlike',
 			]],
 			'invalidchars',
 		],

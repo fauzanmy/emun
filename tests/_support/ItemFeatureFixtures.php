@@ -23,6 +23,7 @@ trait ItemFeatureFixtures
 	protected function setUpItemFixtures(): void
 	{
 		foreach ([
+			'item_likes',
 			'item_tags',
 			'item_files',
 			'item_counters',

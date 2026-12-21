@@ -388,10 +388,22 @@ For supported raster images, metadata may contain `width`, `height`, and `format
 
 Thumbnail objects live on the default storage disk. Public thumbnails are linked directly (web server, S3 public URL, or CDN); `authenticated` and `private` thumbnails are served by `media/{id}/{variant}` after a permission check. Nothing is copied or synchronized; the old `thumbnails:sync` command was removed. See [Storage](storage.md#6-thumbnail-delivery-and-visibility).
 
+### Likes
+
+Visitors can like a public Item from its page (`POST items/{id}/like` and `items/{id}/unlike`).
+
+- Signed-in users get one row per Item in `item_likes`, so they can like an Item once and unlike it later.
+- Guests keep no record on the server: public pages are cached and session-free. A guest like only moves `item_counters.like_count`, and the page remembers the guest's choice in the browser (`localStorage`). Clearing browser data lets a guest like again.
+
+`like_count` is the sum of user and guest likes, not the number of `item_likes` rows. Treat it as a sign of appreciation, not an exact metric.
+
+The endpoints accept only AJAX requests (`X-Requested-With: XMLHttpRequest`), are throttled per IP address, and accept only publicly visible Items. Like the view beacon, they are CSRF-exempt because cached pages carry no token; the AJAX header and the `SameSite=Lax` session cookie keep cross-site requests from acting as a signed-in user. The logic lives in `App\Libraries\Items\ItemLikeService`.
+
+A guest page served from the page cache can show an older like count until the cache expires; clicking the button shows the current count.
+
 Future counters:
 
 ```text
-Likes
 Bookmarks
 Activity Metrics
 ```

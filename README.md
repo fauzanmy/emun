@@ -834,13 +834,13 @@ Additional technical documentation is available in the `docs/` directory.
 - [x] XML Sitemap
 - [x] Metadata Schema System
 - [x] Tags System
+- [x] Like System
 
 ### Planned
 
 - [ ] Auto Update (GitHub Release Based)
 - [ ] REST API
 - [ ] Full Text Search
-- [ ] Like System UI
 - [ ] Activity Dashboard
 
 ### Auto Update
