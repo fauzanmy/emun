@@ -256,31 +256,51 @@
 	</div>
 </main>
 
-<?php /* View counter beacon: counts once per browser per day, works on cached pages. */ ?>
+<?php /* Counters: this page may be cached, so its view and like counts can be stale. On every load,
+	fetch the current counts: counting a view once per browser per day, otherwise only reading them. */ ?>
 <script>
 (() => {
 	const key = 'emun:viewed:<?= (int) $item['id'] ?>';
 	const day = 864e5;
 
+	let countView = true;
+
 	try {
-		if (Date.now() - Number(localStorage.getItem(key)) < day) return;
+		countView = Date.now() - Number(localStorage.getItem(key)) >= day;
 	} catch (e) {}
 
-	fetch(<?= json_encode(url_to('emun.items.view', (int) $item['id']), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, {
-		method: 'POST',
-		keepalive: true,
-		credentials: 'same-origin',
-		headers: { 'X-Requested-With': 'XMLHttpRequest' },
-	})
+	const request = countView
+		? fetch(<?= json_encode(url_to('emun.items.view', (int) $item['id']), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, {
+			method: 'POST',
+			keepalive: true,
+			credentials: 'same-origin',
+			headers: { 'X-Requested-With': 'XMLHttpRequest' },
+		})
+		: fetch(<?= json_encode(url_to('emun.items.counts', (int) $item['id']), JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?>, {
+			credentials: 'same-origin',
+			cache: 'no-store',
+			headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' },
+		});
+
+	request
 		.then((response) => (response.ok ? response.json() : null))
 		.then((data) => {
 			if (! data) return;
 
-			try { localStorage.setItem(key, String(Date.now())); } catch (e) {}
+			if (countView) {
+				try { localStorage.setItem(key, String(Date.now())); } catch (e) {}
+			}
 
 			const views = document.querySelector('[data-item-views]');
+			const likes = document.querySelector('[data-item-likes]');
+			const button = document.querySelector('[data-like-button]');
 
 			if (views) views.textContent = Number(data.views).toLocaleString('en-US');
+
+			// Skip while a like click is in flight: its own answer is newer.
+			if (likes && ! (button && button.disabled)) {
+				likes.textContent = Number(data.likes).toLocaleString('en-US');
+			}
 		})
 		.catch(() => {});
 })();

@@ -56,6 +56,11 @@ $routes->post('items/(:num)/view', 'Emun\ItemViewController::store/$1', [
 	'as' => 'emun.items.view',
 ]);
 
+// Item view and like counts (Public, throttled): keeps cached item pages current
+$routes->get('items/(:num)/counts', 'Emun\ItemViewController::counts/$1', [
+	'as' => 'emun.items.counts',
+]);
+
 // Item like / unlike (Public, throttled, CSRF-exempt: sent from cached pages, AJAX only)
 $routes->post('items/(:num)/like', 'Emun\ItemLikeController::like/$1', [
 	'as' => 'emun.items.like',
