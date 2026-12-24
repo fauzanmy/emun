@@ -13,6 +13,7 @@ class SchemaValidator
         'description',
         'version',
         'active',
+        'citation',
         'fields',
     ];
 
@@ -93,6 +94,13 @@ class SchemaValidator
             && ! is_bool($schema['active'])
         ) {
             $errors[] = 'Schema active must be a boolean.';
+        }
+
+        if (
+            array_key_exists('citation', $schema)
+            && ! is_bool($schema['citation'])
+        ) {
+            $errors[] = 'Schema citation must be a boolean.';
         }
 
         if (

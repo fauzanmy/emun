@@ -126,6 +126,12 @@ Search page.
 
 File download.
 
+```text
+/items/{slug}/files/{fileId}/{file-name}.pdf
+```
+
+Item PDF shown inline, used as `citation_pdf_url`.
+
 Public routes should not require authentication.
 
 ---

@@ -51,6 +51,11 @@ $routes->get('items/(:segment)', 'Emun\ItemController::show/$1', [
 	'as' => 'emun.items.show',
 ]);
 
+// Item PDF under the item's own path, used as citation_pdf_url (Public, same checks as download; the name is cosmetic)
+$routes->get('items/(:segment)/files/(:num)/([^/]+\.pdf)', 'Emun\DownloadController::itemPdf/$1/$2', [
+	'as' => 'emun.items.pdf',
+]);
+
 // Item view counter beacon (Public, throttled, CSRF-exempt: sent from cached pages)
 $routes->post('items/(:num)/view', 'Emun\ItemViewController::store/$1', [
 	'as' => 'emun.items.view',

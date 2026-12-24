@@ -18,11 +18,7 @@ class DownloadController extends BaseController
 	 */
 	public function download(int $fileId)
 	{
-		$fileModel = new ItemFileModel();
-		$itemModel = new ItemModel();
-		$collectionModel = new CollectionModel();
-
-		$file = $fileModel
+		$file = (new ItemFileModel())
 			->where('id', $fileId)
 			->whereIn('kind', ItemFileModel::PUBLIC_KINDS)
 			->first();
@@ -31,8 +27,27 @@ class DownloadController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$item = $itemModel
+		$item = (new ItemModel())
 			->where('id', $file['item_id'])
+			->where('status', 'published')
+			->first();
+
+		return $this->deliver($file, $item, false);
+	}
+
+	/**
+	 * Show a PDF of an Item inline, under the Item's own path
+	 * (/items/{slug}/files/{fileId}/{name}.pdf).
+	 *
+	 * Google Scholar wants the full text in the same subdirectory as the
+	 * abstract page; this is the URL printed as citation_pdf_url. The
+	 * access checks are those of download(). The file name in the URL is
+	 * only cosmetic.
+	 */
+	public function itemPdf(string $slug, int $fileId)
+	{
+		$item = (new ItemModel())
+			->where('slug', $slug)
 			->where('status', 'published')
 			->first();
 
@@ -40,7 +55,33 @@ class DownloadController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		$collection = $collectionModel
+		// The file must belong to this Item and be a PDF.
+		$file = (new ItemFileModel())
+			->where('id', $fileId)
+			->where('item_id', $item['id'])
+			->whereIn('kind', ItemFileModel::PUBLIC_KINDS)
+			->first();
+
+		if ($file === null || strtolower((string) $file['mime_type']) !== 'application/pdf') {
+			throw PageNotFoundException::forPageNotFound();
+		}
+
+		return $this->deliver($file, $item, true);
+	}
+
+	/**
+	 * Check the Item, its collection and the file's access, then send it.
+	 *
+	 * @param array<string, mixed>      $file
+	 * @param array<string, mixed>|null $item
+	 */
+	private function deliver(array $file, ?array $item, bool $inline)
+	{
+		if ($item === null) {
+			throw PageNotFoundException::forPageNotFound();
+		}
+
+		$collection = (new CollectionModel())
 			->where('id', $item['collection_id'])
 			->where('visibility', 'public')
 			->first();
@@ -70,7 +111,11 @@ class DownloadController extends BaseController
 				->setBody('You do not have permission to download this file.');
 		}
 
-		$response = (new StoredFileResponder())->download($file, $this->response, 'download');
+		$responder = new StoredFileResponder();
+
+		$response = $inline
+			? $responder->view($file, $this->response)
+			: $responder->download($file, $this->response, 'download');
 
 		// Only a file that is actually sent or redirected to counts.
 		if ($response->getStatusCode() >= 400) {

@@ -194,6 +194,38 @@ final class SiteHelperTest extends CIUnitTestCase
 		$this->assertStringNotContainsString('<img', $html);
 	}
 
+	public function testHeadTagsPrintCitationTagsAfterTheSocialTags(): void
+	{
+		$html = site_head_tags(['citation' => [
+			['name' => 'citation_title', 'content' => 'A Title'],
+			['name' => 'citation_author', 'content' => 'Lestari, Rina'],
+		]]);
+
+		$this->assertStringContainsString(
+			"<meta name=\"citation_title\" content=\"A Title\">\n<meta name=\"citation_author\" content=\"Lestari, Rina\">",
+			$html
+		);
+		$this->assertGreaterThan(strpos($html, 'og:title'), strpos($html, 'citation_title'));
+	}
+
+	public function testHeadTagsEscapeCitationValues(): void
+	{
+		$html = site_head_tags(['citation' => [
+			['name' => 'citation_title', 'content' => '"><script>alert(5)</script> & Co'],
+			['name' => 'citation_"><b>', 'content' => 'x'],
+		]]);
+
+		$this->assertStringNotContainsString('<script', $html);
+		$this->assertStringNotContainsString('<b>', $html);
+		$this->assertStringContainsString('content="&quot;&gt;&lt;script&gt;alert(5)&lt;/script&gt; &amp; Co"', $html);
+	}
+
+	public function testHeadTagsPrintNoCitationTagsByDefault(): void
+	{
+		$this->assertStringNotContainsString('citation_', site_head_tags());
+		$this->assertStringNotContainsString('citation_', site_head_tags(['citation' => []]));
+	}
+
 	public function testHeadTagsOnlyAcceptKnownOgTypeAndCard(): void
 	{
 		$html = site_head_tags(['type' => 'evil', 'card' => 'evil']);

@@ -6,6 +6,7 @@ use App\Controllers\BaseController;
 use App\Libraries\Cache\GuestPageCache;
 use App\Libraries\Files\FileAccessService;
 use App\Libraries\Items\RelatedItemsFinder;
+use App\Libraries\Metadata\CitationResolver;
 use App\Models\CollectionModel;
 use App\Models\ItemFileModel;
 use App\Models\ItemModel;
@@ -100,11 +101,32 @@ class ItemController extends BaseController
 
 		helper(['theme', 'site']);
 
+		$seo = site_item_og($item, $thumbnail);
+
+		// Citation meta tags, only for schemas with "citation": true.
+		$schema = service('metadata')->getSchema((string) ($item['metadata_schema'] ?? ''), true);
+
+		if (($schema['citation'] ?? false) === true) {
+			$pdf = CitationResolver::pdfFile($files);
+
+			$seo['citation'] = (new CitationResolver())->resolve(
+				$schema,
+				(string) $item['title'],
+				service('metadata')->decode($item['metadata'] ?? null),
+				$pdf === null ? null : url_to(
+					'emun.items.pdf',
+					$item['slug'],
+					(int) $pdf['id'],
+					CitationResolver::pdfFileName($pdf)
+				)
+			);
+		}
+
 		GuestPageCache::allow();
 
 		return view(theme_view('page'), [
 			'pageTitle'  => $item['title'],
-			'seo'        => site_item_og($item, $thumbnail),
+			'seo'        => $seo,
 			'item'       => $item,
 			'collection' => $collection,
 			'thumbnail'  => $thumbnail,

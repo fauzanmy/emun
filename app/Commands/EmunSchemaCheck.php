@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Commands;
 
+use App\Libraries\Metadata\CitationResolver;
 use App\Models\ItemModel;
 use CodeIgniter\CLI\BaseCommand;
 use CodeIgniter\CLI\CLI;
@@ -157,13 +158,35 @@ class EmunSchemaCheck extends BaseCommand
             CLI::write('No schema file warnings.', 'green');
         } else {
             foreach ($warnings as $warning) {
-                CLI::write('- ' . (string) $warning, 'red');
+                // Each warning is an array: {file, message}.
+                CLI::write('- ' . $warning['file'] . ': ' . $warning['message'], 'red');
+            }
+        }
+
+        // Citation schemas that would print no tags, or conflicting ones.
+        $citationResolver = new CitationResolver();
+        $citationWarnings = [];
+
+        foreach ($schemasToCheck as $key => $schema) {
+            foreach ($citationResolver->schemaWarnings($schema) as $message) {
+                $citationWarnings[] = $key . ': ' . $message;
+            }
+        }
+
+        CLI::newLine();
+        CLI::write('Citation Warnings', 'yellow');
+
+        if ($citationWarnings === []) {
+            CLI::write('No citation warnings.', 'green');
+        } else {
+            foreach ($citationWarnings as $warning) {
+                CLI::write('- ' . $warning, 'red');
             }
         }
 
         CLI::newLine();
 
-        $hasIssues = $unknownKeys !== [] || $warnings !== [];
+        $hasIssues = $unknownKeys !== [] || $warnings !== [] || $citationWarnings !== [];
 
         if ($requestedKey !== null
             && $requestedKey !== ''

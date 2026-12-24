@@ -67,7 +67,8 @@ class EmunSchemaList extends BaseCommand
             CLI::write('Warnings:', 'red');
 
             foreach ($warnings as $warning) {
-                CLI::write('- ' . (string) $warning, 'red');
+                // Each warning is an array: {file, message}.
+                CLI::write('- ' . $warning['file'] . ': ' . $warning['message'], 'red');
             }
         }
 

@@ -35,6 +35,22 @@ final class SchemaValidatorTest extends CIUnitTestCase
         $this->assertContains("fields.0: unknown property 'bogus'.", $errors);
     }
 
+    public function testCitationMarkerMustBeABooleanWhenPresent(): void
+    {
+        $validator = new SchemaValidator();
+
+        $this->assertSame([], $validator->validate($this->valid() + ['citation' => true]));
+        $this->assertSame([], $validator->validate($this->valid() + ['citation' => false]));
+        $this->assertSame([], $validator->validate($this->valid()));
+
+        foreach (['true', 1, null, []] as $value) {
+            $this->assertContains(
+                'Schema citation must be a boolean.',
+                $validator->validate($this->valid() + ['citation' => $value])
+            );
+        }
+    }
+
     public function testRejectsDuplicateFieldNamesAndBadTypes(): void
     {
         $schema = $this->valid();

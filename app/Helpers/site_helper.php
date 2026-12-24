@@ -274,13 +274,17 @@ if (! function_exists('site_item_og')) {
 if (! function_exists('site_head_tags')) {
 
 	/**
-	 * Favicons, meta description, robots, Open Graph and Twitter card tags.
+	 * Favicons, meta description, robots, Open Graph, Twitter card and
+	 * citation tags.
 	 *
 	 * A page passes its own description in $seo['description']; an empty
 	 * one prints no description at all. Without the key, the site
 	 * description is used.
 	 *
-	 * @param array{title?: string, description?: string, image?: string, type?: string, card?: string} $seo
+	 * $seo['citation'] holds the Item's citation_* tags from
+	 * CitationResolver; they are printed after the social tags.
+	 *
+	 * @param array{title?: string, description?: string, image?: string, type?: string, card?: string, citation?: list<array{name: string, content: string}>} $seo
 	 */
 	function site_head_tags(array $seo = []): string
 	{
@@ -344,6 +348,13 @@ if (! function_exists('site_head_tags')) {
 
 		// Twitter / X card.
 		$tags[] = $meta('name', 'twitter:card', $card);
+
+		// Citation (Highwire Press) tags, from CitationResolver.
+		foreach (is_array($seo['citation'] ?? null) ? $seo['citation'] : [] as $citation) {
+			if (isset($citation['name'], $citation['content'])) {
+				$tags[] = $meta('name', (string) $citation['name'], (string) $citation['content']);
+			}
+		}
 
 		return implode("\n", $tags);
 	}

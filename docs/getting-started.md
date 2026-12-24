@@ -108,6 +108,7 @@ Default routes:
 | `/items/{slug}`       | Item detail page    |
 | `/search`             | Search page         |
 | `/download/{id}`      | File download       |
+| `/items/{slug}/files/{fileId}/{name}.pdf` | Item PDF (citation) |
 
 These pages can be customized through the theme system.
 

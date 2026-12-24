@@ -273,6 +273,12 @@ Search interface.
 
 File download endpoint.
 
+```text
+/items/{slug}/files/{fileId}/{file-name}.pdf
+```
+
+Inline PDF of an Item, with the same access checks as `/download/{id}`. Used as `citation_pdf_url`.
+
 ---
 
 # Theme Architecture
@@ -379,6 +385,8 @@ Allowed kinds are:
 - `original` — uploaded source file.
 - `thumbnail` — a thumbnail asset (generated or manually uploaded); see [Storage](storage.md#5-thumbnail-assets).
 - `attachment` — additional file associated with an Item.
+
+For citation meta tags, only a single public `original` PDF (`mime_type` = `application/pdf`, `access` = `public`) becomes `citation_pdf_url`, which points to `/items/{slug}/files/{fileId}/{file-name}.pdf`. When an Item has several such files, the tag is skipped. An `attachment` is never used, even when it is a PDF. Upload the full-text PDF as `original`, and other files, including thesis chapters split into separate PDFs, as `attachment`. See [Metadata Schemas](metadata-schemas.md#8-citation-meta-tags).
 
 Per-file access is stored in `item_files.access` for every kind (`public`, `authenticated`, `private`). For a thumbnail it is the visibility of the asset and is independent of the visibility of the item: a public item never publishes a private thumbnail.
 

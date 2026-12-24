@@ -132,12 +132,14 @@ Example:
 | `description` | Optional schema description |
 | `version` | Positive integer schema version |
 | `active` | Whether the schema is available for new selections |
-| `default_item_type` | Optional default Item Type; must exist in `Config\ItemTypes::$types` |
+| `citation` | Optional boolean. `true` prints citation meta tags on Item pages; see [Citation Meta Tags](#8-citation-meta-tags) |
 | `fields` | Required list of field definitions |
 
 The schema version is a positive integer. If omitted, the application uses its default behavior.
 
 `active` controls availability for new selections. An inactive schema may still be needed by existing Items.
+
+Other root properties are rejected by schema validation, and the schema file is skipped.
 
 ### Field properties
 
@@ -378,7 +380,88 @@ The `creators` and `contributors` repeaters contain:
 
 The `name` sub-field is required for each populated repeater entry.
 
-## 8. Metadata Storage Behavior
+## 8. Citation Meta Tags
+
+A schema with `"citation": true` at its root makes its Items print Highwire Press `citation_*` meta tags in the page head, which Google Scholar and Zotero read. Core renders them in `site_head_tags()`; themes do not print them. Without the marker, no `citation_*` tag is printed and every field name is free. `label` is always free.
+
+The design is recorded in [RFC: Citation Meta Tags](rfc/citation-metadata.md).
+
+### Standard field names
+
+Only fields with these `name` values feed the citation. Any other field is stored and displayed as usual, but never becomes a citation tag.
+
+| Source | Tag | Status |
+|---|---|---|
+| Item title | `citation_title` | Required |
+| `creators[].name` | `citation_author`, one per author, in order | Required |
+| `date_issued` | `citation_publication_date` | Required |
+| `creators[].affiliation` | `citation_author_institution`, right after its author | Optional |
+| `degree_grantor` | `citation_dissertation_institution` | Recommended for theses |
+| `abstract` | `citation_abstract` | Recommended |
+| `doi` | `citation_doi` | Optional |
+| `journal_title` | `citation_journal_title` | Optional, journal articles |
+| `issn` | `citation_issn` | Optional, journal articles |
+| `volume` | `citation_volume` | Optional, journal articles |
+| `issue` | `citation_issue` | Optional, journal articles |
+| `firstpage` | `citation_firstpage` | Optional, journal articles |
+| `lastpage` | `citation_lastpage` | Optional, journal articles |
+
+`creators` must be a repeater with a `name` subfield. When the title, every author name, or a valid `date_issued` is missing for an Item, that Item gets no `citation_*` tag at all. Every other tag is printed only when its field exists in the schema and has a value for the Item. Tags are printed in the order of the table.
+
+The type of work is not declared. Zotero reads `citation_dissertation_institution` as a thesis, and `citation_journal_title`, or neither tag, as a journal article. A thesis schema should therefore always have `degree_grantor`, and should not also have `journal_title`.
+
+### Values
+
+- `date_issued` accepts `YYYY`, `YYYY-MM` (printed as the year), and `YYYY-MM-DD` (printed as `YYYY/MM/DD`). Any other value, such as `ca. 1998`, `t.t.`, or `2024-02-30`, is invalid. Use the `text` type, because many theses only have a year. It is the date the work was published or approved, not the date the Item was added.
+- `doi` may start with `https://doi.org/`, `http://doi.org/`, `https://dx.doi.org/`, or `doi:` (any case); the prefix is removed. The rest must start with `10.`, otherwise the tag is skipped.
+- Other values are trimmed and printed as they are. Author names are never reversed or reformatted.
+
+### PDF
+
+`citation_pdf_url` is taken from the Item's files, and only when exactly one file is `kind` = `original`, `mime_type` = `application/pdf`, and `access` = `public`. It is printed last, and only when the required tags are printed too:
+
+- An `attachment` is never used, even when it is a PDF.
+- An `original` that is not a PDF, such as a cover image, is never selected.
+- `authenticated` and `private` files are never used, even for a signed-in visitor, so the page stays safe in the guest page cache.
+- With more than one public `original` PDF, the tag is skipped. A campus that splits theses by chapter should upload the chapters as `attachment`.
+
+Google Scholar wants the PDF in the same subdirectory as the abstract page, so the tag points to an alias of the download route:
+
+```text
+/items/{slug}/files/{fileId}/{file-name}.pdf
+```
+
+The alias uses the same access checks as `/download/{id}`, serves only a PDF that belongs to that Item, and shows it inline. The file name is built from the original name and is only cosmetic. A download through the alias counts as a download. On an S3 disk the alias redirects to a temporary URL (5 minutes) on the storage domain; whether Google Scholar accepts that has not been tested yet.
+
+Google Scholar asks that documents larger than 5 MB be submitted to Google Book Search instead. Emun does not limit the PDF size.
+
+### Example
+
+```json
+{
+  "label": "Skripsi",
+  "version": 1,
+  "active": true,
+  "citation": true,
+  "fields": [
+    {
+      "name": "creators",
+      "label": "Penulis",
+      "type": "repeater",
+      "fields": [
+        { "name": "name", "label": "Nama", "type": "text", "required": true }
+      ]
+    },
+    { "name": "date_issued", "label": "Tahun Lulus", "type": "text" },
+    { "name": "degree_grantor", "label": "Perguruan Tinggi", "type": "text" },
+    { "name": "nim", "label": "NIM", "type": "text" }
+  ]
+}
+```
+
+`writable/schemas/thesis.json` is a complete example. `php spark emun:schema:check` warns when a citation schema lacks `creators` with a `name` subfield or `date_issued`, and when it has both `degree_grantor` and `journal_title`.
+
+## 9. Metadata Storage Behavior
 
 Metadata values are stored in:
 
@@ -412,7 +495,7 @@ Drafts and bulk upload workflows may therefore create incomplete metadata.
 
 `metadata_version` records the schema version used when metadata was last saved. It is not a version history or audit log.
 
-## 9. Inactive and Unknown Schemas
+## 10. Inactive and Unknown Schemas
 
 An inactive schema is hidden from new schema selections, but existing Items may continue to use it.
 
@@ -428,7 +511,7 @@ If an Item references an unknown schema:
 
 Fallback behavior is for display only; it does not rewrite stored Item data.
 
-## 10. Dashboard Integration
+## 11. Dashboard Integration
 
 The Dashboard uses the Metadata Schema System in the Items create and edit workflows.
 
@@ -446,7 +529,7 @@ Metadata keys that are not part of the selected schema are preserved. The Dashbo
 
 The public theme displays metadata fields defined by the selected schema. Unknown metadata keys are not automatically exposed in the public theme.
 
-## 11. CLI Commands
+## 12. CLI Commands
 
 The following commands are available:
 
@@ -464,7 +547,7 @@ Lists discovered schemas and their information.
 php spark emun:schema:check
 ```
 
-Checks all discovered schemas and reports validation errors, conflicts, and references to missing schemas.
+Checks all discovered schemas and reports validation errors, conflicts, references to missing schemas, and citation warnings.
 
 To check a specific schema:
 
@@ -484,7 +567,7 @@ The command refuses to delete a schema that is still referenced by an Item, incl
 
 Built-in schemas cannot be deleted through this command.
 
-## 12. Operational Guidance
+## 13. Operational Guidance
 
 When creating a custom schema:
 
@@ -503,7 +586,7 @@ When modifying a schema already used by Items:
 - Consider the impact of changing field types and allowed options.
 - Increase the schema version when the definition changes.
 
-## 13. Related Documentation
+## 14. Related Documentation
 
 - [Dashboard Overview](development/dashboard-overview.md)
 - [Dashboard Controller Contracts](development/dashboard-controller-contracts.md)

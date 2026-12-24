@@ -1,8 +1,9 @@
 {
   "label": "Thesis",
   "description": "Bibliographic and academic metadata for skripsi, tesis, and dissertations. Field names follow Dublin Core and ETD-MS.",
-  "version": 3,
+  "version": 4,
   "active": true,
+  "citation": true,
   "fields": [
     {
       "name": "creators",

@@ -458,6 +458,7 @@ Use `url_to()` with Emun's named public routes.
 | `emun.collections.show` | Collection page |
 | `emun.items.show` | Item detail page |
 | `emun.download` | Download an item file |
+| `emun.items.pdf` | Show an item PDF inline (slug, file ID, file name ending in `.pdf`) |
 | `emun.search` | Search page |
 
 Authentication routes are provided by CodeIgniter Shield, including:
