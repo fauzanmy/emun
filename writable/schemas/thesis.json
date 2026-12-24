@@ -1,14 +1,14 @@
 {
   "label": "Thesis",
-  "description": "Bibliographic and academic metadata for skripsi, tesis, and dissertations.",
-  "version": 2,
+  "description": "Bibliographic and academic metadata for skripsi, tesis, and dissertations. Field names follow Dublin Core and ETD-MS.",
+  "version": 3,
   "active": true,
   "fields": [
     {
-      "name": "authors",
+      "name": "creators",
       "label": "Authors",
       "type": "repeater",
-      "description": "Author or authors of the academic work.",
+      "description": "Author or authors of the academic work, in citation order. Dublin Core: creator.",
       "required": false,
       "max_items": 50,
       "fields": [
@@ -22,31 +22,110 @@
       ]
     },
     {
-      "name": "work_type",
+      "name": "contributors",
+      "label": "Advisors and Committee",
+      "type": "repeater",
+      "description": "Academic advisors, supervisors, and examiners. Dublin Core: contributor.",
+      "required": false,
+      "max_items": 50,
+      "fields": [
+        {
+          "name": "name",
+          "label": "Name",
+          "type": "text",
+          "required": true,
+          "max_length": 255
+        },
+        {
+          "name": "role",
+          "label": "Role",
+          "type": "select",
+          "required": false,
+          "options": [
+            {
+              "value": "advisor",
+              "label": "Advisor"
+            },
+            {
+              "value": "committee_member",
+              "label": "Committee Member"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "date_issued",
+      "label": "Publication Year",
+      "type": "text",
+      "required": false,
+      "max_length": 50,
+      "description": "Year the work was accepted or published. Preserves source values, including uncertain or approximate dates. Dublin Core: date."
+    },
+    {
+      "name": "abstract",
+      "label": "Abstract",
+      "type": "textarea",
+      "required": false,
+      "max_length": 10000,
+      "description": "Dublin Core: description (abstract)."
+    },
+    {
+      "name": "subjects",
+      "label": "Subjects",
+      "type": "text",
+      "required": false,
+      "multiple": true,
+      "description": "Keywords or subject terms. Dublin Core: subject."
+    },
+    {
+      "name": "language",
+      "label": "Language",
+      "type": "text",
+      "required": false,
+      "max_length": 100,
+      "description": "ISO 639-1 language code, such as id or en. Dublin Core: language."
+    },
+    {
+      "name": "degree_level",
       "label": "Work Type",
       "type": "select",
       "required": false,
+      "description": "ETD-MS: thesis.degree.level.",
       "options": [
         {
-          "value": "skripsi",
+          "value": "diploma",
+          "label": "Tugas Akhir (Diploma)"
+        },
+        {
+          "value": "bachelor",
           "label": "Skripsi"
         },
         {
-          "value": "tesis",
+          "value": "master",
           "label": "Tesis"
         },
         {
-          "value": "disertasi",
+          "value": "doctoral",
           "label": "Disertasi"
         }
       ]
     },
     {
-      "name": "institution",
+      "name": "degree_name",
+      "label": "Degree Name",
+      "type": "text",
+      "required": false,
+      "max_length": 255,
+      "description": "Degree awarded, such as Sarjana Komputer. ETD-MS: thesis.degree.name."
+    },
+    {
+      "name": "degree_grantor",
       "label": "Institution",
       "type": "text",
       "required": false,
-      "max_length": 255
+      "max_length": 255,
+      "description": "University or institution granting the degree. ETD-MS: thesis.degree.grantor."
     },
     {
       "name": "faculty",
@@ -63,71 +142,44 @@
       "max_length": 255
     },
     {
-      "name": "study_program",
+      "name": "degree_discipline",
       "label": "Study Program",
       "type": "text",
       "required": false,
-      "max_length": 255
+      "max_length": 255,
+      "description": "ETD-MS: thesis.degree.discipline."
     },
     {
-      "name": "advisors",
-      "label": "Advisors",
-      "type": "repeater",
-      "description": "Academic advisors or supervisors.",
-      "required": false,
-      "max_items": 50,
-      "fields": [
-        {
-          "name": "name",
-          "label": "Name",
-          "type": "text",
-          "required": true,
-          "max_length": 255
-        }
-      ]
-    },
-    {
-      "name": "publication_year",
-      "label": "Publication Year",
-      "type": "text",
-      "required": false,
-      "max_length": 50,
-      "description": "Preserves source year values, including uncertain or approximate dates."
-    },
-    {
-      "name": "abstract",
-      "label": "Abstract",
+      "name": "rights",
+      "label": "Rights",
       "type": "textarea",
       "required": false,
-      "max_length": 10000
+      "max_length": 2000,
+      "description": "Copyright statement or license. Dublin Core: rights."
     },
     {
-      "name": "language",
-      "label": "Language",
-      "type": "text",
-      "required": false,
-      "max_length": 100
-    },
-    {
-      "name": "physical_description",
+      "name": "extent",
       "label": "Physical Description",
       "type": "text",
       "required": false,
-      "max_length": 255
+      "max_length": 255,
+      "description": "Pages, illustrations, and dimensions, such as xii, 85 pages : ill. ; 30 cm. Dublin Core: format (extent)."
     },
     {
       "name": "classification",
       "label": "Classification",
       "type": "text",
       "required": false,
-      "max_length": 100
+      "max_length": 100,
+      "description": "Class number, such as DDC or UDC."
     },
     {
       "name": "call_number",
       "label": "Call Number",
       "type": "text",
       "required": false,
-      "max_length": 100
+      "max_length": 100,
+      "description": "Local shelf data. Not exported."
     },
     {
       "name": "copies",
@@ -135,22 +187,15 @@
       "type": "number",
       "required": false,
       "min": 0,
-      "description": "Total number of copies recorded in the source library catalog."
+      "description": "Total number of copies recorded in the source library catalog. Local data. Not exported."
     },
     {
       "name": "location",
       "label": "Location",
       "type": "text",
       "required": false,
-      "max_length": 255
-    },
-    {
-      "name": "subjects",
-      "label": "Subjects",
-      "type": "text",
-      "required": false,
-      "multiple": true,
-      "description": "Subject terms from the source catalog."
+      "max_length": 255,
+      "description": "Local shelf data. Not exported."
     }
   ]
 }
