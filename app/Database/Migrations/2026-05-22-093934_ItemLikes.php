@@ -3,30 +3,54 @@
 /**
  * Create item_likes table.
  *
- * Stores user likes for repository items.
- * Each user can like an item only once.
+ * One row per like on a repository item, kept for audit and later reports
+ * (likes per period, popular items, a user's liked items):
+ * - signed-in users: one like per user per item (unique item_id + user_id);
+ * - guests: user_id is NULL and the like is checked per IP address
+ *   (in ItemLikeService, among guest rows).
+ *
+ * The IP address and user agent are recorded for every like, so a burst of
+ * likes can be traced and removed. `item_counters.like_count` holds the
+ * running total shown on the page.
  */
 
 namespace App\Database\Migrations;
-
-use CodeIgniter\Database\Migration;
 
 class ItemLikes extends BaseMigration
 {
 	public function up()
 	{
 		$this->forge->addField([
+			'id' => [
+				'type'           => 'BIGINT',
+				'unsigned'       => true,
+				'auto_increment' => true,
+			],
+
 			'item_id' => [
 				'type'     => 'BIGINT',
 				'unsigned' => true,
 				'null'     => false,
 			],
 
-			// FK to users is installed later
+			// NULL for guests. FK to users is installed later.
 			'user_id' => [
 				'type'     => 'INT',
 				'unsigned' => true,
-				'null'     => false,
+				'null'     => true,
+			],
+
+			// IPv4 or IPv6, in full
+			'ip_address' => [
+				'type'       => 'VARCHAR',
+				'constraint' => 45,
+				'null'       => false,
+			],
+
+			'user_agent' => [
+				'type'       => 'VARCHAR',
+				'constraint' => 255,
+				'null'       => true,
 			],
 
 			'created_at' => [
@@ -35,10 +59,16 @@ class ItemLikes extends BaseMigration
 			],
 		]);
 
-		// One like per user per item
-		$this->forge->addPrimaryKey(['item_id', 'user_id']);
+		$this->forge->addPrimaryKey('id');
 
-		$this->forge->addKey('user_id');
+		// One like per signed-in user per item (NULL guest rows do not collide)
+		$this->forge->addUniqueKey(['item_id', 'user_id'], 'item_likes_item_id_user_id');
+
+		// Guest check: has this address liked the item?
+		$this->forge->addKey(['item_id', 'ip_address'], false, false, 'item_likes_item_id_ip_address');
+
+		$this->forge->addKey('user_id', false, false, 'item_likes_user_id');
+		$this->forge->addKey('created_at', false, false, 'item_likes_created_at');
 
 		// Foreign key
 		$this->forge->addForeignKey(

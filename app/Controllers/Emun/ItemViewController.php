@@ -5,29 +5,32 @@ declare(strict_types=1);
 namespace App\Controllers\Emun;
 
 use App\Controllers\BaseController;
+use App\Libraries\Items\ItemLikeService;
 use App\Models\ItemCounterModel;
 use App\Models\ItemModel;
 use CodeIgniter\HTTP\ResponseInterface;
 
 /**
  * Public counters for the item page: counts a view and reports the
- * current view and like counts.
+ * current view and like counts, and whether this visitor has liked the
+ * item (by user when signed in, by IP address for a guest).
  *
  * The item page is cached for guests (and may also be cached by the host),
  * so the counts in its HTML can be minutes old and it cannot count views
  * itself. A small script on the page calls one of these endpoints on
  * every load and shows the fresh numbers:
- * - store():  POST, counts one view (the page sends it once per browser
- *             per day) and returns the counts;
- * - counts(): GET, returns the counts without counting a view.
+ * - store():  counts one view (the page sends it once per browser per
+ *             day) and returns the counts;
+ * - counts(): returns the counts without counting a view.
  *
  * Both:
- * - return no data beyond the public view and like counts;
+ * - are POST only, so no browser, proxy or host cache can keep an old
+ *   answer (they are also sent with Cache-Control: no-store);
+ * - return no data beyond the public counts and this visitor's like state;
  * - answer only for publicly visible items (same rules as listings);
  * - are throttled per IP address;
- * - start no session (store() is CSRF-exempt, since cached pages carry no
- *   token; the worst a forged request can do is add a view, as before);
- * - are never cached (Cache-Control: no-store).
+ * - start no session for guests and are CSRF-exempt, since cached pages carry no
+ *   token; the worst a forged request can do is add a view.
  */
 class ItemViewController extends BaseController
 {
@@ -55,7 +58,8 @@ class ItemViewController extends BaseController
 	{
 		$this->response->setHeader('Cache-Control', 'no-store');
 
-		$throttleKey = $throttlePrefix . md5((string) $this->request->getIPAddress());
+		$ip          = (string) $this->request->getIPAddress();
+		$throttleKey = $throttlePrefix . md5($ip);
 
 		if (! service('throttler')->check($throttleKey, $rateLimit, MINUTE)) {
 			return $this->response->setStatusCode(429);
@@ -85,6 +89,14 @@ class ItemViewController extends BaseController
 		return $this->response->setJSON([
 			'views' => (int) ($counter['view_count'] ?? 0),
 			'likes' => (int) ($counter['like_count'] ?? 0),
+			'liked' => (new ItemLikeService())->hasLiked($id, $this->userId(), $ip),
 		]);
+	}
+
+	private function userId(): ?int
+	{
+		$user = emun_user();
+
+		return $user !== null ? (int) $user->id : null;
 	}
 }

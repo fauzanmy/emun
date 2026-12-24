@@ -298,7 +298,7 @@ Public pages (home, collections, tags, items) are cached for guests for `guestPa
 php spark cache:clear
 ```
 
-Item views are counted by a small script on the item page (`POST /items/{id}/view`), at most once per browser per day and throttled per IP address.
+Item views are counted by a small script on the item page (`POST /items/{id}/view`), at most once per browser per day and throttled per IP address. On other loads the script reads the current view and like counts with `POST /items/{id}/counts`. Likes are counted once per signed-in user, or once per IP address for guests (`POST /items/{id}/like`).
 
 ## 12. Troubleshooting
 

@@ -94,11 +94,11 @@ class Filters extends BaseFilters
 			'install',
 			// Checks POST/PUT/PATCH/DELETE only; GET never starts a session.
 			'csrf' => ['except' => [
-				// View counter beacon: sent from cached pages, which carry no token.
+				// View beacon and counts: sent from cached pages, which carry no token.
 				'items/*/view',
-				// Like / unlike: same reason; AJAX-only and SameSite=Lax instead.
+				'items/*/counts',
+				// Like: same reason; AJAX-only and throttled instead.
 				'items/*/like',
-				'items/*/unlike',
 			]],
 			'invalidchars',
 		],

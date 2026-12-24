@@ -390,16 +390,16 @@ Thumbnail objects live on the default storage disk. Public thumbnails are linked
 
 ### Likes
 
-Visitors can like a public Item from its page (`POST items/{id}/like` and `items/{id}/unlike`).
+Visitors can like a public Item from its page (`POST items/{id}/like`), in the style of a WordPress post-like plugin. There is no unlike.
 
-- Signed-in users get one row per Item in `item_likes`, so they can like an Item once and unlike it later.
-- Guests keep no record on the server: public pages are cached and session-free. A guest like only moves `item_counters.like_count`, and the page remembers the guest's choice in the browser (`localStorage`). Clearing browser data lets a guest like again.
+- Signed-in users: one like per user per Item, whatever their IP address (unique `item_id` + `user_id` in `item_likes`).
+- Guests: one like per IP address per Item, checked among guest rows (`user_id` is NULL). A signed-in user and a guest on the same address are counted apart.
+- Every like row records the full IP address, the user agent and the time, so a burst of likes can be traced and removed, and reports (likes per period, popular Items, a user's liked Items) can be built later without a schema change. If a user is deleted, their likes stay as address-only rows.
+- `item_counters.like_count` is the running total shown on the page; it moves only when a new row is added. Visitors behind one address share one guest like, and a guest whose address changes (for example IPv4 and IPv6 on one connection) can like again: treat the count as a sign of appreciation, not an exact metric.
 
-`like_count` is the sum of user and guest likes, not the number of `item_likes` rows. Treat it as a sign of appreciation, not an exact metric.
+The item page itself is the same for every visitor, so it stays cacheable. On every load its script posts to `items/{id}/view` (once per browser per day) or `items/{id}/counts` and shows the current view and like counts, and whether this visitor has already liked the Item. Both are POST only, so no browser, proxy or host cache can return an old answer.
 
-The endpoints accept only AJAX requests (`X-Requested-With: XMLHttpRequest`), are throttled per IP address, and accept only publicly visible Items. Like the view beacon, they are CSRF-exempt because cached pages carry no token; the AJAX header and the `SameSite=Lax` session cookie keep cross-site requests from acting as a signed-in user. The logic lives in `App\Libraries\Items\ItemLikeService`.
-
-A guest page served from the page cache can show an older like count until the cache expires; clicking the button shows the current count.
+The endpoints accept only publicly visible Items, are throttled per IP address and start no session for guests. They are CSRF-exempt because cached pages carry no token; the like endpoint also requires an AJAX request (`X-Requested-With: XMLHttpRequest`). The logic lives in `App\Libraries\Items\ItemLikeService`.
 
 Future counters:
 

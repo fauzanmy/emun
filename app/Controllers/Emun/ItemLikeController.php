@@ -9,41 +9,29 @@ use App\Libraries\Items\ItemLikeService;
 use CodeIgniter\HTTP\ResponseInterface;
 
 /**
- * Likes and unlikes an item from the public item page.
+ * Likes an item from the public item page: one like per signed-in user,
+ * or per IP address for guests (see ItemLikeService).
  *
- * - Signed-in users are recorded once per item (they can unlike later).
- * - Guests only move the like counter; the page remembers their choice
- *   in the browser.
- *
- * Like the view beacon, these endpoints are sent from pages that may be
- * cached for guests, so they carry no CSRF token. Instead they:
- * - accept POST only, with an `X-Requested-With: XMLHttpRequest` header
+ * Like the view beacon, this endpoint is sent from pages that may be
+ * cached for guests, so it carries no CSRF token. Instead it:
+ * - accepts POST only, with an `X-Requested-With: XMLHttpRequest` header
  *   (a cross-site form cannot send it, and a cross-site fetch with it needs
  *   a CORS preflight that Emun does not allow);
- * - rely on the SameSite=Lax session cookie, so a cross-site request is
+ * - relies on the SameSite=Lax session cookie, so a cross-site request is
  *   never treated as a signed-in user;
- * - are throttled per IP address;
- * - only accept publicly visible items;
- * - start no session for guests.
+ * - is throttled per IP address;
+ * - only accepts publicly visible items;
+ * - starts no session for guests;
+ * - is never cached (Cache-Control: no-store).
  */
 class ItemLikeController extends BaseController
 {
 	/**
-	 * Like and unlike requests accepted per IP address per minute.
+	 * Like requests accepted per IP address per minute.
 	 */
 	private const RATE_LIMIT = 20;
 
 	public function like(int $id): ResponseInterface
-	{
-		return $this->handle($id, true);
-	}
-
-	public function unlike(int $id): ResponseInterface
-	{
-		return $this->handle($id, false);
-	}
-
-	private function handle(int $id, bool $like): ResponseInterface
 	{
 		$this->response->setHeader('Cache-Control', 'no-store');
 
@@ -51,9 +39,9 @@ class ItemLikeController extends BaseController
 			return $this->response->setStatusCode(400);
 		}
 
-		$throttleKey = 'itemlike_' . md5((string) $this->request->getIPAddress());
+		$ip = (string) $this->request->getIPAddress();
 
-		if (! service('throttler')->check($throttleKey, self::RATE_LIMIT, MINUTE)) {
+		if (! service('throttler')->check('itemlike_' . md5($ip), self::RATE_LIMIT, MINUTE)) {
 			return $this->response->setStatusCode(429);
 		}
 
@@ -63,18 +51,18 @@ class ItemLikeController extends BaseController
 			return $this->response->setStatusCode(404);
 		}
 
-		$user   = emun_user();
-		$userId = $user !== null ? (int) $user->id : null;
+		$user = emun_user();
 
-		if ($like) {
-			$likes->like($id, $userId);
-		} else {
-			$likes->unlike($id, $userId);
-		}
+		$likes->like(
+			$id,
+			$user !== null ? (int) $user->id : null,
+			$ip,
+			$this->request->getUserAgent()->getAgentString()
+		);
 
 		return $this->response->setJSON([
 			'likes' => $likes->count($id),
-			'liked' => $like,
+			'liked' => true,
 		]);
 	}
 }

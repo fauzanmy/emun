@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Emun;
 
+use App\Libraries\Items\ItemLikeService;
+use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\Shield\Entities\User;
 use CodeIgniter\Shield\Test\AuthenticationTesting;
 use CodeIgniter\Test\CIUnitTestCase;
@@ -15,8 +17,8 @@ use Config\Services;
 use Tests\Support\ItemFeatureFixtures;
 
 /**
- * Public like / unlike endpoints (Emun\ItemLikeController) and the
- * like state shown on the public item page.
+ * The public like endpoint (Emun\ItemLikeController): one like per
+ * signed-in user, or per IP address for guests; no unlike.
  *
  * @internal
  */
@@ -60,63 +62,103 @@ final class ItemLikeControllerTest extends CIUnitTestCase
 		parent::tearDown();
 	}
 
-	public function testGuestLikeOnlyMovesTheCounter(): void
+	public function testGuestLikeIsCountedOncePerIpAddress(): void
 	{
 		$itemId = $this->publicItem();
+
+		// CodeIgniter reads the user agent from the server variables.
+		service('superglobals')->setServer('HTTP_USER_AGENT', 'Emun-Test-Agent');
+
+		try {
+			$response = $this->ajaxPost("items/{$itemId}/like");
+		} finally {
+			service('superglobals')->unsetServer('HTTP_USER_AGENT');
+		}
+
+		$response->assertStatus(200);
+		$this->assertStringContainsString('no-store', $response->response()->getHeaderLine('Cache-Control'));
+		$this->assertSame(['likes' => 1, 'liked' => true], $this->json($response));
+
+		// Liking again from the same address changes nothing.
+		$this->assertSame(['likes' => 1, 'liked' => true], $this->json($this->ajaxPost("items/{$itemId}/like")));
+		$this->assertSame(1, $this->likeCount($itemId));
+
+		$rows = $this->likeRowsFor($itemId);
+		$this->assertCount(1, $rows);
+		$this->assertNull($rows[0]['user_id']);
+		$this->assertNotFalse(filter_var($rows[0]['ip_address'], FILTER_VALIDATE_IP));
+		$this->assertSame('Emun-Test-Agent', $rows[0]['user_agent']);
+		$this->assertNotNull($rows[0]['created_at']);
+	}
+
+	public function testGuestFromAnotherIpAddressAddsALike(): void
+	{
+		$itemId = $this->publicItem();
+
+		(new ItemLikeService())->like($itemId, null, '2001:db8::7', null);
 
 		$response = $this->ajaxPost("items/{$itemId}/like");
 
-		$response->assertStatus(200);
-		$this->assertSame(['likes' => 1, 'liked' => true], $this->json($response));
-		$this->assertSame(1, $this->likeCount($itemId));
-		$this->assertSame(0, $this->likeRows($itemId));
+		$this->assertSame(['likes' => 2, 'liked' => true], $this->json($response));
+		$this->assertCount(2, $this->likeRowsFor($itemId));
 	}
 
-	public function testGuestUnlikeLowersTheCounterButNotBelowZero(): void
-	{
-		$itemId = $this->publicItem();
-
-		$this->ajaxPost("items/{$itemId}/like");
-		$this->ajaxPost("items/{$itemId}/unlike")->assertStatus(200);
-		$this->assertSame(0, $this->likeCount($itemId));
-
-		$response = $this->ajaxPost("items/{$itemId}/unlike");
-
-		$this->assertSame(['likes' => 0, 'liked' => false], $this->json($response));
-		$this->assertSame(0, $this->likeCount($itemId));
-	}
-
-	public function testUserLikeIsRecordedOnce(): void
+	public function testUserLikeIsCountedOnceWhateverTheIpAddress(): void
 	{
 		$itemId = $this->publicItem();
 		$user   = $this->createUser('user');
 
-		$this->ajaxPost("items/{$itemId}/like", $user)->assertStatus(200);
+		// Liked earlier from another address.
+		(new ItemLikeService())->like($itemId, (int) $user->id, '203.0.113.7', null);
+
 		$response = $this->ajaxPost("items/{$itemId}/like", $user);
 
 		$this->assertSame(['likes' => 1, 'liked' => true], $this->json($response));
-		$this->assertSame(1, $this->likeRows($itemId, (int) $user->id));
+		$this->assertCount(1, $this->likeRowsFor($itemId));
 	}
 
-	public function testUserUnlikeRemovesOnlyAnExistingLike(): void
+	public function testUserAndGuestOnTheSameIpAddressAreCountedApart(): void
 	{
 		$itemId = $this->publicItem();
 		$user   = $this->createUser('user');
-		$other  = $this->createUser('user');
 
-		// A guest like the user's unlike must not take away.
+		$this->ajaxPost("items/{$itemId}/like");
+		$response = $this->ajaxPost("items/{$itemId}/like", $user);
+
+		$this->assertSame(['likes' => 2, 'liked' => true], $this->json($response));
+
+		$rows = $this->likeRowsFor($itemId);
+		$this->assertSame([null, (string) $user->id], array_map(
+			static fn ($id) => $id === null ? null : (string) $id,
+			array_column($rows, 'user_id')
+		));
+		$this->assertSame($rows[0]['ip_address'], $rows[1]['ip_address']);
+	}
+
+	public function testDeletedUsersLikeIsKept(): void
+	{
+		$itemId = $this->publicItem();
+		$user   = $this->createUser('user');
+
+		$this->ajaxPost("items/{$itemId}/like", $user);
+		auth()->logout();
+
+		$this->db->table('users')->where('id', $user->id)->delete();
+
+		$rows = $this->likeRowsFor($itemId);
+		$this->assertCount(1, $rows);
+		$this->assertNull($rows[0]['user_id']);
+		$this->assertSame(1, $this->likeCount($itemId));
+	}
+
+	public function testThereIsNoUnlike(): void
+	{
+		$itemId = $this->publicItem();
+
 		$this->ajaxPost("items/{$itemId}/like");
 
-		$this->ajaxPost("items/{$itemId}/unlike", $user);
-		$this->assertSame(1, $this->likeCount($itemId));
-
-		$this->ajaxPost("items/{$itemId}/like", $other);
-		$this->assertSame(2, $this->likeCount($itemId));
-
-		$response = $this->ajaxPost("items/{$itemId}/unlike", $other);
-
-		$this->assertSame(['likes' => 1, 'liked' => false], $this->json($response));
-		$this->assertSame(0, $this->likeRows($itemId));
+		$this->expectException(PageNotFoundException::class);
+		$this->ajaxPost("items/{$itemId}/unlike");
 	}
 
 	public function testRequestWithoutAjaxHeaderIsRejected(): void
@@ -164,7 +206,7 @@ final class ItemLikeControllerTest extends CIUnitTestCase
 		$this->assertSame(0, $this->likeCount($itemId));
 	}
 
-	public function testItemPageShowsTheUsersLikeState(): void
+	public function testItemPageIsTheSameForEveryVisitor(): void
 	{
 		$itemId = $this->publicItem();
 		$slug   = $this->fetchItem($itemId)['slug'];
@@ -172,16 +214,11 @@ final class ItemLikeControllerTest extends CIUnitTestCase
 
 		$this->ajaxPost("items/{$itemId}/like", $user);
 
-		$liked = $this->actingAs($user)->get("items/{$slug}");
-		$liked->assertStatus(200);
-		$liked->assertSee('aria-pressed="true"');
-		$liked->assertDontSee('data-like-guest');
-
-		auth()->logout();
-
-		$guest = $this->get("items/{$slug}");
-		$guest->assertSee('aria-pressed="false"');
-		$guest->assertSee('data-like-guest');
+		// The like state comes from the counts request, not from the page.
+		$page = $this->actingAs($user)->get("items/{$slug}");
+		$page->assertStatus(200);
+		$page->assertSee('aria-pressed="false"');
+		$page->assertSee('data-like-url');
 	}
 
 	private function publicItem(): int
@@ -219,15 +256,16 @@ final class ItemLikeControllerTest extends CIUnitTestCase
 		return (int) ($row['like_count'] ?? 0);
 	}
 
-	private function likeRows(int $itemId, ?int $userId = null): int
+	/**
+	 * @return list<array<string, mixed>>
+	 */
+	private function likeRowsFor(int $itemId): array
 	{
-		$builder = $this->db->table('item_likes')->where('item_id', $itemId);
-
-		if ($userId !== null) {
-			$builder->where('user_id', $userId);
-		}
-
-		return $builder->countAllResults();
+		return $this->db->table('item_likes')
+			->where('item_id', $itemId)
+			->orderBy('id', 'ASC')
+			->get()
+			->getResultArray();
 	}
 
 	private function allowRequests(bool $allowed): void

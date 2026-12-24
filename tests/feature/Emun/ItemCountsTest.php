@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Emun;
 
+use CodeIgniter\Exceptions\PageNotFoundException;
 use CodeIgniter\Shield\Test\AuthenticationTesting;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
@@ -67,7 +68,7 @@ final class ItemCountsTest extends CIUnitTestCase
 
 		$response->assertStatus(200);
 		$this->assertStringContainsString('no-store', $response->response()->getHeaderLine('Cache-Control'));
-		$this->assertSame(['views' => 1, 'likes' => 1], $this->json($response));
+		$this->assertSame(['views' => 1, 'likes' => 1, 'liked' => true], $this->json($response));
 	}
 
 	public function testCountsReturnsCurrentCountsWithoutCountingAView(): void
@@ -75,23 +76,45 @@ final class ItemCountsTest extends CIUnitTestCase
 		$itemId = $this->publicItem();
 		$this->ajax('post', "items/{$itemId}/view");
 		$this->ajax('post', "items/{$itemId}/like");
-		$this->ajax('post', "items/{$itemId}/like");
 
-		$response = $this->ajax('get', "items/{$itemId}/counts");
+		$response = $this->ajax('post', "items/{$itemId}/counts");
 
 		$response->assertStatus(200);
 		$this->assertStringContainsString('no-store', $response->response()->getHeaderLine('Cache-Control'));
-		$this->assertSame(['views' => 1, 'likes' => 2], $this->json($response));
+		$this->assertSame(['views' => 1, 'likes' => 1, 'liked' => true], $this->json($response));
 
 		// Reading again counts nothing.
-		$this->assertSame(['views' => 1, 'likes' => 2], $this->json($this->ajax('get', "items/{$itemId}/counts")));
+		$this->assertSame(['views' => 1, 'likes' => 1, 'liked' => true], $this->json($this->ajax('post', "items/{$itemId}/counts")));
 	}
 
 	public function testCountsForItemWithoutCounterRowAreZero(): void
 	{
 		$itemId = $this->publicItem();
 
-		$this->assertSame(['views' => 0, 'likes' => 0], $this->json($this->ajax('get', "items/{$itemId}/counts")));
+		$this->assertSame(['views' => 0, 'likes' => 0, 'liked' => false], $this->json($this->ajax('post', "items/{$itemId}/counts")));
+	}
+
+	public function testCountsCannotBeReadWithGet(): void
+	{
+		$itemId = $this->publicItem();
+
+		$this->expectException(PageNotFoundException::class);
+		$this->ajax('get', "items/{$itemId}/counts");
+	}
+
+	public function testCountsReportTheSignedInUsersOwnLike(): void
+	{
+		$itemId = $this->publicItem();
+		$user   = $this->createUser('user');
+
+		// A guest on the same address liked it; the user has not.
+		$this->ajax('post', "items/{$itemId}/like");
+
+		$response = $this->actingAs($user)
+			->withHeaders(['X-Requested-With' => 'XMLHttpRequest'])
+			->post("items/{$itemId}/counts");
+
+		$this->assertSame(['views' => 0, 'likes' => 1, 'liked' => false], $this->json($response));
 	}
 
 	public function testCountsAreHiddenForItemsThatAreNotPublic(): void
@@ -101,8 +124,8 @@ final class ItemCountsTest extends CIUnitTestCase
 			'status'        => 'draft',
 		]);
 
-		$this->ajax('get', "items/{$draftId}/counts")->assertStatus(404);
-		$this->ajax('get', 'items/999999/counts')->assertStatus(404);
+		$this->ajax('post', "items/{$draftId}/counts")->assertStatus(404);
+		$this->ajax('post', 'items/999999/counts')->assertStatus(404);
 	}
 
 	public function testThrottledCountsRequestIsRejected(): void
@@ -111,7 +134,7 @@ final class ItemCountsTest extends CIUnitTestCase
 
 		$this->allowRequests(false);
 
-		$this->ajax('get', "items/{$itemId}/counts")->assertStatus(429);
+		$this->ajax('post', "items/{$itemId}/counts")->assertStatus(429);
 	}
 
 	private function publicItem(): int

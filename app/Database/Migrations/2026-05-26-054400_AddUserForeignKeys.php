@@ -62,12 +62,13 @@ class AddUserForeignKeys extends Migration
 		");
 
 		// item_likes.user_id -> users.id
+		// SET NULL: a deleted user's likes stay counted, as address-only likes.
 		$this->db->query("
 			ALTER TABLE item_likes
 			ADD CONSTRAINT fk_item_likes_user
 			FOREIGN KEY (user_id)
 			REFERENCES {$this->userTable}(id)
-			ON DELETE CASCADE
+			ON DELETE SET NULL
 		");
 	}
 

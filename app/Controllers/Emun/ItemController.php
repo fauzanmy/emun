@@ -5,7 +5,6 @@ namespace App\Controllers\Emun;
 use App\Controllers\BaseController;
 use App\Libraries\Cache\GuestPageCache;
 use App\Libraries\Files\FileAccessService;
-use App\Libraries\Items\ItemLikeService;
 use App\Libraries\Items\RelatedItemsFinder;
 use App\Models\CollectionModel;
 use App\Models\ItemFileModel;
@@ -89,13 +88,6 @@ class ItemController extends BaseController
 		// so the page itself stays cacheable and session-free.
 		$counter = (new ItemCounterModel())->find((int) $item['id']);
 
-		// Like state for signed-in users only; guest pages stay cacheable
-		// and the browser remembers a guest's like (see the page script).
-		$user  = emun_user();
-		$liked = $user !== null
-			? (new ItemLikeService())->hasLiked((int) $item['id'], (int) $user->id)
-			: null;
-
 		// Load tags only after public item and collection access checks.
 		$tags = service('tags')->getItemTags((int) $item['id']);
 
@@ -118,7 +110,6 @@ class ItemController extends BaseController
 			'thumbnail'  => $thumbnail,
 			'files'      => $files,
 			'counter'    => $counter,
-			'liked'      => $liked,
 			'tags'         => $tags,
 			'relatedItems' => $relatedItems,
 		]);
