@@ -243,23 +243,30 @@ if (! function_exists('site_item_og')) {
 	 * The thumbnail is used only when it is public; otherwise the site
 	 * image is used. No storage I/O.
 	 *
+	 * The description is the item's own, with whitespace collapsed. It is
+	 * empty when the item has none, so that the page carries no
+	 * description at all rather than the site's: citation tools such as
+	 * Zotero read <meta name="description"> as the abstract.
+	 *
 	 * @param array<string, mixed>      $item
 	 * @param array<string, mixed>|null $thumbnail
 	 *
-	 * @return array{image: string, card: string, type: string}
+	 * @return array{image: string, card: string, type: string, description: string}
 	 */
 	function site_item_og(array $item, ?array $thumbnail): array
 	{
-		$url = site_thumbnail_url($thumbnail, 'large');
+		$description = trim((string) preg_replace('/\s+/u', ' ', (string) ($item['description'] ?? '')));
+		$url         = site_thumbnail_url($thumbnail, 'large');
 
 		if ($url !== '') {
-			return ['image' => $url, 'card' => 'summary', 'type' => 'article'];
+			return ['image' => $url, 'card' => 'summary', 'type' => 'article', 'description' => $description];
 		}
 
 		return [
-			'image' => site_og_image_url(),
-			'card'  => 'summary_large_image',
-			'type'  => 'article',
+			'image'       => site_og_image_url(),
+			'card'        => 'summary_large_image',
+			'type'        => 'article',
+			'description' => $description,
 		];
 	}
 }
@@ -269,13 +276,19 @@ if (! function_exists('site_head_tags')) {
 	/**
 	 * Favicons, meta description, robots, Open Graph and Twitter card tags.
 	 *
-	 * @param array{title?: string, image?: string, type?: string, card?: string} $seo
+	 * A page passes its own description in $seo['description']; an empty
+	 * one prints no description at all. Without the key, the site
+	 * description is used.
+	 *
+	 * @param array{title?: string, description?: string, image?: string, type?: string, card?: string} $seo
 	 */
 	function site_head_tags(array $seo = []): string
 	{
 		$siteTitle = trim((string) setting('Site.siteTitle'));
 		$title     = trim((string) ($seo['title'] ?? '')) ?: $siteTitle;
-		$desc      = trim((string) setting('Site.siteDesc'));
+		$desc      = array_key_exists('description', $seo)
+			? trim((string) $seo['description'])
+			: trim((string) setting('Site.siteDesc'));
 		$image     = trim((string) ($seo['image'] ?? '')) ?: site_og_image_url();
 
 		$type = (string) ($seo['type'] ?? 'website');

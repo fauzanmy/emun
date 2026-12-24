@@ -154,6 +154,35 @@ final class SiteHelperTest extends CIUnitTestCase
 		$this->assertStringContainsString('themes/default/images/og-default.png', $html);
 	}
 
+	public function testHeadTagsUseThePageDescriptionInsteadOfTheSiteOne(): void
+	{
+		setting()->set('Site.siteDesc', 'A home for papers');
+
+		$html = site_head_tags(['description' => 'A study of book recommendations']);
+
+		$this->assertStringContainsString('<meta name="description" content="A study of book recommendations">', $html);
+		$this->assertStringContainsString('<meta property="og:description" content="A study of book recommendations">', $html);
+		$this->assertStringNotContainsString('A home for papers', $html);
+	}
+
+	public function testHeadTagsPrintNoDescriptionWhenThePageHasAnEmptyOne(): void
+	{
+		setting()->set('Site.siteDesc', 'A home for papers');
+
+		$html = site_head_tags(['description' => '   ']);
+
+		$this->assertStringNotContainsString('name="description"', $html);
+		$this->assertStringNotContainsString('og:description', $html);
+		$this->assertStringNotContainsString('A home for papers', $html);
+	}
+
+	public function testHeadTagsEscapeThePageDescription(): void
+	{
+		$html = site_head_tags(['description' => '"><script>alert(4)</script>']);
+
+		$this->assertStringNotContainsString('<script', $html);
+	}
+
 	public function testHeadTagsEscapeUserControlledValues(): void
 	{
 		setting()->set('Site.siteDesc', '"><script>alert(1)</script>');
@@ -277,6 +306,21 @@ final class SiteHelperTest extends CIUnitTestCase
 
 		$this->assertStringEndsWith('themes/default/images/og-default.png', $og['image']);
 		$this->assertSame('summary_large_image', $og['card']);
+	}
+
+	public function testItemOgCarriesTheItemDescriptionWithCollapsedWhitespace(): void
+	{
+		$og = site_item_og(['id' => 999999, 'description' => "  A study of\n\n  book   recommendations  "], null);
+
+		$this->assertSame('A study of book recommendations', $og['description']);
+	}
+
+	public function testItemOgDescriptionIsEmptyWithoutAnItemDescription(): void
+	{
+		setting()->set('Site.siteDesc', 'A home for papers');
+
+		$this->assertSame('', site_item_og(['id' => 999999, 'description' => null], null)['description']);
+		$this->assertSame('', site_item_og(['id' => 999999], $this->thumbnailRow())['description']);
 	}
 
 	public function testItemOgNeverExposesAPrivateThumbnail(): void
