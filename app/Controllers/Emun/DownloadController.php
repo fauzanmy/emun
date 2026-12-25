@@ -14,6 +14,13 @@ use CodeIgniter\Exceptions\PageNotFoundException;
 class DownloadController extends BaseController
 {
 	/**
+	 * Downloads of one file counted per IP address per hour. Further
+	 * downloads are still sent, only not counted. The limit leaves room
+	 * for several readers behind one address, such as a campus network.
+	 */
+	private const COUNT_LIMIT = 10;
+
+	/**
 	 * Download a publicly accessible original or attachment file.
 	 */
 	public function download(int $fileId)
@@ -122,7 +129,9 @@ class DownloadController extends BaseController
 			return $response;
 		}
 
-		(new ItemCounterModel())->incrementDownload((int) $item['id']);
+		if ($this->shouldCount((int) $file['id'])) {
+			(new ItemCounterModel())->incrementDownload((int) $item['id']);
+		}
 
 		// A non-public file must not stay in a shared or browser cache.
 		if (($file['access'] ?? FileAccessService::ACCESS_PUBLIC) !== FileAccessService::ACCESS_PUBLIC) {
@@ -131,5 +140,15 @@ class DownloadController extends BaseController
 		}
 
 		return $response;
+	}
+
+	/**
+	 * Keeps repeated requests from inflating the download counter.
+	 */
+	private function shouldCount(int $fileId): bool
+	{
+		$key = 'download_' . $fileId . '_' . md5((string) $this->request->getIPAddress());
+
+		return service('throttler')->check($key, self::COUNT_LIMIT, HOUR);
 	}
 }
