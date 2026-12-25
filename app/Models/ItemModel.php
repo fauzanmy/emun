@@ -103,6 +103,18 @@ class ItemModel extends Model
 	}
 
 	/**
+	 * Current visitor: internal rules for a signed-in user, public rules
+	 * for a guest. Used by every frontend listing. The sitemap is the same
+	 * for everyone and stays limited to public collections.
+	 */
+	public function scopeVisible($builder)
+	{
+		return emun_logged_in()
+			? $this->scopeInternal($builder)
+			: $this->scopePublic($builder);
+	}
+
+	/**
 	 * Administrator
 	 *
 	 * Visible:

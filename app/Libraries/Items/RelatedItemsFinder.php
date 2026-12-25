@@ -9,7 +9,7 @@ use App\Models\ItemModel;
 use CodeIgniter\Database\BaseBuilder;
 
 /**
- * Finds publicly visible items related to a given item.
+ * Finds items related to a given item that the visitor may read.
  *
  * Works like a light WordPress "related posts" without extra tables:
  *
@@ -81,7 +81,7 @@ class RelatedItemsFinder
 	}
 
 	/**
-	 * @param array<string, mixed> $item   The current (already public) item.
+	 * @param array<string, mixed> $item   The current (already readable) item.
 	 * @param list<int>            $tagIds Tag IDs of the current item.
 	 * @return list<array<string, mixed>> Card rows with a 'thumbnail' key.
 	 */
@@ -182,7 +182,7 @@ class RelatedItemsFinder
 	}
 
 	/**
-	 * Base query limited to publicly visible items.
+	 * Base query limited to items the current visitor may read.
 	 */
 	private function publicBuilder(): BaseBuilder
 	{
@@ -191,8 +191,8 @@ class RelatedItemsFinder
 			->select(self::COLUMNS)
 			->join('collections', 'collections.id = items.collection_id', 'inner');
 
-		// Single source of truth for public visibility.
-		return $this->itemModel->scopePublic($builder);
+		// Single source of truth for frontend visibility.
+		return $this->itemModel->scopeVisible($builder);
 	}
 
 	/*

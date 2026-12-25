@@ -364,11 +364,16 @@ Public repository content is not restricted to authenticated users.
 | Search public items | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | View public collections | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | View public item details | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| View internal collections and their published items | – | ✓ | ✓ | ✓ | ✓ | ✓ |
 | Download public files | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 
 Guest is an anonymous access context, not an authenticated Shield group.
 
-Public endpoints must only expose resources that are explicitly public and published.
+Public endpoints must only expose published resources in Collections the visitor may read. `ItemModel::scopeVisible()` and `CollectionModel::whereReadable()` are the shared rules:
+
+- `public`: everyone.
+- `internal`: any signed-in user, whatever their group. When public registration is open, anyone who registers can read internal Collections. Guests get a 404, and the sitemap never lists them.
+- `private`: dashboard only.
 
 ---
 
@@ -640,7 +645,7 @@ Do not introduce a second generic `AuthorizationService` that duplicates these r
 
 The `item_files.access` policy applies to `original` and `attachment` records:
 
-- `public`: allowed only when the parent Item is published and its Collection is public.
+- `public`: allowed only when the parent Item is published and its Collection is readable by the visitor (`public`, or `internal` when signed in).
 - `authenticated`: applies the same publication and Collection gates, and additionally requires a logged-in user.
 - `private`: requires `files.access.private` and permission to view the parent Item, including ownership when using `items.view.own`.
 
@@ -900,7 +905,7 @@ Minimum test coverage:
 
 - Guest can view published public content and public Tag pages.
 - Guest cannot view draft or pending items.
-- Private and internal collections remain protected.
+- Private collections stay hidden on the frontend; internal collections require a signed-in user.
 - Public file downloads cannot bypass item visibility rules.
 
 ---

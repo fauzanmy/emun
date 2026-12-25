@@ -37,9 +37,9 @@ class TagController extends BaseController
             )
             ->where('item_tags.tag_id', (int) $tag['id']);
 
-        // Single source of truth for public visibility
-        // (published item, public and not deleted collection).
-        $itemModel->scopePublic($builder);
+        // Single source of truth for frontend visibility (published item,
+        // readable and not deleted collection).
+        $itemModel->scopeVisible($builder);
 
         $items = $builder
             ->orderBy('items.created_at', 'DESC')

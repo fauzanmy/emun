@@ -27,7 +27,7 @@ use CodeIgniter\HTTP\ResponseInterface;
  * - are POST only, so no browser, proxy or host cache can keep an old
  *   answer (they are also sent with Cache-Control: no-store);
  * - return no data beyond the public counts and this visitor's like state;
- * - answer only for publicly visible items (same rules as listings);
+ * - answer only for items this visitor may read (same rules as listings);
  * - are throttled per IP address;
  * - start no session for guests and are CSRF-exempt, since cached pages carry no
  *   token; the worst a forged request can do is add a view.
@@ -72,7 +72,7 @@ class ItemViewController extends BaseController
 			->join('collections', 'collections.id = items.collection_id')
 			->where('items.id', $id);
 
-		$itemModel->scopePublic($builder);
+		$itemModel->scopeVisible($builder);
 
 		if ($builder->first() === null) {
 			return $this->response->setStatusCode(404);

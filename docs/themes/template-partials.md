@@ -278,7 +278,7 @@ It is included by `home.php`, and only when the administrator has the section en
 
 | Variable | Type | Description |
 |---|---|---|
-| `$recentItems` | `array` | Latest published items from public collections. See [Template Variables](template-variables.md#recentitems). |
+| `$recentItems` | `array` | Latest published items from collections the visitor may read. See [Template Variables](template-variables.md#recentitems). |
 
 When the list is empty, the partial shows "No recent items available."
 

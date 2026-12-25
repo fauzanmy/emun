@@ -112,11 +112,11 @@ A Tag page only lists Items that:
 
 - Are associated with the requested Tag.
 - Have `items.status = published`.
-- Belong to a Collection with `collections.visibility = public`.
+- Belong to a Collection with `collections.visibility = public`, or `internal` when the visitor is signed in.
 
-The Tag controller applies `ItemModel::scopePublic()` to this query. That shared scope requires a published Item, excludes soft-deleted Items, excludes soft-deleted Collections, and requires `collections.visibility = public`.
+The Tag controller applies `ItemModel::scopeVisible()` to this query. That shared scope requires a published Item, excludes soft-deleted Items and Collections, and requires a Collection the visitor may read: `public` for guests, `public` or `internal` for signed-in users.
 
-The public Item detail page links each displayed Tag to its Tag page. Tag names can also match a public search query. Search continues to apply the public Item scope, so matching a Tag name does not make a draft Item or an Item in a private Collection publicly discoverable.
+The public Item detail page links each displayed Tag to its Tag page. Tag names can also match a public search query. Search applies the same scope, so matching a Tag name does not make a draft Item or an Item in a private Collection publicly discoverable.
 
 The Tag page displays 12 Items per page. Pagination uses the theme's Pager links. A Tag page returns not found when the Tag does not exist, has no publicly accessible Items, or the requested page contains no Items.
 

@@ -82,8 +82,8 @@ Unknown `type` and `card` values are replaced by the default.
 | Variable | Type | Description |
 |---|---|---|
 | `$pageTitle` | `null` | Page title |
-| `$collections` | `array` | Public collections. Empty when `$showCollections` is `false` |
-| `$recentItems` | `array` | Latest published items from public collections. Empty when `$showRecentItems` is `false` |
+| `$collections` | `array` | Collections the visitor may read. Empty when `$showCollections` is `false` |
+| `$recentItems` | `array` | Latest published items from collections the visitor may read. Empty when `$showRecentItems` is `false` |
 | `$showCollections` | `bool` | Whether to render the collections section |
 | `$showRecentItems` | `bool` | Whether to render the recent items section |
 | `$showSearchForm` | `bool` | Whether to render the search form |
@@ -110,7 +110,7 @@ Use `?? true` so the template keeps working if a variable is missing. A theme th
 
 ### `$collections`
 
-An array of collection records. The homepage receives only public collections, ordered by name.
+An array of collection records. The homepage receives public collections, plus internal ones for a signed-in user, ordered by name.
 
 Each record contains the collection fields:
 
@@ -155,7 +155,7 @@ Example:
 
 ### `$recentItems`
 
-An array of the latest published items from public collections, ordered by `created_at` (newest first).
+An array of the latest published items from collections the visitor may read, ordered by `created_at` (newest first).
 
 The number of items is controlled by the `Site.recentItems` setting (1–50). The default comes from `Config\Site`.
 
@@ -229,7 +229,7 @@ Contains the collection's database fields:
 - `updated_at`
 - `deleted_at`
 
-The controller returns only collections with `visibility = public`. Any other collection returns a 404.
+The controller returns collections with `visibility = public`, and `visibility = internal` for a signed-in user. Any other collection returns a 404.
 
 ### `$items`
 

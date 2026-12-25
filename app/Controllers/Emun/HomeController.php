@@ -45,7 +45,7 @@ class HomeController extends BaseController
 				AND items.deleted_at IS NULL',
 				'left'
 			)
-			->where('collections.visibility', 'public')
+			->whereReadable()
 			->groupBy('collections.id')
 			->orderBy('collections.name', 'ASC')
 			->findAll();
@@ -80,7 +80,7 @@ class HomeController extends BaseController
 			)
 			->where('collections.deleted_at', null);
 
-		$itemModel->scopePublic($builder);
+		$itemModel->scopeVisible($builder);
 
 		$recentItems = $builder
 			->orderBy('items.created_at', 'DESC')

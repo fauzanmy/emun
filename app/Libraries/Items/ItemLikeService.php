@@ -36,8 +36,8 @@ class ItemLikeService
 	}
 
 	/**
-	 * Whether the item can be liked: published, in a public collection,
-	 * not deleted (the same rules as public listings).
+	 * Whether the item can be liked: published, in a collection
+	 * this visitor may read, not deleted (the same rules as public listings).
 	 */
 	public function isLikeable(int $itemId): bool
 	{
@@ -48,7 +48,7 @@ class ItemLikeService
 			->join('collections', 'collections.id = items.collection_id')
 			->where('items.id', $itemId);
 
-		$itemModel->scopePublic($builder);
+		$itemModel->scopeVisible($builder);
 
 		return $builder->first() !== null;
 	}

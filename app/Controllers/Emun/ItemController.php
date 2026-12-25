@@ -45,7 +45,7 @@ class ItemController extends BaseController
 
 		$collection = $collectionModel
 			->where('id', $item['collection_id'])
-			->where('visibility', 'public')
+			->whereReadable()
 			->first();
 
 		if ($collection === null) {

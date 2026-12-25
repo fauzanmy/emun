@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Libraries\Files;
 
+use App\Models\CollectionModel;
 use App\Models\ItemFileModel;
 
 /**
@@ -34,8 +35,9 @@ class FileAccessService
 	/**
 	 * Public frontend decision.
 	 *
-	 * Gates (all must pass): item published, collection public,
-	 * then the file's own access policy.
+	 * Gates (all must pass): item published, collection readable
+	 * by this visitor (public, or internal when signed in), then the
+	 * file's own access policy.
 	 *
 	 * @param array<string, mixed> $file
 	 * @param array<string, mixed> $item
@@ -51,7 +53,10 @@ class FileAccessService
 			return self::DENY;
 		}
 
-		if (($collection['visibility'] ?? '') !== 'public' || ! empty($collection['deleted_at'])) {
+		if (
+			! in_array($collection['visibility'] ?? '', CollectionModel::readableVisibilities(), true)
+			|| ! empty($collection['deleted_at'])
+		) {
 			return self::DENY;
 		}
 

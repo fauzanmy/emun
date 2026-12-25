@@ -57,7 +57,7 @@ class SearchController extends BaseController
 				'left'
 			);
 
-		$itemModel->scopePublic($builder);
+		$itemModel->scopeVisible($builder);
 
 		/*
 		|--------------------------------------------------------------------------
@@ -170,7 +170,7 @@ class SearchController extends BaseController
 			'sort'         => $sort,
 
 			'collections' => $collectionModel
-				->where('visibility', 'public')
+				->whereReadable()
 				->orderBy('name', 'ASC')
 				->findAll(),
 

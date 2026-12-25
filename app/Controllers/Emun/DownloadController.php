@@ -90,7 +90,7 @@ class DownloadController extends BaseController
 
 		$collection = (new CollectionModel())
 			->where('id', $item['collection_id'])
-			->where('visibility', 'public')
+			->whereReadable()
 			->first();
 
 		if ($collection === null) {
@@ -133,8 +133,11 @@ class DownloadController extends BaseController
 			(new ItemCounterModel())->incrementDownload((int) $item['id']);
 		}
 
-		// A non-public file must not stay in a shared or browser cache.
-		if (($file['access'] ?? FileAccessService::ACCESS_PUBLIC) !== FileAccessService::ACCESS_PUBLIC) {
+		// A file that is not open to everyone must not stay in a shared or browser cache.
+		if (
+			($file['access'] ?? FileAccessService::ACCESS_PUBLIC) !== FileAccessService::ACCESS_PUBLIC
+			|| $collection['visibility'] !== 'public'
+		) {
 			$response->removeHeader('Cache-Control');
 			$response->setHeader('Cache-Control', 'private, no-store');
 		}

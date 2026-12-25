@@ -12,7 +12,7 @@ use CodeIgniter\Exceptions\PageNotFoundException;
 class CollectionController extends BaseController
 {
 	/**
-	 * Display a public collection and its published items.
+	 * Display a collection the visitor may read and its published items.
 	 */
 	public function show(string $slug)
 	{
@@ -21,7 +21,7 @@ class CollectionController extends BaseController
 
 		$collection = $collectionModel
 			->where('slug', $slug)
-			->where('visibility', 'public')
+			->whereReadable()
 			->first();
 
 		if ($collection === null) {
@@ -37,8 +37,8 @@ class CollectionController extends BaseController
 			)
 			->where('items.collection_id', $collection['id']);
 
-		// Apply the same visibility rules as other public listings.
-		$itemModel->scopePublic($builder);
+		// Apply the same visibility rules as other listings.
+		$itemModel->scopeVisible($builder);
 
 		$items = $builder
 			->orderBy('items.created_at', 'DESC')

@@ -359,8 +359,8 @@ Unknown `type` and `card` values are replaced by the default.
 
 Privacy rules:
 
-- `site_item_og()` must only be called after the item passed the public checks
-  (published item in a public collection). Private and draft items return 404
+- `site_item_og()` must only be called after the item passed the visibility
+  checks (published item in a collection the visitor may read). Other items return 404
   and expose no metadata.
 - An item thumbnail is used only when it is public (`access = public`), and its
   `large` variant is used. No file is read while the page renders. Authenticated

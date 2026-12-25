@@ -192,8 +192,8 @@ The `access` column applies only to `original` and `attachment` records:
 
 | Value | Public endpoint behavior |
 |---|---|
-| `public` | Available when the parent Item is published and its Collection is public. |
-| `authenticated` | Requires the same public Item and Collection conditions, plus an authenticated user session. |
+| `public` | Available when the parent Item is published and its Collection is readable by the visitor: `public`, or `internal` for a signed-in user. |
+| `authenticated` | Requires the same Item and Collection conditions, plus an authenticated user session. |
 | `private` | Requires an authenticated user with `files.access.private` and permission to view the parent Item (`items.view.all`, or `items.view.own` when the user owns it). |
 
 Missing or unrecognized access values are treated as `private` (fail-closed).

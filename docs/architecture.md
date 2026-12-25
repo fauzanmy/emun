@@ -171,7 +171,7 @@ The relationship is many-to-many and is stored in the `item_tags` pivot table. T
 
 Dashboard users with tag-management permissions maintain the shared Tag catalogue. Authors with `tags.assign` can select existing Tags when creating or editing Items, but cannot create, rename, or delete Tags.
 
-Public Tag pages list only published Items that belong to public Collections. Tag names are also included as a search source. See [Tags](tags.md) for schema, permissions, workflows, public visibility, and test references.
+Public Tag pages list only published Items in Collections the visitor may read (public, or internal when signed in). Tag names are also included as a search source. See [Tags](tags.md) for schema, permissions, workflows, public visibility, and test references.
 
 ---
 
@@ -253,7 +253,7 @@ Collection page.
 /tags/{slug}
 ```
 
-Public Tag page listing published Items in public Collections that use the Tag.
+Public Tag page listing published Items in Collections the visitor may read that use the Tag.
 
 ```text
 /items/{slug}

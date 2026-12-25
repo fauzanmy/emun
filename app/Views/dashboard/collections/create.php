@@ -155,6 +155,10 @@
 
 			</select>
 
+			<br>
+
+			<small>Private: dashboard only. Internal: any signed-in user. Public: everyone.</small>
+
 		</p>
 
 		<p>

@@ -81,7 +81,7 @@ contains at most **2,000 items**. The sitemap index counts publicly accessible
 items and calculates how many item sitemap files are needed. It includes at
 least `sitemap-items-1.xml`, even when there are currently no public items.
 
-Private collections, draft items, and soft-deleted records are not exposed by
+Private and internal collections, draft items, and soft-deleted records are not exposed by
 these sitemap queries. Download URLs, search results, dashboard pages, and
 authentication routes are not included.
 

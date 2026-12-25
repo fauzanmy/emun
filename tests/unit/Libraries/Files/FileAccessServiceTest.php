@@ -90,7 +90,6 @@ final class FileAccessServiceTest extends CIUnitTestCase
 		yield 'item draft'                          => [[], ['status' => 'draft'], []];
 		yield 'item archived'                       => [[], ['status' => 'archived'], []];
 		yield 'item soft-deleted'                   => [[], ['deleted_at' => '2026-01-01 00:00:00'], []];
-		yield 'collection internal'                 => [[], [], ['visibility' => 'internal']];
 		yield 'collection private'                 => [[], [], ['visibility' => 'private']];
 		yield 'collection soft-deleted'             => [[], [], ['deleted_at' => '2026-01-01 00:00:00']];
 	}
@@ -131,6 +130,40 @@ final class FileAccessServiceTest extends CIUnitTestCase
 				$this->file($file + ['access' => 'private']),
 				$this->item($item),
 				$this->collection($collection)
+			)
+		);
+	}
+
+	public function testInternalCollectionDeniesGuest(): void
+	{
+		$this->actAs(null);
+
+		$this->assertSame(
+			FileAccessService::DENY,
+			$this->service->decidePublic($this->file(), $this->item(), $this->collection(['visibility' => 'internal']))
+		);
+	}
+
+	public function testInternalCollectionAllowsAnySignedInUser(): void
+	{
+		$this->actAs([]);
+
+		$this->assertSame(
+			FileAccessService::ALLOW,
+			$this->service->decidePublic($this->file(), $this->item(), $this->collection(['visibility' => 'internal']))
+		);
+	}
+
+	public function testPrivateFileInInternalCollectionStillNeedsPermission(): void
+	{
+		$this->actAs([]);
+
+		$this->assertSame(
+			FileAccessService::DENY,
+			$this->service->decidePublic(
+				$this->file(['access' => 'private']),
+				$this->item(),
+				$this->collection(['visibility' => 'internal'])
 			)
 		);
 	}

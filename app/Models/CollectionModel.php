@@ -35,6 +35,26 @@ class CollectionModel extends Model
 	];
 
 	/**
+	 * Visibility values the current visitor may read: public for everyone,
+	 * internal for signed-in users as well. Private collections are only
+	 * available in the dashboard.
+	 *
+	 * @return list<string>
+	 */
+	public static function readableVisibilities(): array
+	{
+		return emun_logged_in() ? ['public', 'internal'] : ['public'];
+	}
+
+	/**
+	 * Limit the query to collections the current visitor may read.
+	 */
+	public function whereReadable(): static
+	{
+		return $this->whereIn('collections.visibility', self::readableVisibilities());
+	}
+
+	/**
 	 * Check whether a collection has active items.
 	 */
 	public function hasActiveItems(int $collectionId): bool
