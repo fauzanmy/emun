@@ -54,6 +54,11 @@ class ThemeController extends BaseController
 			'theme_zip'
 		);
 
+		// The field is missing, or the upload exceeded post_max_size.
+		if ($file === null) {
+			return redirect()->back()->with('error', 'Choose a theme ZIP file to install.');
+		}
+
 		$installer = new ThemeInstaller();
 
 		if (! $installer->install($file)) {

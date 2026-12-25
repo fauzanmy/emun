@@ -274,7 +274,9 @@ class ThemeManager
 	 *   2. Directory exists  — theme folder present
 	 *   3. theme.json valid  — required metadata exists
 	 *   4. Publish assets    — only if assets/ folder exists; skip otherwise
-	 *   5. Persist setting   — write to database last
+	 *   5. Persist setting   — the theme becomes active here
+	 *   6. Clean up          — remove assets of other themes, only now that
+	 *                          they are no longer in use
 	 */
 	public function activate(string $slug): bool
 	{
@@ -302,16 +304,21 @@ class ThemeManager
 			}
 		}
 
-		// 5. Delete Old Published Themes
-		$this->cleanupPublishedThemes(
-			$slug
-		);
-
-		// 6. Persist active theme to settings.
+		// 5. Persist active theme to settings.
 		try {
 			setting()->set('Emun.theme', $slug);
 		} catch (Throwable) {
 			return false;
+		}
+
+		// 6. Delete old published themes. The new theme is already active,
+		// so leftovers are only logged.
+		try {
+			$this->cleanupPublishedThemes($slug);
+		} catch (Throwable $e) {
+			log_message('warning', 'Unable to remove old theme assets: {message}', [
+				'message' => $e->getMessage(),
+			]);
 		}
 
 		return true;

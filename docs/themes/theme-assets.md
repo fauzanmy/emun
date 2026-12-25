@@ -83,8 +83,8 @@ When a theme is activated, the following process takes place:
 2. Check that the theme directory exists.
 3. Validate the theme metadata in `theme.json`.
 4. Publish assets if the theme has an `assets/` directory.
-5. Remove published assets belonging to inactive themes.
-6. Save the active theme setting.
+5. Save the active theme setting.
+6. Remove published assets belonging to inactive themes.
 
 If a theme does not contain an `assets/` directory, the publishing step is skipped.
 

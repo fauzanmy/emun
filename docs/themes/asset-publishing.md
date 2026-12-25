@@ -65,8 +65,8 @@ The method performs the following operations:
 2. Check whether the theme directory exists.
 3. Validate the theme metadata.
 4. Publish assets if the source `assets/` directory exists.
-5. Remove published directories belonging to inactive themes.
-6. Save the active theme setting.
+5. Save the active theme setting.
+6. Remove published directories belonging to inactive themes.
 
 If the theme has no `assets/` directory, the publishing operation is skipped.
 
@@ -165,13 +165,13 @@ This cleanup applies to published asset directories. It does not remove installe
 
 ## Saving the Active Theme
 
-After asset publishing and cleanup, Emun saves the selected theme using:
+After asset publishing and before cleanup, Emun saves the selected theme using:
 
 ```php
 setting()->set('Emun.theme', $slug);
 ```
 
-The setting is saved after the asset operations.
+The setting is saved before the cleanup, so the previous theme keeps its assets when saving fails.
 
 If saving the setting fails, activation returns `false`.
 
