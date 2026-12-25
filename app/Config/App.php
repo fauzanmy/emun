@@ -199,4 +199,21 @@ class App extends BaseConfig
      * @see http://www.w3.org/TR/CSP/
      */
     public bool $CSPEnabled = false;
+
+    public function __construct()
+    {
+        parent::__construct();
+
+        // $proxyIPs cannot be filled from .env directly because its keys are IPs.
+        // Example: app.trustedProxies = "10.0.1.200, 192.168.5.0/24"
+        $header = trim((string) env('app.trustedProxyHeader', 'X-Forwarded-For'));
+
+        foreach (explode(',', (string) env('app.trustedProxies', '')) as $proxy) {
+            $proxy = trim($proxy);
+
+            if ($proxy !== '' && $header !== '') {
+                $this->proxyIPs[$proxy] = $header;
+            }
+        }
+    }
 }

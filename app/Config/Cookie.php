@@ -65,6 +65,7 @@ class Cookie extends BaseConfig
         $this->secure = (
             ($https !== '' && $https !== 'off' && $https !== '0')
             || $serverPort === '443'
+            || str_starts_with(strtolower((string) config('App')->baseURL), 'https://')
         );
 
         // Allow explicit .env configuration to override automatic detection.

@@ -24,6 +24,9 @@
 # If you have trouble with `.`, you could also use `_`.
 # app_baseURL = ''
 # app.forceGlobalSecureRequests = false
+# Only behind a reverse proxy: its own IPs or subnets, never 0.0.0.0/0
+# app.trustedProxies = '10.0.1.200, 192.168.5.0/24'
+# app.trustedProxyHeader = 'X-Forwarded-For'
 # app.CSPEnabled = false
 
 #--------------------------------------------------------------------

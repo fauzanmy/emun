@@ -101,7 +101,17 @@ app.forceGlobalSecureRequests = true
 
 Emun registers CodeIgniter's `forcehttps` filter as a required before filter. The application configuration can therefore redirect HTTP requests to HTTPS.
 
-If TLS terminates at a reverse proxy or hosting load balancer, configure CodeIgniter's trusted proxy IPs and forwarded-client-IP header in `app/Config/App.php` only for the actual proxy addresses and headers used by the host. Do not trust arbitrary client-supplied forwarded headers.
+If TLS terminates at a reverse proxy or hosting load balancer, list the proxy's own addresses in `.env`, so the setting survives application updates:
+
+```ini
+app.trustedProxies = "10.0.1.200, 192.168.5.0/24"
+# Optional, this is the default:
+app.trustedProxyHeader = "X-Forwarded-For"
+```
+
+The proxy must send that header and `X-Forwarded-Proto`. List only the actual proxy addresses: never use `0.0.0.0/0`, which lets any client forge its IP address. Configure this before enabling `app.forceGlobalSecureRequests`, otherwise HTTPS requests redirect in a loop.
+
+Cookies get the `Secure` flag when `app.baseURL` starts with `https://`.
 
 After enabling HTTPS, verify:
 
