@@ -35,12 +35,7 @@ class SitemapController extends BaseController
 		$xml = $cache->get('sitemap_index');
 
 		if ($xml === null) {
-			$itemCount = $this->getPublicItemCount();
-
-			$itemPages = max(
-				1,
-				(int) ceil($itemCount / self::ITEMS_PER_SITEMAP)
-			);
+			$itemPages = $this->getItemPageCount();
 
 			$sitemaps = [
 				site_url('sitemap-pages.xml'),
@@ -160,11 +155,13 @@ class SitemapController extends BaseController
 	 */
 	public function items(int $page = 1): ResponseInterface
 	{
-		if ($page < 1) {
+		$key = 'sitemap_items_' . $page;
+
+		if ($page < 1 || (cache()->get($key) === null && $page > $this->getItemPageCount())) {
 			return $this->response->setStatusCode(404);
 		}
 
-		$xml = $this->cached('sitemap_items_' . $page, function () use ($page): string {
+		$xml = $this->cached($key, function () use ($page): string {
 			$offset = ($page - 1) * self::ITEMS_PER_SITEMAP;
 
 			$items = $this->itemModel
@@ -190,6 +187,14 @@ class SitemapController extends BaseController
 		});
 
 		return $this->xmlResponse($xml);
+	}
+
+	/**
+	 * Number of item sitemaps, at least one.
+	 */
+	private function getItemPageCount(): int
+	{
+		return max(1, (int) ceil($this->getPublicItemCount() / self::ITEMS_PER_SITEMAP));
 	}
 
 	/**

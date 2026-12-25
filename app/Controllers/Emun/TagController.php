@@ -64,7 +64,9 @@ class TagController extends BaseController
 
         helper('theme');
 
-        GuestPageCache::allow();
+        if ($tag['slug'] === $slug) {
+            GuestPageCache::allow(null, $itemModel->pager->getPageCount());
+        }
 
         return view(theme_view('tag'), [
             'pageTitle' => $tag['name'],

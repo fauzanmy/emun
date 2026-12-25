@@ -23,9 +23,10 @@ use Throwable;
  *   freshly rendered page.
  * - A response that sets any cookie, or rendered while a session was
  *   started, is never stored (fail-safe if a page touches the session).
- * - Only the "page" query parameter (digits) is part of the key; any
- *   other query string bypasses the cache, so random parameters cannot
- *   fill the disk and filtered pages are never mixed up.
+ * - Only the "page" query parameter (digits) is part of the key, and only
+ *   pages up to the page count given to allow() are stored; any other
+ *   query string bypasses the cache, so random parameters cannot fill
+ *   the disk and filtered pages are never mixed up.
  * - Any write to content tables clears the whole page cache at the end
  *   of the request, so unpublished or deleted content disappears at once.
  */
@@ -54,6 +55,8 @@ final class GuestPageCache
 
 	private static int $ttl = 0;
 
+	private static int $pageCount = 1;
+
 	private static bool $served = false;
 
 	private static bool $dirty = false;
@@ -62,10 +65,13 @@ final class GuestPageCache
 
 	/**
 	 * Lets the current page be stored for guests.
+	 *
+	 * @param int $pageCount Number of real pages; a higher "page" is not stored.
 	 */
-	public static function allow(?int $ttl = null): void
+	public static function allow(?int $ttl = null, int $pageCount = 1): void
 	{
-		self::$ttl = max(0, $ttl ?? self::configuredTtl());
+		self::$ttl       = max(0, $ttl ?? self::configuredTtl());
+		self::$pageCount = max(1, $pageCount);
 	}
 
 	/**
@@ -73,8 +79,9 @@ final class GuestPageCache
 	 */
 	public static function reset(): void
 	{
-		self::$ttl    = 0;
-		self::$served = false;
+		self::$ttl       = 0;
+		self::$pageCount = 1;
+		self::$served    = false;
 	}
 
 	/**
@@ -117,7 +124,7 @@ final class GuestPageCache
 	 */
 	public static function store(RequestInterface $request, ResponseInterface $response): void
 	{
-		if (self::$served || self::$ttl <= 0) {
+		if (self::$served || self::$ttl <= 0 || ! $request instanceof IncomingRequest) {
 			return;
 		}
 
@@ -128,6 +135,7 @@ final class GuestPageCache
 
 		if (
 			$key === null
+			|| (int) ($request->getGet('page') ?? 1) > self::$pageCount
 			|| $response instanceof DownloadResponse
 			|| $response instanceof RedirectResponse
 			|| $response->getStatusCode() !== 200
@@ -244,7 +252,7 @@ final class GuestPageCache
 		$page = '';
 
 		foreach ((array) $request->getGet() as $name => $value) {
-			if ($name !== 'page' || ! is_string($value) || preg_match('/^\d{1,6}$/', $value) !== 1) {
+			if ($name !== 'page' || ! is_string($value) || preg_match('/^[1-9]\d{0,5}$/D', $value) !== 1) {
 				return null;
 			}
 

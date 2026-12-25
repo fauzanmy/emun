@@ -60,7 +60,9 @@ class CollectionController extends BaseController
 
 		helper('theme');
 
-		GuestPageCache::allow();
+		if ($collection['slug'] === $slug) {
+			GuestPageCache::allow(null, $itemModel->pager->getPageCount());
+		}
 
 		return view(theme_view('section'), [
 			'pageTitle'  => $collection['name'],

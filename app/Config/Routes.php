@@ -27,7 +27,7 @@ $routes->get('sitemap-tags.xml', 'Emun\SitemapController::tags', [
 	'as' => 'emun.sitemap.tags',
 ]);
 
-$routes->get('sitemap-items-(:num).xml', 'Emun\SitemapController::items/$1', [
+$routes->get('sitemap-items-([1-9][0-9]{0,5}).xml', 'Emun\SitemapController::items/$1', [
 	'as' => 'emun.sitemap.items',
 ]);
 

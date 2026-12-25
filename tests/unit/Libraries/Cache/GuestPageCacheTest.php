@@ -105,7 +105,7 @@ final class GuestPageCacheTest extends CIUnitTestCase
 
 	public function testOnlyNumericPageParameterIsCached(): void
 	{
-		$this->renderAndStore($this->request('collections/demo', ['page' => '2']), '<p>page 2</p>');
+		$this->renderAndStore($this->request('collections/demo', ['page' => '2']), '<p>page 2</p>', 2);
 
 		$this->assertSame(
 			'<p>page 2</p>',
@@ -117,6 +117,16 @@ final class GuestPageCacheTest extends CIUnitTestCase
 		$this->renderAndStore($this->request('collections/demo', ['utm_source' => 'x']), '<p>utm</p>');
 		$this->assertNull(GuestPageCache::fetch($this->request('collections/demo', ['utm_source' => 'x']), $this->response()));
 		$this->assertNull(GuestPageCache::fetch($this->request('collections/demo', ['page' => 'abc']), $this->response()));
+	}
+
+	public function testPageBeyondThePageCountIsNotStored(): void
+	{
+		foreach (['3', '999999', '0', '02'] as $page) {
+			$request = $this->request('collections/demo', ['page' => $page]);
+			$this->renderAndStore($request, '<p>beyond</p>', 2);
+
+			$this->assertNull(GuestPageCache::fetch($request, $this->response()), 'page=' . $page);
+		}
 	}
 
 	public function testContentWriteClearsCache(): void
@@ -140,11 +150,11 @@ final class GuestPageCacheTest extends CIUnitTestCase
 		$this->assertNotNull(GuestPageCache::fetch($this->request('items/demo'), $this->response()));
 	}
 
-	private function renderAndStore(IncomingRequest $request, string $body): void
+	private function renderAndStore(IncomingRequest $request, string $body, int $pageCount = 1): void
 	{
 		// Same order as a real request: the filter runs, then the controller opts in.
 		GuestPageCache::fetch($request, $this->response());
-		GuestPageCache::allow(60);
+		GuestPageCache::allow(60, $pageCount);
 		GuestPageCache::store($request, $this->response($body));
 	}
 

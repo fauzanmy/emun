@@ -52,8 +52,8 @@ class ItemController extends BaseController
 			throw PageNotFoundException::forPageNotFound();
 		}
 
-		// Canonical redirect.
-		if ($foundByUlid) {
+		// Canonical redirect (ULID, or a slug the database matched loosely, such as another letter case).
+		if ($foundByUlid || $item['slug'] !== $identifier) {
 			return redirect()->route(
 				'emun.items.show',
 				[$item['slug']]
