@@ -3,6 +3,7 @@
 namespace App\Controllers\Dashboard;
 
 use App\Controllers\BaseController;
+use CodeIgniter\Shield\Models\RememberModel;
 use CodeIgniter\Shield\Models\UserModel;
 
 class ProfileController extends BaseController
@@ -48,12 +49,9 @@ class ProfileController extends BaseController
 
 		model(UserModel::class)->save($user);
 
-		model(\CodeIgniter\Shield\Models\RememberModel::class)->purgeRememberTokens($user);
-		session()->regenerate(true);
-
 		return redirect()
 			->route('dashboard.profile.index')
-			->with('success', 'Password updated successfully.');
+			->with('success', 'Profile updated successfully.');
 	}
 
 	public function updatePassword()
@@ -92,6 +90,10 @@ class ProfileController extends BaseController
 		$user->setPassword($data['newPassword']);
 
 		model(UserModel::class)->save($user);
+
+		// A stolen remember-me cookie must not outlive the old password.
+		model(RememberModel::class)->purgeRememberTokens($user);
+		session()->regenerate(true);
 
 		return redirect()
 			->route('dashboard.profile.index')
