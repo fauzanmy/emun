@@ -98,6 +98,14 @@ class DatabaseConnectionTester
 			);
 		}
 
+		$extension = $driver === 'Postgre' ? 'pgsql' : 'mysqli';
+
+		if (! extension_loaded($extension)) {
+			throw new RuntimeException(
+				'The PHP extension ' . $extension . ' is required for this database driver.'
+			);
+		}
+
 		foreach (['hostname', 'database', 'username', 'password'] as $key) {
 			if (! is_string($config[$key])) {
 				throw new RuntimeException(

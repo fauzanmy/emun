@@ -70,7 +70,8 @@ class RequirementsChecker
 	protected function checkDatabaseDriver(): array
 	{
 		$hasMysqli = extension_loaded('mysqli');
-		$hasPgsql  = extension_loaded('pdo_pgsql');
+		// CodeIgniter's Postgre driver uses the pgsql extension, not PDO.
+		$hasPgsql  = extension_loaded('pgsql');
 
 		$passed = $hasMysqli || $hasPgsql;
 
@@ -79,7 +80,7 @@ class RequirementsChecker
 			'passed'  => $passed,
 			'message' => $passed
 				? 'At least one supported database driver is available.'
-				: 'At least one database driver (MySQLi or PDO PostgreSQL) must be installed.',
+				: 'At least one database driver (mysqli or pgsql extension) must be installed.',
 		];
 	}
 

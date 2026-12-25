@@ -10,8 +10,7 @@ This guide explains how to install Emun on a local development environment or a 
 - Required extensions:
   - `intl`
   - `mbstring`
-  - `mysqli`
-  - `pgsql`
+  - `mysqli` (MySQL/MariaDB) or `pgsql` (PostgreSQL)
   - `fileinfo`
   - `json`
 
@@ -32,7 +31,7 @@ Emun supports:
 
 The corresponding PHP database extensions must be enabled.
 
-The current Installation Wizard requirements checker also requires the `mysqli` extension, including when PostgreSQL is selected. Therefore, both `mysqli` and `pgsql` must currently be available to install Emun with PostgreSQL through the wizard.
+The Installation Wizard requires at least one of `mysqli` and `pgsql`. Only the extension of the selected database is needed; `pdo_pgsql` is not used.
 
 ### Web server
 

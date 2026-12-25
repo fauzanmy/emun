@@ -7,7 +7,7 @@ This guide covers production deployment and operational configuration for a self
 Emun currently requires:
 
 - PHP 8.2 or newer.
-- PHP extensions: `intl`, `mbstring`, `mysqli`, `pgsql`, `fileinfo`, and `json`.
+- PHP extensions: `intl`, `mbstring`, `fileinfo`, `json`, and `mysqli` (MySQL/MariaDB) or `pgsql` (PostgreSQL).
 - One supported database server:
   - MySQL 8+.
   - MariaDB 10.5+.
@@ -17,7 +17,7 @@ Emun currently requires:
 
 Emun supports the CodeIgniter `MySQLi` driver for MySQL/MariaDB and the `Postgre` driver for PostgreSQL.
 
-Both `mysqli` and `pgsql` are listed because the current Installation Wizard requirements checker requires the `mysqli` extension even when PostgreSQL is selected. The selected database driver must also have its corresponding PHP extension enabled.
+Only the PHP extension of the selected database driver is needed. `pdo_pgsql` is not used.
 
 Recommended PHP extensions:
 
