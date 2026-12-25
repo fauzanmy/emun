@@ -95,6 +95,16 @@ class ItemFileModel extends Model
 	}
 
 	/**
+	 * Driver-safe boolean read (MySQL returns 0/1, PostgreSQL t/f).
+	 *
+	 * @param array<string, mixed> $file
+	 */
+	public static function isPrimary(array $file): bool
+	{
+		return in_array($file['is_primary'] ?? false, [true, 1, '1', 't', 'true'], true);
+	}
+
+	/**
 	 * Unmark every other primary original of the item, so that
 	 * $keepFileId stays the only one.
 	 */

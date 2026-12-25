@@ -79,7 +79,7 @@
 					name="is_primary"
 					id="is_primary"
 					value="1"
-					<?= ! empty($file['is_primary']) ? 'checked' : '' ?>
+					<?= \App\Models\ItemFileModel::isPrimary($file) ? 'checked' : '' ?>
 				>
 				Primary File
 			</label>

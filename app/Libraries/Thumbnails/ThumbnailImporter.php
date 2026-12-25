@@ -212,7 +212,7 @@ class ThumbnailImporter
 			$original = $this->files
 				->where('item_id', $itemId)
 				->where('kind', 'original')
-				->where('is_primary', 1)
+				->where('is_primary', true)
 				->whereIn('mime_type', ['image/jpeg', 'image/png', 'image/webp'])
 				->orderBy('id', 'DESC')
 				->first();

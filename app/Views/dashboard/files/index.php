@@ -76,7 +76,7 @@ helper('number');
 						</td>
 
 						<td>
-							<?= $file['is_primary'] ? 'Yes' : 'No' ?>
+							<?= \App\Models\ItemFileModel::isPrimary($file) ? 'Yes' : 'No' ?>
 						</td>
 
 						<td class="action-cell">

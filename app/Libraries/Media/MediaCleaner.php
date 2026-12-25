@@ -147,8 +147,13 @@ class MediaCleaner
 		}
 
 		// Thumbnail variants live in metadata. Prefilter by file name, then decode.
-		$name    = basename($path);
-		$builder = $this->files->builder()->select('metadata')->where('kind', ThumbnailService::KIND)->like('metadata', $name);
+		// The cast is needed because PostgreSQL has no LIKE for JSON columns.
+		$name     = basename($path);
+		$castType = $this->files->db->DBDriver === 'Postgre' ? 'TEXT' : 'CHAR';
+		$builder  = $this->files->builder()
+			->select('metadata')
+			->where('kind', ThumbnailService::KIND)
+			->where('CAST(metadata AS ' . $castType . ') LIKE', '%' . $name . '%');
 		$diskMatch($builder);
 
 		foreach ($builder->get()->getResultArray() as $row) {

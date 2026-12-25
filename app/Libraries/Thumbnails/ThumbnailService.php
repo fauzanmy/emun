@@ -338,7 +338,7 @@ class ThumbnailService
 			$original === null
 			|| (int) $original['item_id'] !== $itemId
 			|| ($original['kind'] ?? '') !== 'original'
-			|| ! (bool) $original['is_primary']
+			|| ! ItemFileModel::isPrimary($original)
 			|| ! in_array((string) $original['mime_type'], self::IMAGE_MIME_TYPES, true)
 		) {
 			return null;
