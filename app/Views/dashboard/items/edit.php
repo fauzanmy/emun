@@ -85,7 +85,7 @@ $tagsValue = is_string($tagsValue) ? $tagsValue : '';
 			<input
 				type="text"
 				name="title"
-				value="<?= old('title', $item['title']) ?>"
+				value="<?= esc(old('title', null, false) ?? $item['title']) ?>"
 				required>
 		</p>
 
@@ -119,7 +119,7 @@ $tagsValue = is_string($tagsValue) ? $tagsValue : '';
 				name="description"
 				rows="3"
 				maxlength="200"
-			><?= old('description', $item['description'] ?? '') ?></textarea>
+			><?= esc(old('description', null, false) ?? $item['description'] ?? '') ?></textarea>
 
 			<br>
 

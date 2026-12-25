@@ -63,7 +63,7 @@
             id="name"
             type="text"
             name="name"
-            value="<?= old('name', $collection['name']) ?>"
+            value="<?= esc(old('name', null, false) ?? $collection['name']) ?>"
             required
         >
 
@@ -120,10 +120,7 @@
             id="description"
             name="description"
             rows="5"
-        ><?= old(
-            'description',
-            $collection['description']
-        ) ?></textarea>
+        ><?= esc(old('description', null, false) ?? $collection['description'] ?? '') ?></textarea>
 
     </p>
 
