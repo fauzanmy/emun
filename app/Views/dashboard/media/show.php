@@ -28,7 +28,11 @@ $used = (int) $asset['usage_count'];
 		<tr><th>Used by</th><td><?= $used ?> item<?= $used === 1 ? '' : 's' ?></td></tr>
 	</table>
 
-	<?php if ($asset['can_manage']) : ?>
+	<?php if ($asset['can_manage'] && $asset['locked']) : ?>
+
+		<p><em>A locked item uses this thumbnail, so it cannot be changed or deleted.</em></p>
+
+	<?php elseif ($asset['can_manage']) : ?>
 
 		<h2>Visibility</h2>
 

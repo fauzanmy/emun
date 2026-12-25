@@ -218,6 +218,44 @@ final class MediaGalleryTest extends CIUnitTestCase
 		$this->assertFalse($this->storage->disk()->exists($path));
 	}
 
+	public function testOwnerCannotChangeOrDeleteAnAssetUsedByALockedItem(): void
+	{
+		$id   = $this->assets['public'];
+		$path = (new ItemFileModel())->find($id)['path'];
+		$this->lockItemOf($id);
+
+		$this->assertSame(302, $this->submit('dash/media/' . $id . '/delete', $this->alice));
+		$this->assertSame(302, $this->submit('dash/media/' . $id . '/access', $this->alice, ['access' => 'private']));
+
+		$this->assertSame('public', (new ItemFileModel())->find($id)['access'] ?? null);
+		$this->assertTrue($this->storage->disk()->exists($path));
+
+		Services::resetSingle('renderer');
+		$body = $this->actingAs($this->alice)->get('dash/media/' . $id)->getBody();
+		$this->assertStringContainsString('A locked item uses this thumbnail', $body);
+		$this->assertStringNotContainsString('Save visibility', $body);
+	}
+
+	public function testLockAlsoProtectsAnAssetReachedThroughAnotherItem(): void
+	{
+		$lockedItem = (int) (new ItemFileModel())->find($this->assets['private'])['item_id'];
+		$this->thumbnails->reuse($lockedItem, $this->assets['public']);
+		$this->lockItemOf($this->assets['private']);
+
+		$this->submit('dash/media/' . $this->assets['public'] . '/delete', $this->alice);
+
+		$this->assertNotNull((new ItemFileModel())->find($this->assets['public']));
+	}
+
+	public function testMediaManagerIsNotBoundByTheLock(): void
+	{
+		$id = $this->assets['public'];
+		$this->lockItemOf($id);
+
+		$this->assertSame(302, $this->submit('dash/media/' . $id . '/delete', $this->manager));
+		$this->assertNull((new ItemFileModel())->find($id));
+	}
+
 	public function testDetailPageStatesTheUsageCountBeforeDeleting(): void
 	{
 		Services::resetSingle('renderer');
@@ -228,6 +266,13 @@ final class MediaGalleryTest extends CIUnitTestCase
 	}
 
 	// ------------------------------------------------------------------
+
+	private function lockItemOf(int $fileId): void
+	{
+		$this->db->table('items')
+			->where('id', (int) (new ItemFileModel())->find($fileId)['item_id'])
+			->update(['is_locked' => true]);
+	}
 
 	/** @param array<string, string> $data */
 	private function submit(string $uri, User $user, array $data = []): int

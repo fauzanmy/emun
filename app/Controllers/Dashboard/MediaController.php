@@ -42,7 +42,12 @@ class MediaController extends BaseController
 
 	public function updateAccess(int $id): RedirectResponse
 	{
-		$asset  = $this->manageableAsset($id);
+		$asset = $this->manageableAsset($id);
+
+		if ($asset['locked']) {
+			return $this->refuseLocked($id);
+		}
+
 		$access = $this->request->getPost('access');
 
 		if (! is_string($access) || ! in_array($access, ['public', 'authenticated', 'private'], true)) {
@@ -64,6 +69,10 @@ class MediaController extends BaseController
 	{
 		$asset = $this->manageableAsset($id);
 
+		if ($asset['locked']) {
+			return $this->refuseLocked($id);
+		}
+
 		try {
 			(new ThumbnailService())->deleteAsset($asset['path']);
 		} catch (Throwable $e) {
@@ -73,6 +82,12 @@ class MediaController extends BaseController
 		}
 
 		return redirect()->route('dashboard.media.index')->with('success', 'Thumbnail deleted. Original files were not touched.');
+	}
+
+	private function refuseLocked(int $id): RedirectResponse
+	{
+		return redirect()->route('dashboard.media.show', [$id])
+			->with('error', 'A locked item uses this thumbnail, so it cannot be changed or deleted.');
 	}
 
 	/**

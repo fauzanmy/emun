@@ -182,7 +182,7 @@ Thumbnails are assets with their own visibility, independent of the items that u
 | `media.use` | Pick a Gallery thumbnail for an item (the picker). |
 | `media.manage.all` | See, change and delete every thumbnail, whoever owns it. |
 
-A thumbnail is readable by everyone when `public`, by any signed-in user when `authenticated`, and only by its owner or a user with `media.manage.all` when `private`. The Gallery and the picker list only thumbnails the user may read. The owner of a thumbnail (or `media.manage.all`) can change its visibility and delete it; every other request answers 404, like for a thumbnail that does not exist. Item titles are never shown in the Gallery.
+A thumbnail is readable by everyone when `public`, by any signed-in user when `authenticated`, and only by its owner or a user with `media.manage.all` when `private`. The Gallery and the picker list only thumbnails the user may read. The owner of a thumbnail (or `media.manage.all`) can change its visibility and delete it. While a locked item uses the thumbnail, including an item in the trash, only `media.manage.all` can do so, because the change would affect that item. Every other request answers 404, like for a thumbnail that does not exist. Item titles are never shown in the Gallery.
 
 #### Collections
 

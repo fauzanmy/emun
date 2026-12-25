@@ -105,7 +105,28 @@ class MediaGallery
 
 		$usage = $this->usage([(string) $row['path']]);
 
-		return $this->card($row, $user, $usage[(string) $row['path']] ?? 0);
+		$card = $this->card($row, $user, $usage[(string) $row['path']] ?? 0);
+
+		// Like every "all" permission, media.manage.all is not bound by item locks.
+		$card['locked'] = ! $user->can(ThumbnailAccessService::PERMISSION_MANAGE_ALL)
+			&& $this->usedByLockedItem($card['path']);
+
+		return $card;
+	}
+
+	/**
+	 * Whether a locked item uses the asset. Changing or deleting an asset
+	 * affects every item that uses it, so one locked item is enough. Items
+	 * in the trash count too, because they can be restored.
+	 */
+	private function usedByLockedItem(string $path): bool
+	{
+		return db_connect()->table('item_files')
+			->join('items', 'items.id = item_files.item_id')
+			->where('item_files.kind', ThumbnailService::KIND)
+			->where('item_files.path', $path)
+			->where('items.is_locked', true)
+			->countAllResults() > 0;
 	}
 
 	/**
