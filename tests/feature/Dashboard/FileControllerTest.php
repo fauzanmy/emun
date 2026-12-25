@@ -103,7 +103,7 @@ final class FileControllerTest extends CIUnitTestCase
 	public function testCreateFormOnALockedItemRedirectsTheOwner(): void
 	{
 		$author = $this->createUser('author');
-		$itemId = $this->createItem($author->id, ['is_locked' => 1]);
+		$itemId = $this->createItem($author->id, ['is_locked' => true]);
 
 		$response = $this->actingAs($author)->get("dash/items/{$itemId}/files/create");
 
@@ -115,7 +115,7 @@ final class FileControllerTest extends CIUnitTestCase
 	{
 		$owner  = $this->createUser('author');
 		$editor = $this->createUser('editor');
-		$itemId = $this->createItem($owner->id, ['is_locked' => 1]);
+		$itemId = $this->createItem($owner->id, ['is_locked' => true]);
 
 		$this->actingAs($editor)->get("dash/items/{$itemId}/files/create")->assertOK();
 	}
@@ -156,7 +156,7 @@ final class FileControllerTest extends CIUnitTestCase
 	public function testStoreOnALockedItemRedirectsBeforeValidation(): void
 	{
 		$author = $this->createUser('author');
-		$itemId = $this->createItem($author->id, ['is_locked' => 1]);
+		$itemId = $this->createItem($author->id, ['is_locked' => true]);
 
 		$response = $this->postAs($author, "dash/items/{$itemId}/files", ['kind' => 'cover']);
 
@@ -248,7 +248,7 @@ final class FileControllerTest extends CIUnitTestCase
 	public function testEditOnALockedItemRedirectsTheOwner(): void
 	{
 		$author = $this->createUser('author');
-		$itemId = $this->createItem($author->id, ['is_locked' => 1]);
+		$itemId = $this->createItem($author->id, ['is_locked' => true]);
 		$fileId = $this->createFile($itemId);
 
 		$response = $this->actingAs($author)->get("dash/files/{$fileId}/edit");
@@ -273,7 +273,7 @@ final class FileControllerTest extends CIUnitTestCase
 	{
 		$author   = $this->createUser('author');
 		$itemId   = $this->createItem($author->id);
-		$previous = $this->createFile($itemId, ['kind' => 'original', 'is_primary' => 1]);
+		$previous = $this->createFile($itemId, ['kind' => 'original', 'is_primary' => true]);
 		$fileId   = $this->createFile($itemId, ['kind' => 'attachment', 'access' => 'public']);
 
 		$response = $this->postAs($author, "dash/files/{$fileId}", [
@@ -309,7 +309,7 @@ final class FileControllerTest extends CIUnitTestCase
 	{
 		$author = $this->createUser('author');
 		$itemId = $this->createItem($author->id);
-		$fileId = $this->createFile($itemId, ['kind' => 'original', 'is_primary' => 1]);
+		$fileId = $this->createFile($itemId, ['kind' => 'original', 'is_primary' => true]);
 
 		$this->postAs($author, "dash/files/{$fileId}", ['kind' => 'attachment', 'is_primary' => '1']);
 
@@ -347,7 +347,7 @@ final class FileControllerTest extends CIUnitTestCase
 	public function testUpdateOnALockedItemRedirectsTheOwner(): void
 	{
 		$author = $this->createUser('author');
-		$itemId = $this->createItem($author->id, ['is_locked' => 1]);
+		$itemId = $this->createItem($author->id, ['is_locked' => true]);
 		$fileId = $this->createFile($itemId);
 
 		$response = $this->postAs($author, "dash/files/{$fileId}", ['kind' => 'original']);
@@ -418,7 +418,7 @@ final class FileControllerTest extends CIUnitTestCase
 	public function testDeleteOnALockedItemRedirectsTheOwner(): void
 	{
 		$author = $this->createUser('author');
-		$itemId = $this->createItem($author->id, ['is_locked' => 1]);
+		$itemId = $this->createItem($author->id, ['is_locked' => true]);
 		$fileId = $this->createFile($itemId);
 
 		$response = $this->postAs($author, "dash/files/{$fileId}/delete");
@@ -432,7 +432,7 @@ final class FileControllerTest extends CIUnitTestCase
 	{
 		$owner  = $this->createUser('author');
 		$editor = $this->createUser('editor');
-		$itemId = $this->createItem($owner->id, ['is_locked' => 1]);
+		$itemId = $this->createItem($owner->id, ['is_locked' => true]);
 		$fileId = $this->createFile($itemId);
 
 		$response = $this->postAs($editor, "dash/files/{$fileId}/delete");
@@ -613,7 +613,7 @@ final class FileControllerTest extends CIUnitTestCase
 	public function testViewOfLockedItemFileStaysOpenForTheOwner(): void
 	{
 		$author = $this->createUser('author');
-		$fileId = $this->createFile($this->createItem($author->id, ['is_locked' => 1]), [], $this->pdfContents());
+		$fileId = $this->createFile($this->createItem($author->id, ['is_locked' => true]), [], $this->pdfContents());
 
 		$this->sentFile($this->actingAs($author)->get("dash/files/{$fileId}/view"));
 	}

@@ -86,7 +86,7 @@ final class MediaMigratorTest extends CIUnitTestCase
 
 		$this->db->table('item_files')->insert([
 			'item_id' => $this->itemId, 'kind' => 'original', 'original_name' => 'report.pdf', 'stored_name' => 'report.pdf',
-			'is_primary' => 0, 'access' => 'private', 'disk' => 'local', 'path' => $this->originalPath,
+			'is_primary' => false, 'access' => 'private', 'disk' => 'local', 'path' => $this->originalPath,
 			'mime_type' => 'application/pdf', 'extension' => 'pdf', 'file_size' => strlen($this->originalBody),
 			'checksum' => hash('sha256', $this->originalBody), 'created_at' => date('Y-m-d H:i:s'),
 		]);

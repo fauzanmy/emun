@@ -120,7 +120,7 @@ final class StoredObjectRemoverTest extends CIUnitTestCase
 			'kind'          => 'original',
 			'original_name' => 'a.pdf',
 			'stored_name'   => 'a.pdf',
-			'is_primary'    => 0,
+			'is_primary'    => false,
 			'access'        => 'public',
 			'disk'          => 'local',
 			'path'          => 'pdf/a.pdf',
@@ -217,10 +217,10 @@ final class StoredObjectRemoverTest extends CIUnitTestCase
 
 	public function testClearOtherPrimaryOriginalsTouchesOnlyOtherOriginalsOfTheItem(): void
 	{
-		$keep       = $this->record(['is_primary' => 1]);
-		$other      = $this->record(['is_primary' => 1]);
-		$attachment = $this->record(['is_primary' => 1, 'kind' => 'attachment']);
-		$foreign    = $this->record(['is_primary' => 1, 'item_id' => $this->otherItem]);
+		$keep       = $this->record(['is_primary' => true]);
+		$other      = $this->record(['is_primary' => true]);
+		$attachment = $this->record(['is_primary' => true, 'kind' => 'attachment']);
+		$foreign    = $this->record(['is_primary' => true, 'item_id' => $this->otherItem]);
 
 		$this->assertTrue($this->files->clearOtherPrimaryOriginals($this->itemId, $keep));
 

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Dashboard;
 
+use App\Libraries\Items\ItemPolicy;
 use CodeIgniter\Shield\Test\AuthenticationTesting;
 use CodeIgniter\Test\CIUnitTestCase;
 use CodeIgniter\Test\DatabaseTestTrait;
@@ -456,7 +457,7 @@ final class ItemStoreUpdateTest extends CIUnitTestCase
 	public function testAuthorCannotUpdateOwnLockedItem(): void
 	{
 		$author = $this->createUser('author');
-		$itemId = $this->createItem((int) $author->id, ['is_locked' => 1]);
+		$itemId = $this->createItem((int) $author->id, ['is_locked' => true]);
 
 		$response = $this->postAs($author, 'dash/items/' . $itemId, $this->updatePayload());
 
@@ -478,12 +479,12 @@ final class ItemStoreUpdateTest extends CIUnitTestCase
 			'owner_id'  => (string) $editor->id,
 			'is_locked' => '1',
 		]));
-		$this->assertSame(1, (int) $this->fetchItem($itemId)['is_locked']);
+		$this->assertTrue((new ItemPolicy())->isLocked($this->fetchItem($itemId)));
 
 		$this->postAs($editor, 'dash/items/' . $itemId, $this->updatePayload([
 			'owner_id' => (string) $editor->id,
 		]));
-		$this->assertSame(0, (int) $this->fetchItem($itemId)['is_locked']);
+		$this->assertFalse((new ItemPolicy())->isLocked($this->fetchItem($itemId)));
 	}
 
 	public function testUpdateIgnoresLockFieldWithoutLockPermission(): void
@@ -495,7 +496,7 @@ final class ItemStoreUpdateTest extends CIUnitTestCase
 			'is_locked' => '1',
 		]));
 
-		$this->assertSame(0, (int) $this->fetchItem($itemId)['is_locked']);
+		$this->assertFalse((new ItemPolicy())->isLocked($this->fetchItem($itemId)));
 	}
 
 	public function testAuthorCannotPublishOwnItem(): void

@@ -241,7 +241,7 @@ final class ThumbnailServiceWriteTest extends CIUnitTestCase
 		$first = $this->createOriginal($this->itemA);
 		$one   = $this->service->createFromOriginal($this->itemA, $first, $this->userId);
 
-		$this->db->table('item_files')->where('id', $first)->update(['is_primary' => 0]);
+		$this->db->table('item_files')->where('id', $first)->update(['is_primary' => false]);
 		$second = $this->createOriginal($this->itemA);
 		$two    = $this->service->createFromOriginal($this->itemA, $second, $this->userId);
 
@@ -327,7 +327,7 @@ final class ThumbnailServiceWriteTest extends CIUnitTestCase
 			'kind'          => 'original',
 			'original_name' => 'photo.jpg',
 			'stored_name'   => 'pending.jpg',
-			'is_primary'    => $primary ? 1 : 0,
+			'is_primary'    => $primary,
 			'access'        => $access,
 			'disk'          => 'local',
 			'path'          => 'image/2026/12/pending.jpg',

@@ -183,7 +183,7 @@ final class FileUploadActionsTest extends CIUnitTestCase
 	{
 		$author   = $this->createUser('author');
 		$itemId   = $this->createItem($author->id);
-		$previous = $this->createFile($itemId, ['kind' => 'original', 'is_primary' => 1]);
+		$previous = $this->createFile($itemId, ['kind' => 'original', 'is_primary' => true]);
 
 		$this->runAction($author, 'store', ['kind' => 'original', 'is_primary' => '1'], [
 			'file' => $this->fakeUpload($this->pdfContents(), 'new.pdf'),

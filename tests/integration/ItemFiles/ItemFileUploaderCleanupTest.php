@@ -138,7 +138,7 @@ final class ItemFileUploaderCleanupTest extends CIUnitTestCase
 			'kind'          => 'attachment',
 			'original_name' => 'a.pdf',
 			'stored_name'   => 'a.pdf',
-			'is_primary'    => 0,
+			'is_primary'    => false,
 			'access'        => 'public',
 			'disk'          => 'local',
 			'path'          => '',

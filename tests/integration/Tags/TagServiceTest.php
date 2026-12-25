@@ -383,12 +383,12 @@ final class TagServiceTest extends CIUnitTestCase
 
     public function testSuggestTagNamesPutsPrefixMatchesFirst(): void
     {
-        foreach (['Arsip Kota', 'Kota Lama', 'Kotagede', 'Desa'] as $name) {
+        foreach (['Arsip Kota', 'Kota Lama', 'Kota Tua', 'Desa'] as $name) {
             $this->service->createTag($name);
         }
 
         $this->assertSame(
-            ['Kota Lama', 'Kotagede', 'Arsip Kota'],
+            ['Kota Lama', 'Kota Tua', 'Arsip Kota'],
             $this->service->suggestTagNames('kota')
         );
         $this->assertSame(['Kota Lama'], $this->service->suggestTagNames('kota', 1));

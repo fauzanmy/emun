@@ -83,7 +83,7 @@ trait FileFeatureFixtures
 			'kind'          => 'attachment',
 			'original_name' => 'report.pdf',
 			'stored_name'   => bin2hex(random_bytes(8)) . '.pdf',
-			'is_primary'    => 0,
+			'is_primary'    => false,
 			'access'        => 'public',
 			'disk'          => 'local',
 			'mime_type'     => 'application/pdf',

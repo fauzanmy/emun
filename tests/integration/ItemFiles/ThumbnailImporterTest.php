@@ -443,7 +443,7 @@ final class ThumbnailImporterTest extends CIUnitTestCase
 			'kind'          => $kind,
 			'original_name' => 'photo.jpg',
 			'stored_name'   => basename($path),
-			'is_primary'    => $primary ? 1 : 0,
+			'is_primary'    => $primary,
 			'access'        => 'public',
 			'disk'          => $disk,
 			'path'          => $path,
