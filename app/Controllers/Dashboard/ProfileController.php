@@ -48,9 +48,12 @@ class ProfileController extends BaseController
 
 		model(UserModel::class)->save($user);
 
+		model(\CodeIgniter\Shield\Models\RememberModel::class)->purgeRememberTokens($user);
+		session()->regenerate(true);
+
 		return redirect()
 			->route('dashboard.profile.index')
-			->with('success', 'Profile updated successfully.');
+			->with('success', 'Password updated successfully.');
 	}
 
 	public function updatePassword()
