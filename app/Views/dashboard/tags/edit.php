@@ -41,7 +41,7 @@
                 type="text"
                 id="name"
                 name="name"
-                value="<?= esc(old('name', $tag['name'])) ?>"
+                value="<?= esc(old('name', $tag['name'], false)) ?>"
                 maxlength="100"
                 required
             >

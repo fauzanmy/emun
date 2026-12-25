@@ -29,7 +29,8 @@ class NumberField extends AbstractField
             $attributes .= ' max="' . $this->escape((string) $field['max']) . '"';
         }
 
-        $value = is_int($value) || is_float($value)
+        // Old input after a failed validation arrives as a string.
+        $value = is_int($value) || is_float($value) || is_string($value)
             ? (string) $value
             : '';
 

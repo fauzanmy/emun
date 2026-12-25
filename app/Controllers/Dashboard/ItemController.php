@@ -339,7 +339,7 @@ class ItemController extends BaseController
 		$config = config(ItemTypes::class);
 
 		$forms = $this->metadataForms->forCreate(
-			$this->request->getPost('metadata_schema')
+			old('metadata_schema', null, false)
 		);
 
 		return view('dashboard/items/create', [
@@ -487,7 +487,7 @@ class ItemController extends BaseController
 
 		$forms = $this->metadataForms->forEdit(
 			$item,
-			$this->request->getGet('schema')
+			$this->request->getGet('schema') ?? old('metadata_schema', null, false)
 		);
 
 		$user = auth()->user();

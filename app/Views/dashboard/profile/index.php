@@ -48,7 +48,7 @@
 					type="text"
 					id="username"
 					name="username"
-					value="<?= old('username', $user->username) ?>"
+					value="<?= esc(old('username', $user->username, false)) ?>"
 					required
 				>
 			</div>

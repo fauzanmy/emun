@@ -52,7 +52,7 @@
                 id="name"
                 type="text"
                 name="name"
-                value="<?= esc(old('name') ?? '') ?>"
+                value="<?= esc(old('name', '', false)) ?>"
                 maxlength="100"
                 required
                 autofocus

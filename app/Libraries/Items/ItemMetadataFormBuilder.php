@@ -47,7 +47,8 @@ final class ItemMetadataFormBuilder
 				: (string) (array_key_first($schemas) ?? '');
 		}
 
-		$values = old('metadata', []);
+		// Raw old input: the field components escape every value themselves.
+		$values = old('metadata', [], false);
 
 		return [
 			'schemas'        => $schemas,
@@ -90,7 +91,7 @@ final class ItemMetadataFormBuilder
 		}
 
 		$stored = $this->metadata->decode($item['metadata'] ?? null);
-		$values = old('metadata', $stored);
+		$values = old('metadata', $stored, false);
 
 		return [
 			'schemas'           => $schemas,

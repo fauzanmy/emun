@@ -28,7 +28,7 @@ $canUnpublish = auth()->user()->can('items.unpublish');
 
 $canAssignTags = auth()->user()->can('tags.assign');
 
-$tagsValue = old('tags', '');
+$tagsValue = old('tags', '', false);
 $tagsValue = is_string($tagsValue) ? $tagsValue : '';
 
 ?>
@@ -89,7 +89,7 @@ $tagsValue = is_string($tagsValue) ? $tagsValue : '';
 				type="text"
 				id="slug"
 				name="slug"
-				value="<?= esc(old('slug') ?? '') ?>"
+				value="<?= esc(old('slug', '', false)) ?>"
 				maxlength="200"
 				placeholder="Leave empty to create it from the title">
 

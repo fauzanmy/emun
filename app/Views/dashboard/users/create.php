@@ -49,7 +49,7 @@
                 id="username"
                 type="text"
                 name="username"
-                value="<?= esc(old('username')) ?>"
+                value="<?= esc(old('username', '', false)) ?>"
                 minlength="3"
                 maxlength="30"
                 autocomplete="username"
@@ -64,7 +64,7 @@
                 id="email"
                 type="email"
                 name="email"
-                value="<?= esc(old('email')) ?>"
+                value="<?= esc(old('email', '', false)) ?>"
                 maxlength="254"
                 autocomplete="email"
                 required

@@ -35,7 +35,7 @@ $canAssignOwner = auth()->user()->can('items.assign_owner');
 // old() cannot tell "cleared" from "absent": use the previous submission
 // only when one exists.
 $tagsValue = old('title') !== null
-    ? old('tags')
+    ? old('tags', null, false)
     : implode(', ', $tagNames ?? []);
 $tagsValue = is_string($tagsValue) ? $tagsValue : '';
 ?>
@@ -96,7 +96,7 @@ $tagsValue = is_string($tagsValue) ? $tagsValue : '';
 				type="text"
 				id="slug"
 				name="slug"
-				value="<?= esc(old('slug', $item['slug'] ?? '')) ?>"
+				value="<?= esc(old('slug', $item['slug'] ?? '', false)) ?>"
 				maxlength="200">
 
 			<br>
