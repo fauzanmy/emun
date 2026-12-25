@@ -443,6 +443,13 @@ class ItemFileUploader
 		// Only original files can be marked as primary.
 		$isPrimary = $newKind === 'original' && $isPrimary;
 
+		// Before the file itself, and outside the transaction because objects
+		// are moved: a failure stops here, and never leaves a preview more
+		// open than its restricted source.
+		if ($access !== null && ThumbnailService::isStricter($access, (string) ($file['access'] ?? ''))) {
+			$this->thumbnails->tightenGenerated($fileId, $access);
+		}
+
 		$db = db_connect();
 
 		if (! $db->transBegin()) {

@@ -43,6 +43,7 @@ class ThumbnailService
 
 	private const SOURCES = [self::SOURCE_MANUAL, self::SOURCE_GENERATED];
 
+	/** From the most open to the strictest. */
 	private const ACCESS_LEVELS = [
 		self::ACCESS_PUBLIC,
 		self::ACCESS_AUTHENTICATED,
@@ -539,6 +540,61 @@ class ThumbnailService
 
 			throw new RuntimeException('Unable to change thumbnail visibility.', 0, $e);
 		}
+	}
+
+	/**
+	 * An original became stricter: every asset generated from it that is
+	 * more open gets the same access, also where other items reuse it.
+	 *
+	 * Manual assets are never touched, and nothing is ever made more open.
+	 *
+	 * @throws RuntimeException when an asset cannot be changed
+	 */
+	public function tightenGenerated(int $originalFileId, string $access): void
+	{
+		$this->assertAccess($access);
+
+		$sourceFileId = $this->db->DBDriver === 'Postgre'
+			? "metadata::jsonb ->> 'source_file_id'"
+			: "JSON_UNQUOTE(JSON_EXTRACT(metadata, '$.source_file_id'))";
+
+		$rows = $this->files
+			->where('kind', self::KIND)
+			->where($sourceFileId . ' = ' . $this->db->escape((string) $originalFileId), null, false)
+			->findAll();
+
+		$paths = [];
+
+		foreach ($rows as $row) {
+			$metadata = ItemFileModel::decodeMetadata($row['metadata'] ?? null);
+
+			if (
+				($metadata['source'] ?? null) === self::SOURCE_GENERATED
+				&& self::isStricter($access, (string) $row['access'])
+			) {
+				$paths[(string) $row['path']] = true;
+			}
+		}
+
+		foreach (array_keys($paths) as $path) {
+			$this->setAccess((string) $path, $access);
+		}
+	}
+
+	/**
+	 * Whether $access is stricter than $current. An unknown current value
+	 * already counts as private.
+	 */
+	public static function isStricter(string $access, string $current): bool
+	{
+		$strictest = count(self::ACCESS_LEVELS) - 1;
+		$rank      = static function (string $level) use ($strictest): int {
+			$position = array_search($level, self::ACCESS_LEVELS, true);
+
+			return $position === false ? $strictest : $position;
+		};
+
+		return $rank($access) > $rank($current);
 	}
 
 	/**

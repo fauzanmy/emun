@@ -64,6 +64,12 @@
 					Private (restricted permission)
 				</option>
 			</select>
+			<br>
+
+			<small>
+				Making this file stricter also restricts the thumbnail generated from it.
+				Uploaded thumbnails do not change, and a thumbnail is never made more open automatically.
+			</small>
 		</p>
 
 		<p>

@@ -646,7 +646,7 @@ The `item_files.access` policy applies to `original` and `attachment` records:
 
 In the dashboard, a user who may manage the Item's files can open, edit, and delete its `public` and `authenticated` files. A `private` file additionally needs `files.access.private` to open or edit it. Deleting a `private` file needs `files.access.private` too, unless the user owns the parent Item: an owner may always delete their own files, while a manager without `files.access.private` cannot delete another owner's private file.
 
-Missing or unknown access values fail closed as private. The `thumbnail` kind is decorative and is not governed by per-file access control; public thumbnail copies are synchronized only for published Items in public Collections.
+Missing or unknown access values fail closed as private. The `thumbnail` kind follows the Media Gallery rules above instead. Restricting an original also restricts the thumbnail generated from it.
 
 See [Storage and File Management](../storage.md) for the complete file-access contract.
 

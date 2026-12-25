@@ -179,6 +179,87 @@ final class ItemFileUploaderThumbnailTest extends CIUnitTestCase
 	}
 
 	// ------------------------------------------------------------------
+	// Changing the access
+	// ------------------------------------------------------------------
+
+	public function testRestrictingAnOriginalRestrictsItsGeneratedThumbnailEverywhere(): void
+	{
+		$fileId = $this->uploader->upload($this->itemA, $this->image(), 'original', true)['file_id'];
+		$row    = $this->thumbnails->itemRows($this->itemA)[0];
+		$this->thumbnails->reuse($this->itemB, (int) $row['id']);
+		$this->assertSame('public', $row['access']);
+		$this->assertFileExists($this->base . '/public/' . $row['path']);
+
+		$this->uploader->updateFileKind($fileId, 'original', true, 'private');
+
+		$this->assertSame('private', $this->thumbnails->itemRows($this->itemA)[0]['access']);
+		$this->assertSame('private', $this->thumbnails->itemRows($this->itemB)[0]['access']);
+
+		foreach (ThumbnailService::objectPaths(ItemFileModel::decodeMetadata($row['metadata'])) as $path) {
+			$this->assertFileDoesNotExist($this->base . '/public/' . $path);
+		}
+
+		$this->assertTrue($this->storage->disk()->exists($row['path']));
+	}
+
+	public function testManualAndUnrelatedThumbnailsAreNotRestricted(): void
+	{
+		$fileId = $this->uploader->upload($this->itemA, $this->image(), 'original', true)['file_id'];
+		$this->uploader->upload($this->itemB, $this->image(), 'original', true);
+		$this->thumbnails->createFromUpload($this->itemA, $this->image()->getTempName(), 'cover.jpg', $this->userId, 'public');
+
+		$this->uploader->updateFileKind($fileId, 'original', true, 'private');
+
+		$this->assertSame('private', (new ItemFileModel())->find($fileId)['access']);
+		$this->assertSame('public', $this->thumbnails->itemRows($this->itemA)[0]['access']);
+		$this->assertSame('public', $this->thumbnails->itemRows($this->itemB)[0]['access']);
+	}
+
+	public function testAThumbnailIsNeverMadeMoreOpen(): void
+	{
+		$fileId = $this->uploader->upload($this->itemA, $this->image(), 'original', true)['file_id'];
+		$access = fn (): string => $this->thumbnails->itemRows($this->itemA)[0]['access'];
+
+		$this->uploader->updateFileKind($fileId, 'original', true, 'authenticated');
+		$this->assertSame('authenticated', $access());
+
+		$this->uploader->updateFileKind($fileId, 'original', true, 'public');
+		$this->assertSame('authenticated', $access());
+
+		// Already stricter than the new access of the original.
+		$this->thumbnails->setAccess($this->thumbnails->itemRows($this->itemA)[0]['path'], 'private');
+		$this->uploader->updateFileKind($fileId, 'original', true, 'authenticated');
+		$this->assertSame('private', $access());
+	}
+
+	public function testSavingWithoutTighteningKeepsAThumbnailPublishedOnPurpose(): void
+	{
+		$fileId = $this->uploader->upload($this->itemA, $this->image(), 'original', true)['file_id'];
+		$this->uploader->updateFileKind($fileId, 'original', true, 'private');
+		$this->thumbnails->setAccess($this->thumbnails->itemRows($this->itemA)[0]['path'], 'public');
+
+		$this->uploader->updateFileKind($fileId, 'original', false, 'private');
+
+		$this->assertSame('public', $this->thumbnails->itemRows($this->itemA)[0]['access']);
+	}
+
+	public function testTheOriginalIsNotChangedWhenItsThumbnailCannotBeRestricted(): void
+	{
+		$fileId = $this->uploader->upload($this->itemA, $this->image(), 'original', true)['file_id'];
+		$broken = $this->createMock(ThumbnailService::class);
+		$broken->method('tightenGenerated')->willThrowException(new RuntimeException('storage down'));
+
+		try {
+			(new ItemFileUploader($this->storage, $broken))->updateFileKind($fileId, 'original', true, 'private');
+			$this->fail('Expected an exception.');
+		} catch (RuntimeException $e) {
+			$this->assertSame('storage down', $e->getMessage());
+		}
+
+		$this->assertSame('public', (new ItemFileModel())->find($fileId)['access']);
+	}
+
+	// ------------------------------------------------------------------
 	// Deleting
 	// ------------------------------------------------------------------
 

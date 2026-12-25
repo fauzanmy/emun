@@ -198,7 +198,7 @@ The `access` column applies only to `original` and `attachment` records:
 
 Missing or unrecognized access values are treated as `private` (fail-closed).
 
-The `thumbnail` kind is intentionally excluded from per-file access control. Thumbnails are decorative UI assets: they are always stored with public access semantics and are delivered through the public thumbnail synchronization mechanism. The synchronizer still publishes a thumbnail copy only when its parent Item is published and belongs to a public Collection. Do not store confidential source documents as thumbnails.
+The `thumbnail` kind uses the same three values, but with its own rules and independently of the parent Item; see [Thumbnail delivery and visibility](#6-thumbnail-delivery-and-visibility).
 
 The public file endpoints enforce both the parent Item/Collection visibility and the file's access policy. Knowing a file ID or URL does not bypass these checks. Dashboard file management is a separate authorization path and requires the relevant `files.manage.all` or `files.manage.own` permission. In the dashboard, opening or editing a `private` file also requires `files.access.private`; deleting one requires `files.access.private` or ownership of the parent Item.
 
@@ -232,7 +232,7 @@ Row fields used by a thumbnail:
 
 An item has one thumbnail. It comes from:
 
-- **Automatic generation.** Uploading a *primary* JPEG, PNG, or WebP original generates it (a non-primary original does not). The asset inherits the access of its source file. A manual thumbnail is never replaced by a generated one.
+- **Automatic generation.** Uploading a *primary* JPEG, PNG, or WebP original generates it (a non-primary original does not). The asset inherits the access of its source file. When the source file later becomes stricter (`public` → `authenticated` → `private`), a more open generated asset follows it, also on other items that reuse the asset and even if one of them is locked; if that fails, the source file is not changed either. Opening the source file again never opens the thumbnail, and manual thumbnails never follow a file. A user may still publish the thumbnail on purpose in the Media Gallery. A manual thumbnail is never replaced by a generated one.
 - **Manual upload.** "Upload Thumbnail" on the item form, or Kind `Thumbnail` in the item's Files upload form (for items whose files are not images: PDF, documents, archives). JPEG, PNG, or WebP only. It replaces the item's current thumbnail.
 - **Media Gallery.** "Choose from Media Gallery" reuses an existing asset without copying it. The Gallery cannot upload.
 
