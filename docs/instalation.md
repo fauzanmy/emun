@@ -88,6 +88,8 @@ PHP must be able to create and write these directories. If the web server user c
 
 ## 4. Open the Installation Wizard
 
+Do this right after the files are online: until the installation is complete, anyone who can reach the site can open the wizard. Restrict access to the site first if you cannot finish the installation immediately.
+
 Open the application URL in a browser. The wizard is available under:
 
 ```text
