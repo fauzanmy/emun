@@ -180,7 +180,8 @@
 								<?= esc($file['original_name']) ?>
 
 								<?php if (! empty($file['file_size'])) : ?>
-									<span class="text-sm">(<?= number_format((int) $file['file_size']) ?> bytes)</span>
+									<?php helper('number') ?>
+									<span class="text-sm">(<?= number_to_size((int) $file['file_size']) ?>)</span>
 								<?php endif ?>
 							</p>
 
