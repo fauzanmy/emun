@@ -64,11 +64,17 @@ final class ItemListQuery
 		}
 
 		if ($filters->keyword !== '') {
+			// PostgreSQL has no LIKE for JSON columns, and its LIKE is case-sensitive.
+			$castType = $model->db->DBDriver === 'Postgre' ? 'TEXT' : 'CHAR';
+
 			$model
 				->groupStart()
-					->like('items.title', $filters->keyword)
-					->orLike('collections.name', $filters->keyword)
-					->orLike('items.metadata', $filters->keyword)
+					->like('items.title', $filters->keyword, 'both', null, true)
+					->orLike('collections.name', $filters->keyword, 'both', null, true)
+					->orWhere(
+						'LOWER(CAST(items.metadata AS ' . $castType . ')) LIKE',
+						'%' . mb_strtolower($filters->keyword) . '%'
+					)
 				->groupEnd();
 		}
 

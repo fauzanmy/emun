@@ -74,13 +74,13 @@ class SearchController extends BaseController
 
 			$builder
 				->groupStart()
-					->like('items.title', $keyword)
+					->like('items.title', $keyword, 'both', null, true)
 
-					->orLike('collections.name', $keyword)
+					->orLike('collections.name', $keyword, 'both', null, true)
 
 					->orWhere(
 						'LOWER(CAST(items.metadata AS ' . $metadataCastType . ')) LIKE',
-						'%' . strtolower($keyword) . '%'
+						'%' . mb_strtolower($keyword) . '%'
 					)
 
 					// Search by tag name without duplicating items.
@@ -92,7 +92,7 @@ class SearchController extends BaseController
 								'tags',
 								'tags.id = item_tags.tag_id'
 							)
-							->like('tags.name', $keyword);
+							->like('tags.name', $keyword, 'both', null, true);
 					})
 				->groupEnd();
 		}

@@ -36,8 +36,8 @@ class UsersController extends BaseController
 					Session::ID_TYPE_EMAIL_PASSWORD
 				)
 				->groupStart()
-					->like($userTable . '.username', $search)
-					->orLike($identityTable . '.secret', $search)
+					->like($userTable . '.username', $search, 'both', null, true)
+					->orLike($identityTable . '.secret', $search, 'both', null, true)
 				->groupEnd();
 		}
 

@@ -56,7 +56,7 @@ class MediaGallery
 		}
 
 		if ($keyword !== '') {
-			$model->like('item_files.original_name', $keyword);
+			$model->like('item_files.original_name', $keyword, 'both', null, true);
 		}
 
 		$groups = $model
